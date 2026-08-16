@@ -1,0 +1,2140 @@
+// ============================================================
+// API 基础地址（修改为你的实际服务器地址）
+// ============================================================
+const API_BASE = '/api';
+
+async function authRequest(path, body) {
+ const response = await fetch(API_BASE + path, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body || {}) });
+ const data = await response.json(); if (!response.ok || !data.success) throw new Error(data.error || '请求失败'); return data;
+}
+async function login() { try { await authRequest('/auth/login', { username:document.getElementById('auth-username').value.trim(), password:document.getElementById('auth-password').value }); document.getElementById('auth-overlay').style.display='none'; await loadSettings(); await loadMaterials(true); } catch(e) { document.getElementById('auth-status').textContent=e.message; } }
+async function register() { try { await authRequest('/auth/register', { username:document.getElementById('auth-username').value.trim(), password:document.getElementById('auth-password').value }); document.getElementById('auth-status').style.color='#65c18c'; document.getElementById('auth-status').textContent='注册成功，请登录'; } catch(e) { document.getElementById('auth-status').textContent=e.message; } }
+async function logout() { await authRequest('/auth/logout'); location.reload(); }
+async function checkAuth() { try { const r=await fetch(API_BASE+'/auth/me'); if (!r.ok) throw new Error(); document.getElementById('auth-overlay').style.display='none'; await loadSettings(); await loadMaterials(true); } catch { document.getElementById('auth-overlay').style.display='flex'; } }
+
+// ============================================================
+// 强制每次请求使用新连接（避免连接复用导致的问题）
+// ============================================================
+const originalFetch = window.fetch;
+window.fetch = async function(...args) {
+  const [resource, config] = args;
+  const newConfig = {
+    ...config,
+    headers: {
+      ...config?.headers,
+      'Connection': 'close'
+    }
+  };
+  return originalFetch(resource, newConfig);
+};
+
+// ============================================================
+// ★ 改动 1：移除重复的导航切换事件绑定（已在 HTML 中实现）
+// ============================================================
+// 原代码中的以下部分已移除：
+// - document.querySelectorAll('.tab-btn').forEach(...)
+// - document.querySelectorAll('.sidebar .nav-item[data-tab]').forEach(...)
+// - window.addEventListener('scroll', debounce(updateNavOnScroll, 100))
+// - updateNavOnScroll 函数
+// - debounce 函数（如果其他地方有用到则保留，否则移除）
+
+// ============================================================
+// ★ 改动 2：移除 window.onload，统一在 DOMContentLoaded 中初始化
+// ============================================================
+// 原代码：window.onload = function() { toggleArticleType(); };
+// 已移除，改为在 DOMContentLoaded 中统一处理
+
+let selectedMaterial = null;
+let currentSelectedTitle = null;
+let currentEventInfo = null;
+let khazixSessionId = null;
+
+// 设置管理（保存到 localStorage + 后端）
+const SETTINGS_KEY = 'wechat_assistant_settings';
+localStorage.removeItem(SETTINGS_KEY); // 密钥不再保存在浏览器
+
+/**
+ * ★ 改动 3：增加 localStorage fallback，优先使用本地缓存
+ * 加载设置
+ */
+async function loadSettings() {
+ try {
+ const response = await fetch(API_BASE + '/settings');
+ if (response.status === 401) return;
+ const result = await response.json(); const data = result.data || {};
+ document.getElementById('text-api-url').value = data.text?.apiUrl || '';
+ document.getElementById('text-api-key').value = '';
+ document.getElementById('text-api-key').placeholder = data.text?.apiKeyConfigured ? '已配置，留空表示保留' : '输入 API Key';
+ document.getElementById('text-model-name').value = data.text?.model || '';
+ document.getElementById('image-api-url').value = data.image?.apiUrl || '';
+ document.getElementById('image-api-key').value = '';
+ document.getElementById('image-api-key').placeholder = data.image?.apiKeyConfigured ? '已配置，留空表示保留' : '输入 API Key';
+ document.getElementById('image-model-name').value = data.image?.model || '';
+ document.getElementById('wechat-app-id').value = data.wechatAppId || '';
+ document.getElementById('wechat-app-secret').placeholder = data.wechatAppSecretConfigured ? '已配置，留空表示保留' : '输入 AppSecret';
+ document.getElementById('tavily-api-key').placeholder = data.tavilyApiKeyConfigured ? '已配置，留空表示保留' : '输入 Tavily API Key';
+ return;
+ } catch (error) { console.error('加载用户配置失败', error); }
+ // 先从 localStorage 读取
+ const localSettings = getSettings();
+ if (localSettings) {
+ document.getElementById('text-api-url').value = localSettings.textApiUrl || '';
+ document.getElementById('text-api-key').value = localSettings.textApiKey || '';
+ document.getElementById('text-model-name').value = localSettings.textModelName || '';
+ document.getElementById('image-api-url').value = localSettings.imageApiUrl || '';
+ document.getElementById('image-api-key').value = localSettings.imageApiKey || '';
+ document.getElementById('image-model-name').value = localSettings.imageModelName || '';
+ }
+
+ try {
+ // 并行获取文本和生图配置（从后端）
+ const [textRes, imageRes] = await Promise.all([
+ fetch(API_BASE + '/config/text'),
+ fetch(API_BASE + '/config/image')
+ ]);
+
+ const textData = await textRes.json();
+ const imageData = await imageRes.json();
+
+ if (textData.success && textData.data) {
+ document.getElementById('text-api-url').value = textData.data.apiUrl || '';
+ document.getElementById('text-api-key').value = textData.data.apiKey || '';
+ document.getElementById('text-model-name').value = textData.data.model || '';
+ }
+
+ if (imageData.success && imageData.data) {
+ document.getElementById('image-api-url').value = imageData.data.apiUrl || '';
+ document.getElementById('image-api-key').value = imageData.data.apiKey || '';
+ document.getElementById('image-model-name').value = imageData.data.model || '';
+ }
+
+ console.log('✅ 配置已从后端加载');
+ } catch (error) {
+ console.log('ℹ️ 后端不可用，使用本地配置', error);
+ // 如果后端不可用，localStorage 的数据已经填充了
+ }
+}
+
+/**
+ * 保存所有设置（同时保存到后端和 localStorage）
+ */
+async function saveAllSettings() {
+ const textUrl = document.getElementById('text-api-url').value.trim();
+ const textKey = document.getElementById('text-api-key').value.trim();
+ const textModel = document.getElementById('text-model-name').value.trim();
+
+ const imageUrl = document.getElementById('image-api-url').value.trim();
+ const imageKey = document.getElementById('image-api-key').value.trim();
+ const imageModel = document.getElementById('image-model-name').value.trim();
+
+ const wechatAppId = document.getElementById('wechat-app-id').value.trim();
+ const wechatAppSecret = document.getElementById('wechat-app-secret').value.trim();
+ const tavilyApiKey = document.getElementById('tavily-api-key').value.trim();
+ try {
+  const response = await fetch(API_BASE + '/settings', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ text:{apiUrl:textUrl,apiKey:textKey,model:textModel}, image:{apiUrl:imageUrl,apiKey:imageKey,model:imageModel}, wechatAppId, wechatAppSecret, tavilyApiKey }) });
+  const data = await response.json(); if (!response.ok || !data.success) throw new Error(data.error || '保存失败');
+  showSettingsStatus('配置已按当前用户加密保存', 'success'); await loadSettings(); return;
+ } catch (error) { showSettingsStatus(error.message, 'warning'); return; }
+
+ // ★ 改动 4：先保存到 localStorage
+ const settings = {
+ textApiUrl: textUrl,
+ textApiKey: textKey,
+ textModelName: textModel,
+ imageApiUrl: imageUrl,
+ imageApiKey: imageKey,
+ imageModelName: imageModel
+ };
+ localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+
+ try {
+ // 保存文本配置到后端
+ const textRes = await fetch(API_BASE + '/config/text', {
+ method: 'POST',
+ headers: { 'Content-Type': 'application/json', 'Connection': 'close' },
+ body: JSON.stringify({ apiUrl: textUrl, apiKey: textKey, model: textModel })
+ });
+ const textData = await textRes.json();
+
+ if (!textData.success) {
+ throw new Error('文本配置保存失败: ' + textData.error);
+ }
+
+ // 保存生图配置到后端
+ const imageRes = await fetch(API_BASE + '/config/image', {
+ method: 'POST',
+ headers: { 'Content-Type': 'application/json', 'Connection': 'close' },
+ body: JSON.stringify({ apiUrl: imageUrl, apiKey: imageKey, model: imageModel })
+ });
+ const imageData = await imageRes.json();
+
+ if (!imageData.success) {
+ throw new Error('生图配置保存失败: ' + imageData.error);
+ }
+
+ showSettingsStatus('✅ 配置保存成功！(已同步到后端)', 'success');
+ console.log('✅ 配置已保存到后端和本地');
+
+ } catch (error) {
+ console.error('❌ 保存到后端失败:', error);
+ // 即使后端保存失败，localStorage 已经保存了
+ showSettingsStatus('⚠️ 已保存到本地，但同步到后端失败: ' + error.message, 'warning');
+ }
+}
+
+/**
+ * 获取设置（从 localStorage）
+ */
+function getSettings() {
+ try {
+ const saved = localStorage.getItem(SETTINGS_KEY);
+ if (saved) {
+ return JSON.parse(saved);
+ }
+ } catch (error) {
+ console.error('❌ 读取设置失败:', error);
+ }
+ return null;
+}
+
+/**
+ * 获取文本模型配置
+ */
+function getTextModelConfig() {
+ const settings = getSettings();
+ if (settings) {
+ return {
+ apiUrl: settings.textApiUrl || 'https://api.minimax.chat/v1',
+ apiKey: settings.textApiKey || '',
+ model: settings.textModelName || 'MiniMax-M4'
+ };
+ }
+ return {
+ apiUrl: 'https://api.minimax.chat/v1',
+ apiKey: '',
+ model: 'MiniMax-M4'
+ };
+}
+
+/**
+ * 获取生图模型配置
+ */
+function getImageModelConfig() {
+ const settings = getSettings();
+ if (settings) {
+ return {
+ apiUrl: settings.imageApiUrl || 'https://ark.cn-beijing.volces.com/api/plan/v3',
+ apiKey: settings.imageApiKey || '',
+ model: settings.imageModelName || 'doubao-seedream-5.0-lite'
+ };
+ }
+ return {
+ apiUrl: 'https://ark.cn-beijing.volces.com/api/plan/v3',
+ apiKey: '',
+ model: 'doubao-seedream-5.0-lite'
+ };
+}
+
+/**
+ * 切换密码显示/隐藏
+ */
+function togglePassword(inputId, btn) {
+ const input = document.getElementById(inputId);
+ if (input.type === 'password') {
+ input.type = 'text';
+ btn.textContent = '隐藏';
+ } else {
+ input.type = 'password';
+ btn.textContent = '显示';
+ }
+}
+
+/**
+ * 显示设置状态消息
+ */
+function showSettingsStatus(message, type = 'info') {
+ const statusEl = document.getElementById('settings-status');
+ if (!statusEl) return;
+ statusEl.textContent = message;
+ statusEl.style.display = 'block';
+
+ const colors = {
+ success: '#d4edda',
+ error: '#f8d7da',
+ warning: '#fff3cd',
+ info: '#d1ecf1'
+ };
+ const textColors = {
+ success: '#155724',
+ error: '#721c24',
+ warning: '#856404',
+ info: '#0c5460'
+ };
+
+ statusEl.style.background = colors[type] || colors.info;
+ statusEl.style.color = textColors[type] || textColors.info;
+ statusEl.style.border = '1px solid ' + (colors[type] || colors.info);
+
+ clearTimeout(window.statusTimer);
+ window.statusTimer = setTimeout(() => {
+ statusEl.style.display = 'none';
+ }, 3000);
+}
+
+/**
+ * 测试文本模型连接
+ */
+async function testTextAPI() {
+ const apiUrl = document.getElementById('text-api-url').value.trim();
+ const apiKey = document.getElementById('text-api-key').value.trim();
+ const model = document.getElementById('text-model-name').value.trim();
+
+ if (!apiUrl || !apiKey || !model) {
+ showSettingsStatus('⚠️ 请填写完整的文本模型配置', 'warning');
+ return;
+ }
+
+ showSettingsStatus('🔄 测试中...', 'info');
+
+ try {
+ const response = await fetch(API_BASE + '/test/text', {
+ method: 'POST',
+ headers: { 'Content-Type': 'application/json', 'Connection': 'close' },
+ body: JSON.stringify({ apiUrl, apiKey, model })
+ });
+
+ const data = await response.json();
+
+ if (data.success) {
+ showSettingsStatus('✅ 文本模型连接成功！', 'success');
+ } else {
+ showSettingsStatus('❌ 连接失败: ' + data.error, 'error');
+ }
+ } catch (error) {
+ showSettingsStatus('❌ 连接失败: ' + error.message, 'error');
+ }
+}
+
+/**
+ * 测试生图模型连接
+ */
+async function testImageAPI() {
+ const apiUrl = document.getElementById('image-api-url').value.trim();
+ const apiKey = document.getElementById('image-api-key').value.trim();
+ const model = document.getElementById('image-model-name').value.trim();
+
+ if (!apiUrl || !apiKey || !model) {
+ showSettingsStatus('⚠️ 请填写完整的生图模型配置', 'warning');
+ return;
+ }
+
+ showSettingsStatus('🔄 测试中...', 'info');
+
+ try {
+ const response = await fetch(API_BASE + '/test/image', {
+ method: 'POST',
+ headers: { 'Content-Type': 'application/json', 'Connection': 'close' },
+ body: JSON.stringify({ apiUrl, apiKey, model })
+ });
+
+ const data = await response.json();
+
+ if (data.success) {
+ showSettingsStatus('✅ 生图模型连接成功！', 'success');
+ } else {
+ showSettingsStatus('❌ 连接失败: ' + data.error, 'error');
+ }
+ } catch (error) {
+ showSettingsStatus('❌ 连接失败: ' + error.message, 'error');
+ }
+}
+
+// 切换文章类型
+function toggleArticleType() {
+ const type = document.getElementById('article-type').value;
+ const eventFields = document.getElementById('event-fields');
+ const khazixPanel = document.getElementById('khazix-panel');
+ const generateBtn = document.getElementById('generate-btn');
+ const topicGroup = document.getElementById('article-topic-group');
+ const articleResult = document.getElementById('article-result');
+ const titleSelection = document.getElementById('title-selection');
+ const topicLabel = document.getElementById('article-topic-label');
+ const topicInput = document.getElementById('article-topic');
+
+ if (topicLabel) topicLabel.textContent = type === 'topic_gen' ? '选题方向' : '文章主题';
+ if (topicInput) topicInput.placeholder = type === 'topic_gen'
+ ? '例如：面向职场人的 AI 效率工具，可补充受众、目标和已有素材'
+ : '例如：AI 技术发展趋势';
+
+ if (type === 'event') {
+ if (topicGroup) topicGroup.style.display = 'block';
+ if (eventFields) eventFields.style.display = 'block';
+ if (khazixPanel) khazixPanel.style.display = 'none';
+ if (generateBtn) generateBtn.style.display = 'inline-block';
+ } else if (type === 'opinion_khazix') {
+ if (topicGroup) topicGroup.style.display = 'none';
+ if (eventFields) eventFields.style.display = 'none';
+ if (khazixPanel) khazixPanel.style.display = 'block';
+ if (generateBtn) generateBtn.style.display = 'none';
+ if (articleResult) articleResult.classList.add('hidden');
+ if (titleSelection) titleSelection.classList.add('hidden');
+ } else {
+ if (topicGroup) topicGroup.style.display = 'block';
+ if (eventFields) eventFields.style.display = 'none';
+ if (khazixPanel) khazixPanel.style.display = 'none';
+ if (generateBtn) generateBtn.style.display = 'inline-block';
+ }
+ if (generateBtn && type !== 'opinion_khazix') {
+ generateBtn.textContent = type === 'topic_gen' ? '生成选题' : '生成文章';
+ }
+}
+
+// ★ 改动 5：移除 window.onload，改为在 DOMContentLoaded 中统一初始化
+// 原代码：window.onload = function() { toggleArticleType(); };
+// 已移除
+
+// 切换活动发布字段显示（兼容旧代码）
+function toggleEventFields() {
+ document.getElementById('article-type').value = 'event';
+ toggleArticleType();
+}
+
+// ==================== 卡兹克写作助手 ====================
+
+async function khazixStart() {
+ const topic = document.getElementById('khazix-topic').value.trim();
+ if (!topic) {
+ alert('请输入写作主题或素材');
+ return;
+ }
+
+ document.getElementById('khazix-step1').style.display = 'none';
+ document.getElementById('khazix-chat').style.display = 'block';
+
+ const messagesEl = document.getElementById('khazix-messages');
+ messagesEl.innerHTML = '<div class="khazix-loader"><span class="khazix-loader-dot"></span><span class="khazix-loader-dot"></span><span class="khazix-loader-dot"></span></div>';
+
+ try {
+ const response = await fetch(API_BASE + '/khazix/start', {
+ method: 'POST',
+ headers: { 'Content-Type': 'application/json', 'Connection': 'close' },
+ body: JSON.stringify({ topic })
+ });
+
+ const data = await response.json();
+
+ if (data.success) {
+ khazixSessionId = data.data.sessionId;
+
+ messagesEl.innerHTML = `
+ <div class="khazix-message user">
+ <strong>你：</strong>${topic}
+ </div>
+ `;
+
+ if (data.data.step === 'clarifying') {
+ addKhazixMessage('', data.data.message);
+ } else if (data.data.step === 'writing') {
+ addKhazixMessage('', data.data.message + ' 正在写作中...');
+ await khazixFinish();
+ }
+ } else {
+ alert('出错: ' + data.error);
+ khazixRestart();
+ }
+ } catch (err) {
+ alert('请求失败: ' + err.message);
+ khazixRestart();
+ }
+}
+
+async function khazixContinue() {
+ const input = document.getElementById('khazix-user-input');
+ const userMsg = input.value.trim();
+ if (!userMsg) return;
+
+ const messagesEl = document.getElementById('khazix-messages');
+ messagesEl.innerHTML += `
+ <div class="khazix-message user">
+ <strong>你：</strong>${userMsg}
+ </div>
+ `;
+ messagesEl.scrollTop = messagesEl.scrollHeight;
+
+ input.value = '';
+
+ try {
+ const response = await fetch(API_BASE + '/khazix/chat', {
+ method: 'POST',
+ headers: { 'Content-Type': 'application/json', 'Connection': 'close' },
+ body: JSON.stringify({ sessionId: khazixSessionId, userReply: userMsg })
+ });
+
+ const data = await response.json();
+
+ if (data.success) {
+ if (data.data.step === 'clarifying') {
+ addKhazixMessage('', data.data.message);
+ } else if (data.data.step === 'writing') {
+ addKhazixMessage('', '好的，信息足够了。正在写作中...');
+ await khazixFinish();
+ }
+ } else {
+ alert('出错: ' + data.error);
+ }
+ } catch (err) {
+ alert('请求失败: ' + err.message);
+ }
+}
+
+function addKhazixMessage(prefix, text) {
+ const messagesEl = document.getElementById('khazix-messages');
+ messagesEl.innerHTML += `
+ <div class="khazix-message ai">
+ <strong>${prefix === '🦂' ? '' : prefix}</strong>${text}
+ </div>
+ `;
+ messagesEl.scrollTop = messagesEl.scrollHeight;
+}
+
+async function khazixFinish() {
+ const messagesEl = document.getElementById('khazix-messages');
+ messagesEl.innerHTML += '<div class="khazix-loader"><span class="khazix-loader-dot"></span><span class="khazix-loader-dot"></span><span class="khazix-loader-dot"></span></div>';
+ messagesEl.scrollTop = messagesEl.scrollHeight;
+
+ try {
+ const response = await fetch(API_BASE + '/khazix/finish', {
+ method: 'POST',
+ headers: { 'Content-Type': 'application/json', 'Connection': 'close' },
+ body: JSON.stringify({ sessionId: khazixSessionId })
+ });
+
+ const data = await response.json();
+
+ if (data.success) {
+ document.getElementById('khazix-chat').style.display = 'block';
+ document.getElementById('khazix-result').style.display = 'block';
+ const loaderEl = messagesEl.querySelector('.khazix-loader');
+ if (loaderEl) {
+ const articleDiv = document.createElement('div');
+ articleDiv.style.cssText = 'margin: 20px 0; padding: 20px; background: #fafafa; border-radius: 8px; border-left: 3px solid #6c5ce7;';
+ articleDiv.innerHTML = '<div style="font-weight: bold; margin-bottom: 10px; color: #6c5ce7;">📝 生成的文章</div>' + data.data.article.replace(/\n/g, '<br>');
+ loaderEl.parentNode.insertBefore(articleDiv, loaderEl);
+ loaderEl.remove();
+ }
+ document.getElementById('khazix-article').innerHTML = data.data.article.replace(/\n/g, '<br>');
+ } else {
+ alert('写作失败: ' + data.error);
+ }
+ } catch (err) {
+ alert('请求失败: ' + err.message);
+ }
+}
+
+async function khazixReview() {
+ const resultEl = document.getElementById('khazix-review-result');
+ resultEl.style.display = 'block';
+ resultEl.innerHTML = '<div class="khazix-loader"><span class="khazix-loader-dot"></span><span class="khazix-loader-dot"></span><span class="khazix-loader-dot"></span></div>';
+
+ try {
+ const response = await fetch(API_BASE + '/khazix/review', {
+ method: 'POST',
+ headers: { 'Content-Type': 'application/json', 'Connection': 'close' },
+ body: JSON.stringify({ sessionId: khazixSessionId })
+ });
+
+ const data = await response.json();
+
+ if (data.success) {
+ resultEl.innerHTML = '<pre style="white-space: pre-wrap; font-size: 12px;">' + data.data.review + '</pre>';
+ } else {
+ resultEl.innerHTML = '质检失败: ' + data.error;
+ }
+ } catch (err) {
+ resultEl.innerHTML = '请求失败: ' + err.message;
+ }
+}
+
+function copyKhazixArticle() {
+ const article = document.getElementById('khazix-article').innerText;
+ navigator.clipboard.writeText(article).then(() => {
+ alert('已复制到剪贴板');
+ });
+}
+
+function khazixRestart() {
+ khazixSessionId = null;
+ document.getElementById('khazix-step1').style.display = 'block';
+ document.getElementById('khazix-chat').style.display = 'none';
+ document.getElementById('khazix-result').style.display = 'none';
+ document.getElementById('khazix-topic').value = '';
+ document.getElementById('khazix-user-input').value = '';
+ document.getElementById('khazix-messages').innerHTML = '';
+ document.getElementById('khazix-review-result').style.display = 'none';
+}
+
+// ★ 改动 6：移除重复的导航切换事件（已在 HTML 中实现）
+
+// ==================== 素材库 ====================
+
+// 加载素材库
+async function loadMaterials(force = false) {
+ const container = document.getElementById('material-list');
+ if (!container) return;
+
+ container.innerHTML = '<div class="loading">加载素材库...</div>';
+
+ try {
+ const response = await fetch(API_BASE + '/wechat/materials' + (force ? '?t=' + Date.now() : ''), { cache: 'no-store' });
+ if (!response.ok) {
+ container.innerHTML = '<div class="message message-error">加载失败：服务器错误 ' + response.status + '</div>';
+ return;
+ }
+ const data = await response.json();
+
+ if (data.success && data.data.images && data.data.images.length > 0) {
+ let html = '';
+ data.data.images.forEach(img => {
+ const proxyUrl = API_BASE + '/wechat/material/' + encodeURIComponent(img.media_id);
+ html += '<div class="material-item" data-id="' + escapeHtml(img.media_id) + '" data-url="' + proxyUrl + '" onclick="selectMaterial(this)">' +
+ '<img src="' + proxyUrl + '" alt="' + escapeHtml(img.name) + '" loading="lazy">' +
+ '<span>' + escapeHtml(img.name) + '</span></div>';
+ });
+ container.innerHTML = html;
+ } else {
+ container.innerHTML = '<div class="message">素材库为空，请先在公众号后台上传图片</div>';
+ }
+ } catch (err) {
+ container.innerHTML = '<div class="message message-error">加载失败：' + err.message + '</div>';
+ }
+}
+
+// 选择封面图
+function selectMaterial(el) {
+ selectedMaterial = {
+ id: el.getAttribute('data-id'),
+ url: el.getAttribute('data-url')
+ };
+
+ document.querySelectorAll('.material-item').forEach(item => item.classList.remove('selected'));
+ el.classList.add('selected');
+
+ const selectedDiv = document.getElementById('selected-cover');
+ selectedDiv.innerHTML = '<img src="' + selectedMaterial.url + '" alt="封面">';
+ selectedDiv.style.display = 'block';
+}
+
+// 上传本地图片
+async function uploadCover(input) {
+ const file = input.files[0];
+ if (!file) return;
+
+ const resultBox = document.getElementById('publish-result');
+ if (resultBox) {
+ resultBox.innerHTML = '<div class="loading">上传图片中...</div>';
+ resultBox.classList.remove('hidden');
+ }
+
+ try {
+ const formData = new FormData();
+ formData.append('media', file, file.name);
+
+ const response = await fetch(API_BASE + '/wechat/upload', {
+ method: 'POST',
+ body: formData
+ });
+
+ if (!response.ok) {
+ const errorText = await response.text();
+ throw new Error(`上传失败 (${response.status}): ${errorText || '无详细信息'}`);
+ }
+
+ const data = await response.json();
+
+ if (data.success) {
+ selectedMaterial = {
+ id: data.data.media_id,
+ url: API_BASE + '/wechat/material/' + encodeURIComponent(data.data.media_id)
+ };
+
+ const selectedDiv = document.getElementById('selected-cover');
+ selectedDiv.innerHTML = '<img src="' + selectedMaterial.url + '" alt="封面">';
+ selectedDiv.style.display = 'block';
+
+ if (resultBox) {
+ resultBox.classList.add('hidden');
+ }
+
+ await loadMaterials(true);
+ alert('封面上传成功！已自动选为封面');
+ } else {
+ if (resultBox) {
+ resultBox.innerHTML = '<div class="message message-error">上传失败：' + data.error + '</div>';
+ }
+ }
+ } catch (err) {
+ if (resultBox) {
+ resultBox.innerHTML = '<div class="message message-error">请求失败：' + err.message + '</div>';
+ }
+ }
+}
+
+// 添加活动流程项
+function addScheduleItem() {
+ const container = document.getElementById('schedule-container');
+ if (!container) return;
+ const div = document.createElement('div');
+ div.className = 'schedule-item';
+ div.style = 'display:grid;grid-template-columns:1fr 1fr auto;gap:10px;margin-bottom:10px;';
+ div.innerHTML = `
+ <input type="text" class="schedule-time" placeholder="时间，如 14:00-14:30">
+ <input type="text" class="schedule-content" placeholder="环节内容，如 签到">
+ <button type="button" class="btn btn-sm" onclick="removeScheduleItem(this)">✕</button>
+ `;
+ container.appendChild(div);
+}
+
+// 移除活动流程项
+function removeScheduleItem(btn) {
+ const container = document.getElementById('schedule-container');
+ if (container && container.children.length > 1) {
+ btn.parentElement.remove();
+ }
+}
+
+// 获取活动流程数据
+function getScheduleData() {
+ const items = document.querySelectorAll('.schedule-item');
+ const schedule = [];
+ items.forEach(item => {
+ const time = item.querySelector('.schedule-time').value.trim();
+ const content = item.querySelector('.schedule-content').value.trim();
+ if (time && content) {
+ schedule.push({ time, content });
+ }
+ });
+ return schedule;
+}
+
+// ==================== 草稿自动保存 ====================
+const DRAFT_KEY = 'wechat_ai_write_draft';
+let saveTimeout = null;
+
+// 保存草稿
+function saveDraft() {
+ const draft = {
+ topic: document.getElementById('article-topic')?.value || '',
+ type: document.getElementById('article-type')?.value || 'opinion',
+ eventTime: document.getElementById('event-time')?.value || '',
+ eventLocation: document.getElementById('event-location')?.value || '',
+ eventPrice: document.getElementById('event-price')?.value || '',
+ eventTarget: document.getElementById('event-target')?.value || '',
+ schedule: getScheduleData(),
+ output: document.getElementById('article-content')?.innerHTML || '',
+ savedAt: new Date().toISOString()
+ };
+ localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+}
+
+// 恢复草稿
+function loadDraft() {
+ const saved = localStorage.getItem(DRAFT_KEY);
+ if (!saved) return false;
+
+ try {
+ const draft = JSON.parse(saved);
+
+ if (document.getElementById('article-topic')) {
+ document.getElementById('article-topic').value = draft.topic || '';
+ }
+ if (document.getElementById('article-type')) {
+ document.getElementById('article-type').value = draft.type || 'opinion';
+ toggleArticleType();
+ }
+ if (document.getElementById('event-time')) {
+ document.getElementById('event-time').value = draft.eventTime || '';
+ }
+ if (document.getElementById('event-location')) {
+ document.getElementById('event-location').value = draft.eventLocation || '';
+ }
+ if (document.getElementById('event-price')) {
+ document.getElementById('event-price').value = draft.eventPrice || '';
+ }
+ if (document.getElementById('event-target')) {
+ document.getElementById('event-target').value = draft.eventTarget || '';
+ }
+
+ if (draft.schedule && draft.schedule.length > 0) {
+ const container = document.getElementById('schedule-container');
+ if (container) {
+ container.innerHTML = '';
+ draft.schedule.forEach(item => {
+ const div = document.createElement('div');
+ div.className = 'schedule-item';
+ div.style = 'display:grid;grid-template-columns:1fr 1fr auto;gap:10px;margin-bottom:10px;';
+ div.innerHTML = `
+ <input type="text" class="schedule-time" placeholder="时间，如 14:00-14:30" value="${item.time || ''}">
+ <input type="text" class="schedule-content" placeholder="环节内容，如 签到" value="${item.content || ''}">
+ <button type="button" class="btn btn-sm" onclick="removeScheduleItem(this)">✕</button>
+ `;
+ container.appendChild(div);
+ });
+ }
+ }
+
+ if (draft.output && document.getElementById('article-content')) {
+ document.getElementById('article-content').innerHTML = draft.output;
+ const text = document.getElementById('article-content').innerText || '';
+ const count = text.replace(/\s/g, '').length;
+ const wordCountSpan = document.getElementById('word-count');
+ if (wordCountSpan) wordCountSpan.textContent = `（${count}字）`;
+ const resultBox = document.getElementById('article-result');
+ if (resultBox) resultBox.classList.remove('hidden');
+ }
+
+ return true;
+ } catch (e) {
+ console.error('恢复草稿失败:', e);
+ return false;
+ }
+}
+
+// 清除草稿
+function clearDraft() {
+ localStorage.removeItem(DRAFT_KEY);
+}
+
+// 输入监听 - 防抖保存
+function setupAutoSave() {
+ const inputs = ['article-topic', 'article-type', 'event-time', 'event-location', 'event-price', 'event-target'];
+
+ inputs.forEach(id => {
+ const el = document.getElementById(id);
+ if (el) {
+ el.addEventListener('input', () => {
+ if (saveTimeout) clearTimeout(saveTimeout);
+ saveTimeout = setTimeout(() => {
+ saveDraft();
+ }, 5000);
+ });
+ }
+ });
+
+ const scheduleContainer = document.getElementById('schedule-container');
+ if (scheduleContainer) {
+ scheduleContainer.addEventListener('input', () => {
+ if (saveTimeout) clearTimeout(saveTimeout);
+ saveTimeout = setTimeout(() => {
+ saveDraft();
+ }, 5000);
+ });
+ }
+}
+
+// ==================== AI写作 ====================
+
+// 生成文章
+async function generateArticle() {
+ console.log('🟢 generateArticle 被调用（真实API版）');
+ try {
+ const topic = document.getElementById('article-topic')?.value.trim();
+ const type = document.getElementById('article-type')?.value || 'opinion';
+ console.log('📝 主题:', topic, '类型:', type);
+
+ if (!topic) {
+ alert(type === 'topic_gen' ? '请输入选题方向' : '请输入文章主题');
+ return;
+ }
+
+ const resultBox = document.getElementById('article-result');
+ const contentDiv = document.getElementById('article-content');
+ const titleSelection = document.getElementById('title-selection');
+ const wordCountSpan = document.getElementById('word-count');
+
+ if (!resultBox || !contentDiv) {
+ alert('❌ 页面元素缺失，请刷新页面');
+ return;
+ }
+
+ // 显示加载状态
+ if (titleSelection) titleSelection.classList.add('hidden');
+ resultBox.classList.remove('hidden');
+ contentDiv.innerHTML = `<div class="loading">AI 正在${type === 'topic_gen' ? '生成选题' : '生成文章'}，请稍候...</div>`;
+ console.log('🔄 加载状态已显示');
+
+ // 获取活动信息（仅当类型为 event 时）
+ let eventInfo = null;
+ if (type === 'event') {
+ const eventTime = document.getElementById('event-time')?.value.trim();
+ const eventLocation = document.getElementById('event-location')?.value.trim();
+ const eventPrice = document.getElementById('event-price')?.value.trim();
+ const eventTarget = document.getElementById('event-target')?.value.trim();
+ const schedule = getScheduleData();
+
+ if (!eventTime || !eventLocation) {
+ alert('请填写活动时间和活动地点');
+ return;
+ }
+
+ eventInfo = {
+ topic,
+ title: topic,
+ time: eventTime,
+ location: eventLocation,
+ price: eventPrice || '免费',
+ target: eventTarget || '',
+ schedule: schedule
+ };
+ }
+
+ // 禁用按钮
+ const btn = document.getElementById('generate-btn');
+ const originalText = btn ? btn.textContent : (type === 'topic_gen' ? '生成选题' : '生成文章');
+ if (btn) { btn.disabled = true; btn.textContent = '生成中...'; }
+
+ // 清除旧草稿
+ clearDraft();
+ saveDraft();
+
+ // ★★★ 调用后端 API ★★★
+ console.log('📤 发送请求到:', API_BASE + '/ai/write');
+ const response = await fetch(API_BASE + '/ai/write', {
+ method: 'POST',
+ headers: { 'Content-Type': 'application/json', 'Connection': 'close' },
+ body: JSON.stringify({ topic, type, eventInfo })
+ });
+ console.log('📥 响应状态码:', response.status);
+
+ const data = await response.json();
+ console.log('📦 响应数据:', data);
+
+ if (data.success) {
+ if (type === 'topic_gen') {
+ contentDiv.textContent = data.data.content;
+ } else {
+ contentDiv.innerHTML = data.data.content;
+ }
+ const text = contentDiv.innerText || '';
+ const count = text.replace(/\s/g, '').length;
+ if (wordCountSpan) wordCountSpan.textContent = `（${count}字）`;
+ saveDraft();
+ if (type === 'event') currentEventInfo = eventInfo;
+ } else {
+ contentDiv.innerHTML = `<div class="message message-error">❌ 生成失败：${data.error || '未知错误'}</div>`;
+ }
+ } catch (err) {
+ console.error('❌ 异常:', err);
+ const contentDiv = document.getElementById('article-content');
+ if (contentDiv) {
+ contentDiv.innerHTML = `<div class="message message-error">❌ 请求异常：${err.message}<br>请确认后端服务已启动 (node server/server.js)</div>`;
+ }
+ } finally {
+ const btn = document.getElementById('generate-btn');
+ if (btn) { btn.disabled = false; btn.textContent = originalText || (type === 'topic_gen' ? '生成选题' : '生成文章'); }
+ }
+}
+async function generateArticleWithTitle(selectedTitle) {
+ const topic = document.getElementById('article-topic').value.trim();
+ const eventTime = document.getElementById('event-time').value.trim();
+ const eventLocation = document.getElementById('event-location').value.trim();
+ const eventPrice = document.getElementById('event-price').value.trim();
+ const eventTarget = document.getElementById('event-target').value.trim();
+ const schedule = getScheduleData();
+
+ const contentDiv = document.getElementById('article-content');
+ const wordCountSpan = document.getElementById('word-count');
+ const resultBox = document.getElementById('article-result');
+
+ const eventInfo = {
+ topic: topic,
+ title: selectedTitle,
+ time: eventTime,
+ location: eventLocation,
+ price: eventPrice || '免费',
+ target: eventTarget,
+ schedule: schedule
+ };
+
+ if (contentDiv) contentDiv.innerHTML = '<div class="loading">AI 正在生成中，请稍候...</div>';
+ if (resultBox) resultBox.classList.remove('hidden');
+
+ try {
+ const response = await fetch(API_BASE + '/ai/write', {
+ method: 'POST',
+ headers: { 'Content-Type': 'application/json', 'Connection': 'close' },
+ body: JSON.stringify({
+ topic,
+ type: 'event',
+ eventInfo
+ })
+ });
+
+ const data = await response.json();
+
+ if (data.success) {
+ if (contentDiv) contentDiv.innerHTML = data.data.content;
+ const text = contentDiv ? contentDiv.innerText || '' : '';
+ const count = text.replace(/\s/g, '').length;
+ if (wordCountSpan) wordCountSpan.textContent = `（${count}字）`;
+ currentEventInfo = eventInfo;
+ } else {
+ if (contentDiv) contentDiv.innerHTML = '<div class="message message-error">生成失败：' + data.error + '</div>';
+ }
+ } catch (err) {
+ console.error(err);
+ if (contentDiv) contentDiv.innerHTML = '<div class="message message-error">生成失败：' + err.message + '</div>';
+ }
+}
+
+// 复制文章
+function copyArticle() {
+ const content = document.getElementById('article-content').innerText || document.getElementById('article-content').textContent;
+ if (!content) {
+ alert('没有内容可复制');
+ return;
+ }
+ copyToClipboard(content)
+ .then(() => {
+ alert('已复制到剪贴板');
+ })
+ .catch(() => {
+ alert('请按 Ctrl+C 复制内容');
+ });
+}
+
+function copyToClipboard(text) {
+ if (navigator.clipboard && window.isSecureContext) {
+ return navigator.clipboard.writeText(text);
+ } else {
+ return fallbackCopy(text);
+ }
+}
+
+function fallbackCopy(text) {
+ return new Promise((resolve, reject) => {
+ let textarea = document.getElementById('clipboard-helper');
+ if (!textarea) {
+ textarea = document.createElement('input');
+ textarea.id = 'clipboard-helper';
+ textarea.type = 'text';
+ textarea.style.position = 'fixed';
+ textarea.style.top = '-9999px';
+ textarea.style.left = '-9999px';
+ document.body.appendChild(textarea);
+ }
+ textarea.value = text;
+ textarea.select();
+ textarea.setSelectionRange(0, textarea.value.length);
+
+ let success = false;
+ try {
+ success = document.execCommand('copy');
+ } catch (err) {
+ console.error('execCommand 复制失败:', err);
+ }
+
+ if (success) {
+ resolve();
+ } else {
+ reject(new Error('复制失败'));
+ }
+ });
+}
+
+// 搜索热点
+async function searchTrending() {
+ const keyword = document.getElementById('trending-keyword').value.trim();
+ const time = document.getElementById('trending-time').value;
+
+ const resultBox = document.getElementById('trending-result');
+ const contentDiv = document.getElementById('trending-content');
+
+ if (resultBox) resultBox.classList.remove('hidden');
+ if (contentDiv) contentDiv.innerHTML = '<div class="loading">搜索热点中</div>';
+
+ try {
+ const response = await fetch(API_BASE + '/trending/search', {
+ method: 'POST',
+ headers: { 'Content-Type': 'application/json', 'Connection': 'close' },
+ body: JSON.stringify({ keyword, timeRange: time })
+ });
+
+ const data = await response.json();
+
+ if (data.success) {
+ renderTrendingList(data.data.results, data.data.method);
+ } else {
+ if (contentDiv) contentDiv.innerHTML = '<div class="message message-error">搜索失败：' + data.error + '</div>';
+ }
+ } catch (err) {
+ if (contentDiv) contentDiv.innerHTML = '<div class="message message-error">请求失败：' + err.message + '</div>';
+ }
+}
+
+// 渲染热点列表
+function renderTrendingList(results, method = 'Tavily') {
+ const contentDiv = document.getElementById('trending-content');
+ const countLabel = document.getElementById('result-count');
+ if (!contentDiv) return;
+
+ if (!results || results.length === 0) {
+ contentDiv.innerHTML = '<div class="message">暂无热点内容</div>';
+ if (countLabel) countLabel.textContent = '0 条';
+ return;
+ }
+
+ // 更新统计
+ if (countLabel) countLabel.textContent = results.length + ' 条';
+
+ let html = '<div class="trending-card-list">';
+
+ results.forEach((item, index) => {
+ const title = escapeHtml(item.title || '无标题');
+ const source = escapeHtml(item.source || '未知来源');
+ const score = item.score ? Math.round(item.score * 100) : 0;
+ const time = escapeHtml(formatTrendingTime(item.date));
+ const url = item.url || '#';
+
+ // 序号颜色：前3名用不同颜色
+ const rankClass = index === 0 ? 'rank-1' : index === 1 ? 'rank-2' : index === 2 ? 'rank-3' : '';
+
+ html += `
+ <div class="trending-card">
+ <div class="trending-card-rank ${rankClass}">${String(index + 1).padStart(2, '0')}</div>
+ <div class="trending-card-body">
+ <a href="${url}" target="_blank" class="trending-card-title">${title}</a>
+ <div class="trending-card-meta">
+ <span class="trending-card-source">${source}</span>
+ <span class="trending-card-time">${time}</span>
+ </div>
+ </div>
+ <div class="trending-card-score">${score}%<small>相关性</small></div>
+ </div>
+ `;
+ });
+
+ html += '</div>';
+
+ contentDiv.innerHTML = html;
+}
+
+function formatTrendingTime(value) {
+ if (!value) return '时间未知';
+ if (/^(刚刚|今天|昨天|前天|\d+(?:分钟|小时|天|周)前)$/.test(String(value))) return String(value);
+ const date = new Date(value);
+ if (Number.isNaN(date.getTime())) return String(value);
+ const diff = Date.now() - date.getTime();
+ if (diff >= 0 && diff < 3600000) return Math.max(1, Math.floor(diff / 60000)) + '分钟前';
+ if (diff >= 0 && diff < 86400000) return Math.floor(diff / 3600000) + '小时前';
+ if (diff >= 0 && diff < 172800000) return '昨天';
+ return `${date.getMonth() + 1}月${date.getDate()}日`;
+}
+
+// 打开热点链接
+function openTrendingUrl(url) {
+ if (url && url !== '#' && url !== 'null') {
+ window.open(url, '_blank');
+ }
+}
+
+// 使用热点话题
+function useTrendingTopic(topic) {
+ const writeBtn = document.querySelector('[data-tab="write"]');
+ if (writeBtn) writeBtn.click();
+ const topicInput = document.getElementById('article-topic');
+ if (topicInput) topicInput.value = topic;
+}
+
+// 转义HTML
+function escapeHtml(text) {
+ const div = document.createElement('div');
+ div.textContent = text;
+ return div.innerHTML;
+}
+
+// 切换改写风格显示
+function toggleReviseStyle() {
+ const style = document.getElementById('revise-style').value;
+ const plainDesc = document.getElementById('plain-desc');
+ if (plainDesc) {
+ plainDesc.style.display = style === 'plain' ? 'block' : 'none';
+ }
+}
+
+// 拟人化改写
+async function reviseArticle() {
+ console.log('🟢 reviseArticle 被调用（真实API版）');
+ try {
+ const content = document.getElementById('revise-input')?.value.trim();
+ const style = document.getElementById('revise-style')?.value || 'humanize';
+
+ if (!content) {
+ alert('请输入需要改写的文章');
+ return;
+ }
+
+ const resultBox = document.getElementById('revise-result');
+ const originalDiv = document.getElementById('revise-original');
+ const outputDiv = document.getElementById('revise-output');
+
+ if (!resultBox || !outputDiv) {
+ alert('❌ 页面元素缺失，请刷新页面');
+ return;
+ }
+
+ // 显示加载状态
+ resultBox.classList.remove('hidden');
+ if (originalDiv) originalDiv.innerHTML = content;
+ outputDiv.innerHTML = '<div class="loading">AI 正在改写中，请稍候...</div>';
+ console.log('🔄 改写加载状态已显示');
+
+ // ★★★ 调用后端 API ★★★
+ console.log('📤 发送请求到:', API_BASE + '/ai/revise');
+ const response = await fetch(API_BASE + '/ai/revise', {
+ method: 'POST',
+ headers: { 'Content-Type': 'application/json', 'Connection': 'close' },
+ body: JSON.stringify({ content, style })
+ });
+ console.log('📥 响应状态码:', response.status);
+
+ const data = await response.json();
+ console.log('📦 响应数据:', data);
+
+ if (data.success) {
+ outputDiv.innerHTML = data.data.content;
+ } else {
+ outputDiv.innerHTML = `<div class="message message-error">❌ 改写失败：${data.error || '未知错误'}</div>`;
+ }
+ } catch (err) {
+ console.error('❌ 异常:', err);
+ const outputDiv = document.getElementById('revise-output');
+ if (outputDiv) {
+ outputDiv.innerHTML = `<div class="message message-error">❌ 请求异常：${err.message}<br>请确认后端服务已启动 (node server/server.js)</div>`;
+ }
+ }
+}
+
+// 复制改写结果
+function copyReviseResult() {
+ const content = document.getElementById('revise-output').innerText || document.getElementById('revise-output').textContent;
+ if (!content) {
+ alert('没有内容可复制');
+ return;
+ }
+ copyToClipboard(content)
+ .then(() => {
+ alert('已复制到剪贴板');
+ })
+ .catch(() => {
+ alert('请按 Ctrl+C 复制内容');
+ });
+}
+
+// 重新改写 - 清除输入和输出
+
+// 发布到公众号
+async function publishToWechat() {
+ const title = document.getElementById('pub-title').value.trim();
+ const content = document.getElementById('pub-content').textContent.trim();
+ const author = document.getElementById('pub-author').value.trim();
+
+ if (!title || !content) {
+ alert('请填写标题和内容');
+ return;
+ }
+
+ const resultBox = document.getElementById('publish-result');
+ if (resultBox) {
+ resultBox.innerHTML = '<div class="loading">发布中，请稍候...</div>';
+ resultBox.classList.remove('hidden');
+ }
+
+ try {
+ const isHtml = content.includes('<h2') || content.includes('<p style');
+
+ const response = await fetch(API_BASE + '/wechat/create-draft', {
+ method: 'POST',
+ headers: { 'Content-Type': 'application/json', 'Connection': 'close' },
+ body: JSON.stringify({
+ title,
+ content,
+ author,
+ thumb_media_id: selectedMaterial ? selectedMaterial.id : '',
+ show_cover_pic: selectedMaterial ? true : false,
+ eventInfo: currentEventInfo,
+ isHtml: isHtml
+ })
+ });
+
+ if (!response.ok) {
+ const errorText = await response.text();
+ throw new Error(`请求失败 (${response.status}): ${errorText || '无错误信息'}`);
+ }
+
+ const data = await response.json();
+
+ if (data.success) {
+ if (resultBox) {
+ resultBox.innerHTML = '<div class="message message-success">' +
+ '✅ 发布成功！<br>' +
+ '草稿ID：' + data.data.media_id + '<br>' +
+ '<a href="https://mp.weixin.qq.com/cgi-bin/draft/show?action=preview&media_id=' + data.data.media_id + '" target="_blank">预览文章</a>' +
+ '</div>';
+ }
+ } else {
+ if (resultBox) {
+ resultBox.innerHTML = '<div class="message message-error">发布失败：' + data.error + '</div>';
+ }
+ }
+ } catch (err) {
+ if (resultBox) {
+ resultBox.innerHTML = '<div class="message message-error">请求失败：' + err.message + '</div>';
+ }
+ }
+}
+
+async function diagnoseWechat() {
+ const box = document.getElementById('publish-result');
+ box.classList.remove('hidden'); box.innerHTML = '<div class="loading">正在检测微信连接...</div>';
+ try {
+  const response = await fetch(API_BASE + '/wechat/diagnose', { cache:'no-store' });
+  const raw = await response.text();
+  let data;
+  try { data = JSON.parse(raw); }
+  catch {
+   const preview = raw.replace(/\s+/g, ' ').slice(0, 160);
+   throw new Error(`服务器返回了非 JSON 内容（HTTP ${response.status}）：${preview || '空响应'}。请重启 Node 服务并强制刷新页面`);
+  }
+  if (response.status === 401) { document.getElementById('auth-overlay').style.display='flex'; throw new Error('登录已过期，请重新登录'); }
+  if (!response.ok || !data.success) throw new Error((data.error || '检测失败') + (data.hint ? '；' + data.hint : ''));
+  box.innerHTML = `<div class="message message-success">${escapeHtml(data.message)}；图片素材 ${data.data.imageCount} 个，图文素材 ${data.data.newsCount} 个</div>`;
+ } catch (err) { box.innerHTML = `<div class="message message-error">检测失败：${escapeHtml(err.message)}</div>`; }
+}
+
+console.log('公众号运营助手已加载');
+
+// ==================== 排版助手 ====================
+
+let currentFormatHtml = '';
+let isFormatting = false;
+
+// 重新排版 - 清除输入和结果
+function resetFormat() {
+ const input = document.getElementById('format-input');
+ if (input) input.value = '';
+
+ const businessRadio = document.querySelector('input[name="format-style"][value="business"]');
+ if (businessRadio) businessRadio.checked = true;
+
+ const resultBox = document.getElementById('format-result');
+ if (resultBox) resultBox.classList.add('hidden');
+
+ const outputDiv = document.getElementById('format-output');
+ if (outputDiv) outputDiv.innerHTML = '';
+
+ const previewIframe = document.getElementById('format-preview-iframe');
+ if (previewIframe) previewIframe.srcdoc = '';
+
+ document.querySelectorAll('.tab-switch .format-tab-btn').forEach(btn => {
+ btn.classList.remove('active');
+ });
+ const previewBtn = document.querySelector('.tab-switch .format-tab-btn[data-tab="preview"]');
+ if (previewBtn) previewBtn.classList.add('active');
+
+ currentFormatHtml = '';
+ isFormatting = false;
+}
+
+/**
+ * ★ 改动 7：排版助手增加 fallback 逻辑
+ * 优先使用后端 API，失败时使用本地 applyFormat 函数
+ */
+function formatArticle() {
+ if (isFormatting) return;
+
+ const input = document.getElementById('format-input').value.trim();
+ const style = document.querySelector('input[name="format-style"]:checked')?.value || 'business';
+ const resultBox = document.getElementById('format-result');
+ const outputDiv = document.getElementById('format-output');
+ const previewContainer = document.getElementById('format-preview');
+ const previewIframe = document.getElementById('format-preview-iframe');
+
+ if (!input) {
+ alert('请输入需要排版的文本内容');
+ return;
+ }
+
+ isFormatting = true;
+
+ if (resultBox) resultBox.classList.remove('hidden');
+ if (outputDiv) {
+ outputDiv.style.display = 'none';
+ outputDiv.innerHTML = '<div class="loading">AI 排版中...</div>';
+ }
+ if (previewContainer) previewContainer.style.display = 'block';
+ if (previewIframe) previewIframe.srcdoc = '<div style="padding:20px;text-align:center;color:#666;">AI 排版中...</div>';
+
+ document.querySelectorAll('.tab-switch .format-tab-btn').forEach(btn => {
+ btn.classList.remove('active');
+ });
+ const previewBtn = document.querySelector('.tab-switch .format-tab-btn[data-tab="preview"]');
+ if (previewBtn) previewBtn.classList.add('active');
+
+ // 尝试调用后端 API
+ console.log('🔄 开始调用排版API:', API_BASE + '/format');
+ fetch(API_BASE + '/format', {
+ method: 'POST',
+ headers: { 'Content-Type': 'application/json', 'Connection': 'close' },
+ body: JSON.stringify({ text: input, style })
+ })
+ .then(res => {
+ console.log('📥 响应状态:', res.status);
+ if (!res.ok) throw new Error('后端服务不可用 (HTTP ' + res.status + ')');
+ return res.json();
+ })
+ .then(data => {
+ console.log('📦 API返回数据:', data);
+ if (data.success) {
+ currentFormatHtml = data.data.html;
+ if (outputDiv) outputDiv.textContent = data.data.html;
+ renderFormatPreview(currentFormatHtml);
+ } else {
+ throw new Error(data.error || '排版失败');
+ }
+ })
+ .catch(err => {
+ console.warn('后端排版失败，使用本地 fallback:', err.message);
+ // ★ 使用本地 applyFormat 函数作为 fallback
+ try {
+ const localHtml = applyFormat(input, style);
+ currentFormatHtml = localHtml;
+ if (outputDiv) outputDiv.textContent = localHtml;
+ renderFormatPreview(localHtml);
+ // 在结果框提示使用了本地模式
+ const resultHeader = resultBox?.querySelector('.result-header h3');
+ if (resultHeader) {
+ resultHeader.textContent = '排版结果 (本地模式)';
+ }
+ } catch (localErr) {
+ console.error('本地排版也失败了:', localErr);
+ if (outputDiv) outputDiv.textContent = '排版失败：' + localErr.message;
+ if (previewIframe) previewIframe.srcdoc = '<div style="padding:20px;color:#e74c3c;">排版失败：' + localErr.message + '</div>';
+ }
+ })
+ .finally(() => {
+ isFormatting = false;
+ });
+}
+
+function renderFormatPreview(html) {
+ const previewIframe = document.getElementById('format-preview-iframe');
+ if (!previewIframe) return;
+ previewIframe.srcdoc = `
+ <!DOCTYPE html>
+ <html>
+ <head>
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width, initial-scale=1">
+ <style>
+ * { box-sizing: border-box; }
+ body { 
+ margin: 0; 
+ padding: 20px; 
+ font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+ background: #f5f5f5;
+ }
+ .preview-wrapper {
+ background: white;
+ max-width: 100%;
+ margin: 0 auto;
+ padding: 24px;
+ border-radius: 8px;
+ box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+ }
+ ${getTemplateStyles()}
+ </style>
+ </head>
+ <body>
+ <div class="preview-wrapper">
+ ${html}
+ </div>
+ </body>
+ </html>
+ `;
+}
+
+function getTemplateStyles() {
+ return `
+ h1 { font-size: 28px; font-weight: 700; color: #1a2a3a; padding-bottom: 16px; border-bottom: 3px solid #1a2a3a; margin-bottom: 28px; }
+ h2 { font-size: 22px; font-weight: 600; color: #1a2a3a; margin-top: 32px; padding-left: 14px; border-left: 4px solid #1a2a3a; }
+ h3 { font-size: 18px; font-weight: 600; color: #2d3748; margin-top: 24px; }
+ p { font-size: 16px; line-height: 1.9; color: #2d3748; margin-bottom: 20px; }
+ blockquote { margin: 24px 0; padding: 18px 24px; background: #f5f6f8; border-left: 4px solid #1a2a3a; color: #4a5568; font-style: italic; }
+ ul, ol { padding-left: 28px; line-height: 1.9; margin-bottom: 20px; }
+ li { margin-bottom: 6px; }
+ strong { font-weight: 700; color: #1a2a3a; }
+ img { max-width: 100%; height: auto; }
+ .format-wenyi h1 { font-family:serif;font-weight:400;letter-spacing:4px;text-align:center;border:none;color:#6b5b4f; }
+ .format-wenyi h2 { font-family:serif;font-weight:400;text-align:center;border:none;border-bottom:1px solid #d4c4b0;color:#8b7355; }
+ .format-magazine h1 { text-align:left;border:none;border-bottom:5px solid #68b0ab;color:#16324f; }
+ .format-magazine h2 { border:none;background:#eaf6f5;color:#16324f;padding:9px 14px;border-radius:4px; }
+ .format-lifestyle h1 { text-align:center;border:none;color:#5d4037;letter-spacing:3px; }
+ .format-lifestyle h2 { border:none;border-bottom:2px solid #e7c8a0;color:#8d5b4c;padding-bottom:9px; }
+ .format-news h1 { text-align:left;border:none;border-top:7px solid #e63946;color:#151515;padding-top:16px; }
+ .format-news h2 { border:none;background:#e63946;color:#fff;padding:8px 13px;display:inline-block; }
+ `;
+}
+
+function switchFormatTab(tab) {
+ const previewContainer = document.getElementById('format-preview');
+ const outputDiv = document.getElementById('format-output');
+ const tabBtns = document.querySelectorAll('.tab-switch .format-tab-btn');
+
+ tabBtns.forEach(btn => {
+ btn.classList.remove('active');
+ if (btn.dataset.tab === tab) {
+ btn.classList.add('active');
+ }
+ });
+
+ if (tab === 'preview') {
+ if (previewContainer) previewContainer.style.display = 'block';
+ if (outputDiv) outputDiv.style.display = 'none';
+ if (currentFormatHtml) {
+ renderFormatPreview(currentFormatHtml);
+ }
+ } else {
+ if (previewContainer) previewContainer.style.display = 'none';
+ if (outputDiv) outputDiv.style.display = 'block';
+ }
+}
+
+/**
+ * ★ 改动 8：applyFormat 函数保留并增强，作为本地 fallback
+ */
+function applyFormat(text, style) {
+ const paragraphs = text.split(/\n\n+/).filter(p => p.trim());
+ const lines = text.split('\n').filter(l => l.trim());
+
+ let html = '';
+
+ const styleClass = {
+ 'business': 'format-business',
+ 'geek': 'format-geek',
+ 'wenyi': 'format-wenyi',
+ '文艺': 'format-wenyi',
+ 'magazine': 'format-magazine',
+ 'lifestyle': 'format-lifestyle',
+ 'news': 'format-news'
+ }[style] || 'format-business';
+
+ html += `<div class="${styleClass}">`;
+
+ if (lines.length > 0 && lines[0].length < 50 && !lines[0].match(/^[\d\.\、\,]/)) {
+ html += `<h1>${escapeHtml(lines[0])}</h1>`;
+ lines.shift();
+ }
+
+ const remainingLines = lines.join('\n');
+ const remainingParagraphs = remainingLines.split(/\n\n+/).filter(p => p.trim());
+
+ remainingParagraphs.forEach(p => {
+ if (p.match(/^[\d\.\、\,]|^[-*•]/) || p.includes('：') && p.length < 100) {
+ const items = p.split(/\n/).filter(l => l.trim());
+ if (items.length > 1) {
+ html += '<ul>';
+ items.forEach(item => {
+ html += `<li>${escapeHtml(item.replace(/^[\d\.\、\,\-\*•]\s*/, ''))}</li>`;
+ });
+ html += '</ul>';
+ return;
+ }
+ }
+
+ if (p.length < 30 && !p.match(/[。！？]$/)) {
+ html += `<h2>${escapeHtml(p)}</h2>`;
+ } else {
+ html += `<p>${escapeHtml(p)}</p>`;
+ }
+ });
+
+ html += '</div>';
+ return html;
+}
+
+function copyFormatResult() {
+ const html = currentFormatHtml;
+ if (!html) {
+ alert('没有内容可复制，请先生成排版');
+ return;
+ }
+ copyToClipboard(html)
+ .then(() => {
+ alert('已复制到剪贴板');
+ })
+ .catch(() => {
+ alert('请按 Ctrl+C 复制内容');
+ });
+}
+
+// ==================== AI 生图 ====================
+
+let currentImageUrl = '';
+let selectedPromptText = '';
+let currentPosterPlan = null;
+let currentPosterExport = null;
+
+// 重新生成（清除所有内容）
+function resetImageGeneration() {
+ const imageType = document.getElementById('image-type');
+ if (imageType) imageType.value = 'prompt';
+
+ const promptInput = document.getElementById('image-prompt');
+ if (promptInput) promptInput.value = '';
+ const articleInput = document.getElementById('image-article');
+ if (articleInput) articleInput.value = '';
+
+ selectedPromptText = '';
+
+ const promptOptions = document.getElementById('prompt-options');
+ if (promptOptions) promptOptions.innerHTML = '';
+ const promptSelection = document.getElementById('prompt-selection');
+ if (promptSelection) promptSelection.style.display = 'none';
+
+ const styleSelect = document.getElementById('image-style');
+ if (styleSelect) styleSelect.value = '';
+
+ const imageResult = document.getElementById('image-result');
+ if (imageResult) imageResult.style.display = 'none';
+ const generatedImg = document.getElementById('generated-image');
+ if (generatedImg) generatedImg.src = '';
+ currentImageUrl = '';
+
+ toggleImageType();
+}
+
+// 切换生图类型
+function toggleImageType() {
+ const type = document.getElementById('image-type')?.value || 'prompt';
+ const promptSection = document.getElementById('image-prompt-section');
+ const articleSection = document.getElementById('image-article-section');
+ const posterSection = document.getElementById('poster-section');
+ const posterCategoryGroup = document.getElementById('poster-category-group');
+ const directPromptGroup = document.getElementById('direct-image-prompt-group');
+ const directGenerateBtn = document.getElementById('direct-image-generate-btn');
+
+ if (posterSection) posterSection.style.display = type === 'poster' ? 'block' : 'none';
+ if (posterCategoryGroup) posterCategoryGroup.style.display = type === 'poster' ? 'block' : 'none';
+ if (directPromptGroup) directPromptGroup.style.display = type === 'prompt' ? 'block' : 'none';
+ if (directGenerateBtn) directGenerateBtn.style.display = type === 'prompt' ? 'inline-flex' : 'none';
+
+ if (type === 'prompt') {
+ if (promptSection) promptSection.style.display = 'block';
+ if (articleSection) articleSection.style.display = 'none';
+ } else if (type === 'cover' || type === 'body') {
+ if (promptSection) promptSection.style.display = 'none';
+ if (articleSection) articleSection.style.display = 'block';
+ loadImageStyles(type);
+ } else {
+ if (promptSection) promptSection.style.display = 'block';
+ if (articleSection) articleSection.style.display = 'none';
+ if (type === 'poster') togglePosterCategory();
+ }
+ resetPromptSelection();
+}
+
+function togglePosterCategory() {
+ const category = document.getElementById('poster-category')?.value || '活动宣传';
+ const isProduct = category === '产品分享';
+ const topic = document.getElementById('poster-topic');
+ const copy = document.getElementById('poster-copy');
+ const style = document.getElementById('poster-style');
+ const productGroup = document.getElementById('poster-product-group');
+ const sellingGroup = document.getElementById('poster-selling-points-group');
+ document.getElementById('poster-topic-label').textContent = isProduct ? '产品名称' : '海报主题';
+ document.getElementById('poster-copy-label').textContent = isProduct ? '产品文案与信息' : '海报文案';
+ if (topic) topic.placeholder = isProduct ? '例如：植物精华焕亮面霜' : '例如：8月20日北京 AI 产品经理交流会';
+ if (copy) copy.placeholder = isProduct ? '第一行填写一句话文案，其余填写价格、电话、地址和产品卖点（每行一条）' : '填写标题、副标题，以及3-5条希望展示的信息（每条一行）';
+ if (productGroup) productGroup.style.display = isProduct ? 'block' : 'none';
+ if (sellingGroup) sellingGroup.style.display = isProduct ? 'block' : 'none';
+ if (style) {
+   const activityStyles = ['极简专业','编辑杂志','科技未来','温暖生活','大字视觉','动漫风格'];
+   const productStyles = ['自然风','插画风','科技风'];
+   style.innerHTML = (isProduct ? productStyles : activityStyles).map(name => `<option value="${name}">${name}</option>`).join('');
+ }
+}
+
+function resetPromptSelection() {
+ selectedPromptText = '';
+ const promptSelection = document.getElementById('prompt-selection');
+ const promptOptions = document.getElementById('prompt-options');
+ if (promptSelection) promptSelection.style.display = 'none';
+ if (promptOptions) promptOptions.innerHTML = '';
+}
+
+async function generatePosterPlan() {
+ const topic = document.getElementById('poster-topic')?.value.trim();
+ const copy = document.getElementById('poster-copy')?.value.trim();
+ const category = document.getElementById('poster-category')?.value;
+ const style = document.getElementById('poster-style')?.value;
+ const ratio = document.getElementById('poster-ratio')?.value;
+ if (!topic || !copy) {
+ alert('请填写海报主题和海报文案');
+ return;
+ }
+ if (category === '产品分享' && !document.getElementById('poster-product')?.files?.[0]) {
+ alert('请上传带透明背景的产品 PNG 图片');
+ return;
+ }
+ const loading = document.getElementById('image-loading');
+ const planBox = document.getElementById('poster-plan');
+ const resultBox = document.getElementById('poster-result');
+ if (loading) loading.style.display = 'block';
+ if (planBox) planBox.classList.add('hidden');
+ if (resultBox) resultBox.classList.add('hidden');
+ try {
+ const response = await fetch(API_BASE + '/ai/poster/plan', {
+ method: 'POST', headers: { 'Content-Type': 'application/json' },
+ body: JSON.stringify({ topic, category, copy, style, ratio })
+ });
+ const result = await response.json();
+ if (!result.success) throw new Error(result.error || '生成方案失败');
+ currentPosterPlan = result.data.plan;
+ document.getElementById('poster-plan-title').value = currentPosterPlan.title || '';
+ document.getElementById('poster-plan-subtitle').value = currentPosterPlan.subtitle || '';
+ document.getElementById('poster-plan-selling-points').value = (currentPosterPlan.sellingPoints || []).join('\n');
+ document.getElementById('poster-plan-details').value = (currentPosterPlan.details || []).join('\n');
+ document.getElementById('poster-plan-background').value = currentPosterPlan.backgroundPrompt || '';
+ if (planBox) planBox.classList.remove('hidden');
+ } catch (err) {
+ alert('生成海报方案失败：' + err.message);
+ } finally {
+ if (loading) loading.style.display = 'none';
+ }
+}
+
+function readPosterPlanFromForm() {
+ const base = currentPosterPlan || { design: { template: 'event', textZone: 'bottom', subjectPosition: 'top', overlay: 'bottom-gradient', textColor: '#FFFFFF', accentColor: '#D4A357' } };
+ return {
+ ...base,
+ title: document.getElementById('poster-plan-title').value.trim(),
+ subtitle: document.getElementById('poster-plan-subtitle').value.trim(),
+ sellingPoints: document.getElementById('poster-plan-selling-points').value.split(/\r?\n/).map(v => v.trim()).filter(Boolean).slice(0, 4),
+ details: document.getElementById('poster-plan-details').value.split(/\r?\n/).map(v => v.trim()).filter(Boolean).slice(0, 5),
+ backgroundPrompt: document.getElementById('poster-plan-background').value.trim()
+ };
+}
+
+async function loadPosterAsset(inputId) {
+ const file = document.getElementById(inputId)?.files?.[0];
+ if (!file) return null;
+ if (!file.type.startsWith('image/')) throw new Error('Logo 和二维码必须是图片文件');
+ if (file.size > 5 * 1024 * 1024) throw new Error('Logo 或二维码不能超过 5MB');
+ const dataUrl = await new Promise((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.onerror = reject; reader.readAsDataURL(file); });
+ const image = new Image();
+ await new Promise((resolve, reject) => { image.onload = resolve; image.onerror = () => reject(new Error('Logo 或二维码读取失败')); image.src = dataUrl; });
+ return image;
+}
+
+async function loadProductAsset() {
+ const input = document.getElementById('poster-product');
+ const file = input?.files?.[0];
+ if (!file) return null;
+ if (file.type !== 'image/png') throw new Error('产品图片必须是 PNG 格式，建议使用透明背景图片');
+ if (file.size > 5 * 1024 * 1024) throw new Error('产品图片不能超过 5MB');
+ return loadPosterAsset('poster-product');
+}
+
+async function generateFinalPoster() {
+ const plan = readPosterPlanFromForm();
+ if (!plan.title || !plan.backgroundPrompt) { alert('请填写标题和背景描述'); return; }
+ if (plan.details.length < 3) { alert('请在详情中保留至少 3 条用户提供的信息'); return; }
+ if (plan.category === '产品分享' && (plan.sellingPoints.length < 2 || plan.sellingPoints.length > 4)) { alert('产品分享需要保留 2-4 条产品卖点'); return; }
+ const style = document.getElementById('poster-style').value;
+ const ratio = document.getElementById('poster-ratio').value;
+ const loading = document.getElementById('image-loading');
+ if (loading) loading.style.display = 'block';
+ try {
+ const titleFamily = plan.typography?.titleFamily || 'Noto Sans SC';
+ const bodyFamily = plan.typography?.bodyFamily || 'Noto Sans SC';
+ const titleText = `${plan.title || ''}${plan.visualKeyword || ''}` || '海报标题';
+ const bodyText = `${plan.subtitle || ''}${(plan.sellingPoints || []).join('')}${(plan.details || []).join('')}` || '海报信息';
+ await Promise.all([
+   document.fonts.load(`${plan.typography?.title?.weight || 900} 48px "${titleFamily}"`, titleText),
+   document.fonts.load(`${plan.typography?.subtitle?.weight || 700} 32px "${bodyFamily}"`, bodyText),
+   document.fonts.load(`${plan.typography?.detail?.weight || 400} 28px "${bodyFamily}"`, bodyText)
+ ]);
+ await document.fonts.ready;
+ const response = await fetch(API_BASE + '/ai/poster/background', {
+ method: 'POST', headers: { 'Content-Type': 'application/json' },
+ body: JSON.stringify({ backgroundPrompt: plan.backgroundPrompt, style, ratio, design: plan.design, category: plan.category, useTextVisual: plan.useTextVisual })
+ });
+ const result = await response.json();
+ if (!result.success) throw new Error(result.error || '背景生成失败');
+ const canvas = document.getElementById('poster-canvas');
+ const dimensions = ratio === '1:1' ? [1200, 1200] : ratio === '9:16' ? [1080, 1920] : [1200, 1600];
+ canvas.width = dimensions[0]; canvas.height = dimensions[1];
+ const ctx = canvas.getContext('2d');
+ const image = new Image();
+ const [logo, qr, product] = await Promise.all([loadPosterAsset('poster-logo'), loadPosterAsset('poster-qr'), loadProductAsset()]);
+ if (plan.category === '产品分享' && !product) throw new Error('请上传产品 PNG 图片');
+ await new Promise((resolve, reject) => { image.onload = resolve; image.onerror = reject; image.src = result.data.imageData; });
+ const scale = Math.max(canvas.width / image.width, canvas.height / image.height);
+ const dw = image.width * scale, dh = image.height * scale;
+ ctx.drawImage(image, (canvas.width - dw) / 2, (canvas.height - dh) / 2, dw, dh);
+ if (!window.PosterRenderer) throw new Error('海报渲染模块加载失败，请强制刷新页面');
+ window.PosterRenderer.render(ctx, plan, canvas.width, canvas.height, { logo, qr, product });
+ currentPosterPlan = plan;
+ currentPosterExport = { background: result.data.imageData, logo: logo?.src || '', qr: qr?.src || '', product: product?.src || '', ratio, fontBaseUrl: `${location.origin}/assets/fonts` };
+ document.getElementById('poster-result').classList.remove('hidden');
+ } catch (err) {
+ alert('生成最终海报失败：' + err.message);
+ } finally { if (loading) loading.style.display = 'none'; }
+}
+
+function downloadPoster() {
+ const canvas = document.getElementById('poster-canvas');
+ if (!canvas?.width) return;
+ const link = document.createElement('a');
+ link.download = `AI海报-${Date.now()}.png`;
+ link.href = canvas.toDataURL('image/png');
+ link.click();
+}
+
+function downloadPosterHtml() {
+ if (!currentPosterPlan || !currentPosterExport || !window.PosterRenderer?.buildHtml) { alert('请先生成最终海报'); return; }
+ const fontRoot = currentPosterExport.fontBaseUrl;
+ const fontCss = ['noto-sans-sc/400.css','noto-sans-sc/700.css','noto-sans-sc/900.css','noto-serif-sc/400.css','noto-serif-sc/700.css','noto-serif-sc/900.css','lxgw-wenkai/500.css','lxgw-wenkai/700.css','zcool-kuaile/400.css','zcool-qingke-huangyou/400.css','ma-shan-zheng/400.css']
+   .map(file => `@import url('${fontRoot}/${file}');`).join('');
+ const titleFamily = currentPosterPlan.typography?.titleFamily || 'Noto Sans SC';
+ const subtitleShape = currentPosterPlan.frames?.subtitle?.shape || 'cut';
+ const detailShape = currentPosterPlan.frames?.details?.shape || 'cut-panel';
+ const clips = {
+   cut:'polygon(5% 0,100% 0,100% 78%,95% 100%,0 100%,0 22%)',
+   tape:'polygon(3% 5%,97% 0,100% 86%,2% 100%)',
+   notch:'polygon(6% 0,94% 0,100% 25%,100% 80%,96% 100%,4% 100%,0 80%,0 25%)',
+   'label-ribbon':'polygon(8% 0,92% 0,100% 50%,92% 100%,8% 100%,0 50%)',
+   slash:'polygon(5% 0,100% 8%,95% 100%,0 90%)',
+   'speech-bubble':'polygon(6% 0,94% 0,100% 16%,100% 76%,94% 90%,34% 90%,24% 100%,22% 90%,6% 90%,0 76%,0 16%)',
+   'cut-panel':'polygon(3% 0,99% 0,100% 3%,100% 94%,97% 100%,1% 100%,0 97%,0 5%)',
+   'paper-torn':'polygon(0 3%,4% 0,8% 3%,12% 0,16% 3%,20% 0,24% 3%,28% 0,32% 3%,36% 0,40% 3%,44% 0,48% 3%,52% 0,56% 3%,60% 0,64% 3%,68% 0,72% 3%,76% 0,80% 3%,84% 0,88% 3%,92% 0,96% 3%,100% 0,100% 97%,96% 100%,92% 97%,88% 100%,84% 97%,80% 100%,76% 97%,72% 100%,68% 97%,64% 100%,60% 97%,56% 100%,52% 97%,48% 100%,44% 97%,40% 100%,36% 97%,32% 100%,28% 97%,24% 100%,20% 97%,16% 100%,12% 97%,8% 100%,4% 97%,0 100%)',
+   hud:'polygon(4% 0,96% 0,100% 8%,100% 95%,98% 100%,2% 100%,0 95%,0 8%)',
+   organic:'ellipse(54% 50% at 50% 50%)',
+   angled:'polygon(3% 0,100% 2%,97% 100%,0 97%)',
+   'comic-panel':'polygon(3% 0,98% 2%,100% 8%,98% 96%,94% 100%,2% 97%,0 92%,1% 5%)'
+ };
+ const subtitleRadius = subtitleShape === 'pill' ? '999px' : '0';
+ const detailRadius = detailShape === 'soft' ? '24px' : '0';
+ const isProduct = currentPosterPlan.category === '产品分享';
+ const productTop = currentPosterPlan.style === '插画风' ? 'linear-gradient(rgba(239,229,202,.72),transparent)' : currentPosterPlan.style === '科技风' ? 'linear-gradient(rgba(2,16,32,.82),transparent)' : 'linear-gradient(rgba(20,62,43,.48),transparent)';
+ const badge = currentPosterPlan.frames?.badge || {};
+ const escapeHtml = value => String(value || '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+ const productCss = isProduct ? `.top{z-index:3}.info{z-index:3}.product-stage{position:absolute;inset:29% 0 23%;z-index:2}.product-halo{position:absolute;width:58%;aspect-ratio:1;left:21%;top:5%;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.25),rgba(255,255,255,.05));border:2px solid ${badge.stroke || 'rgba(255,255,255,.7)'};}.product-image{position:absolute;left:50%;top:48%;transform:translate(-50%,-50%);max-width:47%;max-height:88%;filter:drop-shadow(0 18px 22px rgba(0,0,0,.28))}.product-badge{position:absolute;width:18%;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;padding:2%;text-align:center;font-size:clamp(12px,1.8vw,28px);font-weight:700;line-height:1.25;background:${badge.fill || 'rgba(255,255,255,.18)'};border:2px solid ${badge.stroke || 'rgba(255,255,255,.75)'};color:${badge.text || '#fff'};}.product-badge:nth-child(3){left:7%;top:12%}.product-badge:nth-child(4){right:7%;top:12%}.product-badge:nth-child(5){left:5%;bottom:10%}.product-badge:nth-child(6){right:5%;bottom:10%}` : '';
+ const productBadgeClip = currentPosterPlan.style === '插画风' ? 'polygon(10% 0,90% 0,100% 50%,90% 100%,10% 100%,0 50%)' : currentPosterPlan.style === '科技风' ? 'polygon(8% 0,92% 0,100% 28%,100% 78%,94% 100%,6% 100%,0 78%,0 28%)' : 'none';
+ const productOverride = isProduct ? `.product-halo{display:none}.product-image{top:50%;max-width:62%;max-height:98%;filter:drop-shadow(0 20px 24px rgba(0,0,0,.3))}.product-badge{width:20.5%;height:14%;aspect-ratio:auto;border-radius:${currentPosterPlan.style==='自然风'?'999px':'0'};clip-path:${productBadgeClip};padding:1.2%;font-size:clamp(12px,1.65vw,26px)}.product-badge:nth-child(3){left:5.5%;top:16%}.product-badge:nth-child(4){right:5.5%;top:16%}.product-badge:nth-child(5){left:5.5%;bottom:14%}.product-badge:nth-child(6){right:5.5%;bottom:14%}` : '';
+ const naturalBadgeCss = currentPosterPlan.style === '自然风' ? `.product-badge{width:23%;font-size:clamp(12px,1.5vw,24px)}.product-badge:nth-child(3),.product-badge:nth-child(5){left:4%}.product-badge:nth-child(4),.product-badge:nth-child(6){right:4%}` : '';
+ const shapeCss = `${isProduct?'.logo{background:transparent;padding:0}':''}.top{padding-top:8%;${isProduct?`background:${productTop};`:''}}.subtitle{clip-path:${clips[subtitleShape] || 'none'};border-radius:${subtitleRadius};color:${currentPosterPlan.frames?.subtitle?.text || 'inherit'}}.info{clip-path:${clips[detailShape] || 'none'};border-radius:${detailRadius}}${productCss}${productOverride}${naturalBadgeCss}`;
+ const productMarkup = isProduct ? `<section class="product-stage"><div class="product-halo"></div><img class="product-image" src="${currentPosterExport.product}">${(currentPosterPlan.sellingPoints || []).slice(0,4).map(point => `<div class="product-badge">${escapeHtml(point)}</div>`).join('')}</section>` : '';
+ let html = window.PosterRenderer.buildHtml(currentPosterPlan, currentPosterExport)
+   .replace("@font-face{font-family:PosterHei;src:url('./assets/fonts/poster-hei.ttf')}@font-face{font-family:PosterKai;src:url('./assets/fonts/poster-kai.ttf')}", '')
+   .replace('<style>', `<style>${fontCss}.title,.visual{font-family:"${titleFamily}",sans-serif}${shapeCss}`);
+ if (isProduct) html = html.replace('<section class="info">', `${productMarkup}<section class="info">`).replace('扫码查看', '扫码了解');
+ const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+ const link = document.createElement('a');
+ link.download = `AI海报-${Date.now()}.html`;
+ link.href = URL.createObjectURL(blob);
+ link.click();
+ setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+
+// 加载风格列表
+async function loadImageStyles(type) {
+ try {
+ const response = await fetch(API_BASE + '/ai/image/styles?type=' + type);
+ const result = await response.json();
+
+ if (result.success) {
+ const styleSelect = document.getElementById('image-style');
+ if (styleSelect) {
+ styleSelect.innerHTML = '<option value="">请先选择生成风格</option>';
+ result.data.styles.forEach(style => {
+ const option = document.createElement('option');
+ option.value = style.id;
+ option.textContent = style.name;
+ styleSelect.appendChild(option);
+ });
+ }
+ }
+ } catch (err) {
+ console.error('加载风格列表失败:', err);
+ }
+}
+
+// 根据提示词生成图片
+async function generateImageFromPrompt() {
+ const prompt = document.getElementById('image-prompt').value.trim();
+
+ if (!prompt) {
+ alert('请输入生图提示词');
+ return;
+ }
+
+ const loadingEl = document.getElementById('image-loading');
+ const resultEl = document.getElementById('image-result');
+ if (loadingEl) loadingEl.style.display = 'block';
+ if (resultEl) resultEl.style.display = 'none';
+
+ try {
+ // ★ 改动 9：统一使用 API_BASE
+ const response = await fetch(API_BASE + '/ai/image', {
+ method: 'POST',
+ headers: { 'Content-Type': 'application/json', 'Connection': 'close' },
+ body: JSON.stringify({ prompt })
+ });
+
+ const result = await response.json();
+
+ if (loadingEl) loadingEl.style.display = 'none';
+
+ if (result.success) {
+ currentImageUrl = result.data.url;
+ const img = document.getElementById('generated-image');
+ if (img) img.src = currentImageUrl;
+ if (resultEl) resultEl.style.display = 'block';
+ } else {
+ alert('生图失败: ' + result.error);
+ }
+ } catch (err) {
+ if (loadingEl) loadingEl.style.display = 'none';
+ alert('请求失败: ' + err.message);
+ }
+}
+
+// 生成提示词（根据文章内容）
+async function generatePrompts() {
+ const article = document.getElementById('image-article').value.trim();
+ const type = document.getElementById('image-type').value;
+ const styleId = document.getElementById('image-style').value;
+
+ if (!article) {
+ alert('请输入文章内容');
+ return;
+ }
+ if (!styleId) {
+ alert('请先选择生成风格');
+ return;
+ }
+
+ const loadingEl = document.getElementById('image-loading');
+ const promptSelection = document.getElementById('prompt-selection');
+ const promptOptions = document.getElementById('prompt-options');
+ const styleSelect = document.getElementById('image-style');
+
+ if (loadingEl) loadingEl.style.display = 'block';
+ if (promptSelection) promptSelection.style.display = 'none';
+ selectedPromptText = '';
+ if (promptOptions) promptOptions.innerHTML = '';
+
+ try {
+ // ★ 改动 9：统一使用 API_BASE
+ const response = await fetch(API_BASE + '/ai/image/prompts', {
+ method: 'POST',
+ headers: { 'Content-Type': 'application/json', 'Connection': 'close' },
+ body: JSON.stringify({ article, type, styleId })
+ });
+
+ const result = await response.json();
+
+ if (loadingEl) loadingEl.style.display = 'none';
+
+ if (result.success && result.data.prompts) {
+ if (promptOptions) {
+ promptOptions.innerHTML = '';
+
+ result.data.prompts.forEach((p, index) => {
+ const div = document.createElement('div');
+ div.className = 'style-option prompt-option';
+ div.dataset.prompt = p;
+ div.style.cssText = 'padding:10px; margin:5px 0; border:1px solid var(--border); border-radius:6px; cursor:pointer; background:var(--bg-input); color:var(--text-primary);';
+ div.innerHTML = '<strong>提示词 ' + (index + 1) + '</strong><p style="margin:5px 0 0; font-size:13px; color:var(--text-secondary);">' + escapeHtml(p) + '</p>';
+ div.onclick = function() {
+ document.querySelectorAll('#prompt-options .prompt-option').forEach(el => {
+ el.style.borderColor = 'var(--border)';
+ });
+ this.style.borderColor = '#2563EB';
+ selectedPromptText = p;
+ console.log('选中提示词:', selectedPromptText);
+ };
+ promptOptions.appendChild(div);
+ });
+ }
+
+ if (promptSelection) promptSelection.style.display = 'block';
+ } else {
+ alert('生成提示词失败: ' + (result.error || '未知错误'));
+ }
+ } catch (err) {
+ if (loadingEl) loadingEl.style.display = 'none';
+ alert('请求失败: ' + err.message);
+ }
+}
+
+// 根据选择的提示词和风格生成图片
+async function generateImageWithStyle() {
+ if (!selectedPromptText) {
+ alert('请先选择一个提示词');
+ return;
+ }
+ const prompt = selectedPromptText;
+ console.log('生成图片的prompt:', prompt);
+
+ const styleId = document.getElementById('image-style').value;
+ if (!styleId) {
+ alert('请选择一种风格');
+ return;
+ }
+
+ const type = document.getElementById('image-type').value;
+ console.log('type:', type);
+
+ const loadingEl = document.getElementById('image-loading');
+ const resultEl = document.getElementById('image-result');
+ if (loadingEl) loadingEl.style.display = 'block';
+ if (resultEl) resultEl.style.display = 'none';
+
+ try {
+ // ★ 改动 9：统一使用 API_BASE
+ const response = await fetch(API_BASE + '/ai/image/generate-with-style', {
+ method: 'POST',
+ headers: { 'Content-Type': 'application/json', 'Connection': 'close' },
+ body: JSON.stringify({ prompt, styleId, type })
+ });
+
+ const text = await response.text();
+ let result;
+ try {
+ result = JSON.parse(text);
+ } catch (e) {
+ console.error('JSON解析失败:', text);
+ alert('返回格式错误: ' + text.substring(0, 100));
+ if (loadingEl) loadingEl.style.display = 'none';
+ return;
+ }
+
+ if (loadingEl) loadingEl.style.display = 'none';
+
+ if (result.success) {
+ currentImageUrl = result.data.url;
+ const img = document.getElementById('generated-image');
+ if (img) img.src = currentImageUrl;
+ if (resultEl) resultEl.style.display = 'block';
+ } else {
+ alert('生图失败: ' + result.error);
+ }
+ } catch (err) {
+ if (loadingEl) loadingEl.style.display = 'none';
+ alert('请求失败: ' + err.message);
+ }
+}
+
+// 兼容旧函数名
+async function generateImage() {
+ await generateImageFromPrompt();
+}
+
+function copyImageUrl() {
+ if (currentImageUrl) {
+ copyToClipboard(currentImageUrl)
+ .then(() => {
+ alert('图片链接已复制');
+ })
+ .catch(() => {
+ alert('请手动复制: ' + currentImageUrl);
+ });
+ }
+}
+
+function downloadImage() {
+ if (currentImageUrl) {
+ const link = document.createElement('a');
+ link.href = currentImageUrl;
+ link.download = 'ai-image-' + Date.now() + '.jpg';
+ link.target = '_blank';
+ link.click();
+ }
+}
+
+// ============================================================
+// ★ 改动 10：统一 DOMContentLoaded 初始化
+// ============================================================
+document.addEventListener('DOMContentLoaded', function() {
+ // 1. 初始化文章类型切换
+ toggleArticleType();
+
+ // 2. 加载草稿
+ loadDraft();
+
+ // 3. 设置自动保存
+ setupAutoSave();
+
+ // 4. 加载设置
+ checkAuth();
+
+ // 素材库在登录成功后加载，避免未登录请求失败
+
+ console.log('✅ 所有初始化完成');
+});
+
+// ============================================================
+// 显式绑定所有 onclick 函数到 window
+// ============================================================
+window.searchTrending = searchTrending;
+window.generateArticle = generateArticle;
+window.reviseArticle = reviseArticle;
+window.formatArticle = formatArticle;
+window.generateImage = generateImage;
+window.publishToWechat = publishToWechat;
+window.diagnoseWechat = diagnoseWechat;
+window.saveAllSettings = saveAllSettings;
+window.copyArticle = copyArticle;
+window.copyReviseResult = copyReviseResult;
+
+window.copyFormatResult = copyFormatResult;
+window.copyImageUrl = copyImageUrl;
+window.downloadImage = downloadImage;
+window.togglePassword = togglePassword;
+window.testTextAPI = testTextAPI;
+window.testImageAPI = testImageAPI;
+window.toggleArticleType = toggleArticleType;
+window.toggleEventFields = toggleEventFields;
+window.toggleReviseStyle = toggleReviseStyle;
+window.khazixStart = khazixStart;
+window.khazixContinue = khazixContinue;
+window.khazixFinish = khazixFinish;
+window.khazixReview = khazixReview;
+window.copyKhazixArticle = copyKhazixArticle;
+window.khazixRestart = khazixRestart;
+
+window.addScheduleItem = addScheduleItem;
+window.removeScheduleItem = removeScheduleItem;
+window.uploadCover = uploadCover;
+window.selectMaterial = selectMaterial;
+window.loadMaterials = loadMaterials;
+window.resetFormat = resetFormat;
+window.switchFormatTab = switchFormatTab;
+window.resetImageGeneration = resetImageGeneration;
+window.toggleImageType = toggleImageType;
+window.togglePosterCategory = togglePosterCategory;
+window.resetPromptSelection = resetPromptSelection;
+window.generatePosterPlan = generatePosterPlan;
+window.generateFinalPoster = generateFinalPoster;
+window.downloadPosterHtml = downloadPosterHtml;
+window.downloadPoster = downloadPoster;
+window.generatePrompts = generatePrompts;
+window.generateImageWithStyle = generateImageWithStyle;
+window.useTrendingTopic = useTrendingTopic;
+window.openTrendingUrl = openTrendingUrl;
+
+console.log('✨ 所有函数已显式绑定到 window');
+
+console.log('✨ app.js 已加载 (优化版)');

@@ -1,0 +1,13 @@
+{
+  "styles": {
+    "极简专业":{"titleFamily":"Noto Sans SC","bodyFamily":"Noto Sans SC","fallback":"Microsoft YaHei,sans-serif","title":{"weight":900,"tracking":-0.03},"subtitle":{"weight":700,"tracking":0.02},"detail":{"weight":400,"tracking":0}},
+    "编辑杂志":{"titleFamily":"Noto Serif SC","bodyFamily":"Noto Serif SC","fallback":"STSong,SimSun,serif","title":{"weight":900,"tracking":-0.02},"subtitle":{"weight":700,"tracking":0.06},"detail":{"weight":400,"tracking":0.02}},
+    "科技未来":{"titleFamily":"ZCOOL QingKe HuangYou","bodyFamily":"Noto Sans SC","fallback":"Microsoft YaHei,sans-serif","title":{"weight":400,"tracking":0.03},"subtitle":{"weight":700,"tracking":0.08},"detail":{"weight":400,"tracking":0.03}},
+    "温暖生活":{"titleFamily":"Ma Shan Zheng","bodyFamily":"LXGW WenKai","fallback":"KaiTi,Microsoft YaHei,sans-serif","title":{"weight":400,"tracking":0},"subtitle":{"weight":700,"tracking":0.03},"detail":{"weight":500,"tracking":0.01}},
+    "大字视觉":{"titleFamily":"ZCOOL KuaiLe","bodyFamily":"Noto Sans SC","fallback":"Microsoft YaHei,sans-serif","title":{"weight":400,"tracking":-0.04},"subtitle":{"weight":900,"tracking":0},"detail":{"weight":700,"tracking":0}},
+    "动漫风格":{"titleFamily":"ZCOOL KuaiLe","bodyFamily":"LXGW WenKai","fallback":"Microsoft YaHei,sans-serif","title":{"weight":400,"tracking":-0.02},"subtitle":{"weight":700,"tracking":0.04},"detail":{"weight":500,"tracking":0.01}},
+    "自然风":{"titleFamily":"Noto Serif SC","bodyFamily":"LXGW WenKai","fallback":"Microsoft YaHei,serif","title":{"weight":900,"tracking":0.02},"subtitle":{"weight":500,"tracking":0.05},"detail":{"weight":500,"tracking":0.01}},
+    "插画风":{"titleFamily":"ZCOOL KuaiLe","bodyFamily":"Noto Sans SC","fallback":"Microsoft YaHei,sans-serif","title":{"weight":400,"tracking":-0.02},"subtitle":{"weight":700,"tracking":0.03},"detail":{"weight":400,"tracking":0}},
+    "科技风":{"titleFamily":"ZCOOL QingKe HuangYou","bodyFamily":"Noto Sans SC","fallback":"Microsoft YaHei,sans-serif","title":{"weight":400,"tracking":0.04},"subtitle":{"weight":700,"tracking":0.08},"detail":{"weight":400,"tracking":0.03}}
+  }
+}

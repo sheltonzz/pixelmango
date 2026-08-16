@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+ <meta charset="UTF-8" />
+ <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+ <title>运营助手 · AI 创作平台</title>
+ <style>
+ @import url('assets/fonts/noto-sans-sc/400.css');
+ @import url('assets/fonts/noto-sans-sc/700.css');
+ @import url('assets/fonts/noto-sans-sc/900.css');
+ @import url('assets/fonts/noto-serif-sc/400.css');
+ @import url('assets/fonts/noto-serif-sc/700.css');
+ @import url('assets/fonts/noto-serif-sc/900.css');
+ @import url('assets/fonts/lxgw-wenkai/500.css');
+ @import url('assets/fonts/lxgw-wenkai/700.css');
+ @import url('assets/fonts/zcool-kuaile/400.css');
+ @import url('assets/fonts/zcool-qingke-huangyou/400.css');
+ @import url('assets/fonts/ma-shan-zheng/400.css');
+ [data-theme="dark"] { --bg-body: #0a0f1a; --bg-card: #121826; --bg-card-hover: #1a2233; --bg-input: #0d1420; --border: rgba(255,255,255,0.06); --text-primary: #fff; --text-secondary: #a0b0c0; --text-muted: #5c6e8a; --gold: #d4a357; --gold-dim: rgba(212,163,87,0.15); --gold-gradient: linear-gradient(135deg,#d4a357,#b8893e); --shadow: 0 8px 40px rgba(0,0,0,0.6); --sidebar-bg: rgba(10,15,26,0.92); }
+ [data-theme="light"] { --bg-body: #f4f2eb; --bg-card: #fff; --bg-card-hover: #f8f6f0; --bg-input: #f0ede5; --border: rgba(0,0,0,0.08); --text-primary: #1a2634; --text-secondary: #4a5a6a; --text-muted: #7a8a9a; --gold: #c99a42; --gold-dim: rgba(201,154,66,0.12); --gold-gradient: linear-gradient(135deg,#c99a42,#a87d3e); --shadow: 0 8px 40px rgba(0,0,0,0.06); --sidebar-bg: rgba(255,255,255,0.92); }
+ * { margin: 0; padding: 0; box-sizing: border-box; }
+ html { scroll-behavior: smooth; }
+ body { font-family: -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,'PingFang SC','Microsoft YaHei',sans-serif; background: var(--bg-body); color: var(--text-primary); line-height: 1.7; display: flex; min-height: 100vh; transition: background 0.3s,color 0.3s; }
+ ::-webkit-scrollbar { width: 5px; }
+ ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 10px; }
+ .sidebar { width: 200px; min-width: 200px; height: 100vh; background: var(--sidebar-bg); backdrop-filter: blur(12px); border-right: 1px solid var(--border); display: flex; flex-direction: column; position: sticky; top: 0; z-index: 100; padding: 20px; transition: background 0.3s; }
+ .sidebar-brand { display: flex; align-items: center; gap: 12px; padding-bottom: 20px; border-bottom: 1px solid var(--border); margin-bottom: 20px; }
+ .brand-icon { width: 40px; height: 40px; background: var(--gold-gradient); border-radius: 8px; display: flex; align-items: center; justify-content: center; }
+ .brand-icon svg { width: 22px; height: 22px; stroke: #0a0f1a; fill: none; stroke-width: 2.5; }
+ .brand-text h2 { font-size: 18px; font-weight: 800; color: var(--text-primary); }
+ .brand-text .sub { font-size: 10px; color: var(--gold); letter-spacing: 1px; text-transform: uppercase; }
+ .sidebar-nav { flex: 1; display: flex; flex-direction: column; gap: 4px; }
+ .nav-item { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 8px; cursor: pointer; font-size: 14px; font-weight: 500; color: var(--text-secondary); transition: all 0.2s; border-left: 3px solid transparent; }
+ .nav-item svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 2; }
+ .nav-item:hover { background: var(--bg-card-hover); color: var(--text-primary); }
+ .nav-item.active { background: var(--gold-dim); color: var(--text-primary); border-left-color: var(--gold); }
+ .nav-item.active svg { stroke: var(--gold); }
+ .sidebar-footer { margin-top: auto; padding-top: 16px; border-top: 1px solid var(--border); }
+ .theme-toggle { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; background: var(--bg-input); border-radius: 8px; border: 1px solid var(--border); cursor: pointer; }
+ .theme-toggle .label { font-size: 12px; color: var(--text-secondary); }
+ .toggle-track { width: 40px; height: 22px; background: var(--border); border-radius: 999px; display: flex; align-items: center; padding: 2px; }
+ .toggle-track .thumb { width: 18px; height: 18px; background: var(--gold-gradient); border-radius: 50%; transition: transform 0.3s; }
+ [data-theme="light"] .toggle-track .thumb { transform: translateX(18px); }
+ .sidebar-user { display: flex; align-items: center; gap: 10px; padding: 8px 0; margin-top: 12px; }
+ .user-avatar { width: 32px; height: 32px; border-radius: 50%; background: var(--gold-gradient); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 12px; color: #0a0f1a; }
+ .user-info { font-size: 12px; }
+ .user-info .name { color: var(--text-primary); font-weight: 500; }
+ .user-info .role { color: var(--gold); font-size: 10px; }
+ .main-wrapper { flex: 1; padding: 30px 40px; overflow-y: auto; max-height: 100vh; }
+ .container { max-width: 800px; margin: 0 auto; }
+ .panel { display: none; background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 30px 36px; margin-bottom: 24px; box-shadow: var(--shadow); transition: all 0.3s; animation: fadeUp 0.3s; position: relative; overflow: hidden; }
+ .panel::before { display: none; content: none; }
+ .panel.active { display: block; }
+ @keyframes fadeUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+ .panel-header { margin-bottom: 24px; padding-bottom: 14px; border-bottom: 1px solid var(--border); position: relative; z-index: 1; }
+ .panel-header .title-group { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+ .panel-header h2 { font-size: 24px; font-weight: 800; color: var(--text-primary); }
+ .panel-header .en-sub { font-size: 12px; font-weight: 500; color: var(--gold); letter-spacing: 2px; text-transform: uppercase; font-family: 'JetBrains Mono', 'Fira Code', 'Consolas', monospace; opacity: 0.9; transition: color 0.3s ease; }
+ .panel-header p { color: var(--text-secondary); font-size: 13px; margin-top: 6px; }
+ .form-group { margin-bottom: 18px; position: relative; z-index: 1; }
+ .form-group label { display: block; margin-bottom: 5px; font-weight: 600; font-size: 12px; color: var(--text-secondary); }
+ .form-group input, .form-group select, .form-group textarea { width: 100%; padding: 10px 14px; background: var(--bg-input); border: 1px solid var(--border); border-radius: 8px; font-size: 14px; color: var(--text-primary); transition: all 0.2s; font-family: inherit; outline: none; accent-color: var(--gold); }
+ .form-group input:focus, .form-group textarea:focus { border-color: var(--gold); box-shadow: inset 0 0 0 2px var(--gold-dim); }
+ .form-group input:-webkit-autofill, .form-group input:-webkit-autofill:hover, .form-group input:-webkit-autofill:focus { -webkit-text-fill-color:var(--text-primary); -webkit-box-shadow:0 0 0 1000px var(--bg-input) inset; box-shadow:0 0 0 1000px var(--bg-input) inset; caret-color:var(--text-primary); transition:background-color 9999s ease-out 0s; }
+ .form-group select { appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%235c6e8a' fill='none'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; cursor: pointer; }
+ select option { background: var(--bg-card); color: var(--text-primary); }
+ .btn { padding: 10px 24px; border: none; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; transition: all 0.2s; display: inline-flex; align-items: center; gap: 8px; background: var(--bg-input); color: var(--text-primary); border: 1px solid var(--border); }
+ .btn:hover { background: var(--bg-card-hover); color: var(--gold); border-color: var(--gold); }
+ .btn-primary { background: var(--gold-gradient); color: #0a0f1a; border: none; font-weight: 700; }
+ .btn-primary:hover { box-shadow: 0 4px 20px rgba(212,163,87,0.3); }
+ .btn-sm { padding: 5px 14px; font-size: 12px; }
+ .btn-ghost { background: transparent; border: none; color: var(--text-secondary); }
+ .btn-ghost:hover { color: var(--gold); }
+ .result-box { margin-top: 20px; padding: 16px 20px; background: var(--bg-input); border-radius: 8px; border: 1px solid var(--border); }
+ .result-box.hidden { display: none; }
+ .result-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+ .result-header h3 { font-size: 14px; font-weight: 700; color: var(--text-primary); }
+ .result-content { font-size: 14px; line-height: 1.8; white-space: pre-wrap; color: var(--text-primary); }
+ .style-options { display: grid; grid-template-columns: repeat(3,1fr); gap: 12px; margin-top: 6px; }
+ .style-option input { display: none; }
+ .style-card { border: 2px solid var(--border); border-radius: 8px; padding: 14px 10px; cursor: pointer; text-align: center; background: var(--bg-input); transition: all 0.2s; }
+ .style-option input:checked + .style-card { border-color: var(--gold); background: var(--gold-dim); }
+ .style-card:hover { border-color: var(--gold); }
+ .style-preview { height: 40px; border-radius: 4px; margin-bottom: 8px; }
+ .business-preview { background:linear-gradient(135deg,#1a2a3a 0 22%,#f5f6f8 22% 68%,#cbd5e0 68% 78%,#1a2a3a 78%); }
+ .geek-preview { background:linear-gradient(135deg,#0d1117 0 24%,#2563eb 24% 33%,#f6f8fa 33% 76%,#dce1e8 76%); }
+ .wenyi-preview { background:linear-gradient(135deg,#faf8f5 0 38%,#b8c9b0 38% 46%,#5a7d6b 46% 58%,#f1ece5 58%); }
+ .magazine-preview { background:linear-gradient(135deg,#16324f 0 24%,#eaf6f5 24% 72%,#68b0ab 72%); }
+ .lifestyle-preview { background:linear-gradient(135deg,#fff8ef 0 35%,#e7c8a0 35% 42%,#c46b45 42% 52%,#fff4e6 52%); }
+ .news-preview { background:linear-gradient(135deg,#e63946 0 18%,#151515 18% 30%,#f2f2f2 30% 76%,#e63946 76%); }
+ .style-card span { display: block; font-weight: 600; font-size: 13px; color: var(--text-primary); }
+ .style-card small { display: block; color: var(--text-muted); font-size: 11px; margin-top: 2px; }
+ .code-input { background: var(--bg-input); color: var(--text-primary); padding: 14px; border-radius: 8px; font-family: monospace; font-size: 13px; min-height: 120px; white-space: pre-wrap; border: 1px solid var(--border); }
+ .code-input:empty:before { content: attr(placeholder); color: var(--text-muted); }
+ .code-output { background: var(--bg-input); color: var(--text-primary); padding: 14px; border-radius: 8px; font-family: monospace; font-size: 13px; max-height: 350px; overflow-y: auto; white-space: pre-wrap; border: 1px solid var(--border); }
+ .image-result { margin-top: 16px; padding: 16px; background: var(--bg-input); border-radius: 8px; border: 1px solid var(--border); }
+ .image-result img { max-width: 100%; border-radius: 6px; }
+ .image-actions { margin-top: 12px; display: flex; gap: 10px; }
+ .settings-group { background: var(--bg-input); padding: 16px 20px; border-radius: 8px; border: 1px solid var(--border); margin-bottom: 16px; }
+ .settings-group h3 { font-size: 14px; font-weight: 700; margin-bottom: 12px; color: var(--text-primary); }
+ .auth-overlay { position:fixed; inset:0; z-index:1000; background:var(--bg-body); display:flex; align-items:center; justify-content:center; padding:20px; }
+ .auth-card { width:min(420px,100%); background:var(--bg-card); border:1px solid var(--border); border-radius:14px; padding:30px; box-shadow:var(--shadow); }
+ .loading { text-align: center; padding: 30px; color: var(--text-secondary); }
+ .loading::after { content: ''; display: inline-block; width: 18px; height: 18px; border: 2px solid var(--border); border-top-color: var(--gold); border-radius: 50%; animation: spin 0.8s linear infinite; margin-left: 8px; }
+ @keyframes spin { to { transform: rotate(360deg); } }
+ @media (max-width: 768px) {
+ .sidebar { width: 60px; min-width: 60px; padding: 12px 8px; }
+ .brand-text, .nav-item span, .sidebar-user, .theme-toggle .label { display: none; }
+ .nav-item { justify-content: center; padding: 10px; }
+ .main-wrapper { padding: 16px; }
+ .panel { padding: 20px; }
+ .style-options { grid-template-columns: 1fr; }
+ }
+
+ /* 热点追踪卡片式 */
+ .trending-card-list { display: flex; flex-direction: column; gap: 10px; }
+ .trending-card { display: flex; gap: 12px; background: var(--bg-card); border: 1px solid var(--border); border-radius: 8px; padding: 12px; transition: all 0.2s; }
+ .trending-card:hover { border-color: var(--gold); }
+ .trending-card-rank { width: 28px; height: 28px; border-radius: 50%; background: var(--border); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 12px; color: var(--text-muted); flex-shrink: 0; }
+ .trending-card-rank.rank-1 { background: linear-gradient(135deg, #e0746a, #c75a52); color: #fff; }
+ .trending-card-rank.rank-2 { background: linear-gradient(135deg, var(--gold), #b8893e); color: #0a0f1a; }
+ .trending-card-rank.rank-3 { background: linear-gradient(135deg, #c9a86c, #a8874f); color: #0a0f1a; }
+ .trending-card-body { flex: 1; min-width: 0; }
+ .trending-card-title { font-size: 14px; font-weight: 600; color: var(--text-primary); text-decoration: none; line-height: 1.4; display: block; margin-bottom: 6px; }
+ .trending-card-title:hover { color: var(--gold); }
+ .trending-card-meta { display: flex; justify-content: space-between; font-size: 11px; color: var(--text-muted); margin-bottom: 6px; }
+ .trending-card-score { color: var(--gold); font-weight: 600; }
+ .trending-card-summary { font-size: 12px; color: var(--text-secondary); line-height: 1.5; }
+ .trending-toolbar { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:10px; }
+ .trending-card-list { display:flex;flex-direction:column;gap:0;border:1px solid var(--border);border-radius:12px;overflow:hidden;background:var(--bg-card); }
+ .trending-card { display:grid;grid-template-columns:38px minmax(0,1fr) 72px;align-items:center;gap:10px;padding:5px 14px;border:0;border-bottom:1px solid var(--border);border-radius:0;background:transparent;min-height:36px; }
+ .trending-card:last-child { border-bottom:0; }
+ .trending-card:hover { background:var(--bg-card-hover);border-color:var(--border); }
+ .trending-card-rank { width:auto;height:auto;border-radius:0;background:none!important;font-size:15px;font-family:Consolas,monospace;color:var(--text-muted);justify-content:flex-start; }
+ .trending-card-rank.rank-1 { color:#e0746a; }
+ .trending-card-rank.rank-2 { color:var(--gold); }
+ .trending-card-rank.rank-3 { color:#c9a86c; }
+ .trending-card-title { font-size:16px;margin:0 0 1px;font-weight:700;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis; }
+ .trending-card-meta { display:flex;justify-content:flex-start;gap:7px;align-items:center;flex-wrap:nowrap;margin:0;font-size:13px;line-height:1.15;color:var(--text-muted); }
+ .trending-card-source { padding:0;background:none;color:var(--text-secondary);border-radius:0; }
+ .trending-card-time::before { content:'·';margin-right:8px;color:var(--text-muted); }
+ .trending-card-score { display:flex;flex-direction:column;align-items:flex-end;color:var(--text-primary);font-size:19px;font-weight:800;line-height:1; }
+ .trending-card-score small { color:var(--text-muted);font-size:11px;font-weight:400;margin-top:1px; }
+ .khazix-message { margin-bottom:12px; padding:12px 14px; border-radius:10px; color:var(--text-primary); line-height:1.7; }
+ .khazix-message.user { background:var(--gold-dim); border:1px solid rgba(212,163,87,.25); }
+ .khazix-message.ai { background:var(--bg-card-hover); border:1px solid var(--border); }
+ @media (max-width:768px) { .trending-card { grid-template-columns:28px minmax(0,1fr) 52px;padding:5px 8px;gap:6px;min-height:34px}.trending-card-score{font-size:16px}.trending-card-title{font-size:15px}.trending-card-meta{font-size:12px}.trending-card-time{display:none} }
+ /* 素材库网格 */
+ .material-toolbar { display:flex;align-items:center;justify-content:space-between;gap:12px;margin:10px 0 12px;padding:10px 12px;background:var(--bg-input);border:1px solid var(--border);border-radius:9px; }
+ .material-toolbar-copy { display:flex;flex-direction:column;line-height:1.3; }
+ .material-toolbar-copy small { color:var(--text-muted);font-size:11px; }
+ .material-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(105px, 1fr)); gap: 12px; margin-bottom: 10px; }
+ .material-item { cursor: pointer; border: 2px solid transparent; border-radius: 10px; overflow: hidden; transition: all 0.2s; background:var(--bg-input);padding:5px; }
+ .material-grid > div:hover { border-color: var(--gold); }
+ .material-grid > div.selected { border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold-dim); }
+ .material-grid img { width: 100%; height: 96px; object-fit: cover; display: block; border-radius:6px;background:var(--bg-card-hover); }
+ .material-item span { display:block;padding:7px 4px 3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px;color:var(--text-secondary); }
+ /* 已选封面展示 */
+ .selected-cover { margin-top: 10px; padding: 10px; border: 1px solid var(--gold); border-radius: 8px; display: flex; flex-direction: column; align-items: flex-start; }
+ .selected-cover img { max-width: 100%; max-height: 200px; border-radius: 4px; }
+ .selected-cover p { font-size: 12px; color: var(--text-muted); margin-top: 6px; }
+ </style>
+</head>
+<body>
+<div id="auth-overlay" class="auth-overlay"><div class="auth-card"><h2 style="margin-bottom:6px">登录运营助手</h2><p style="color:var(--text-secondary);margin-bottom:20px">配置将按用户独立加密保存</p><div class="form-group"><label>用户名</label><input id="auth-username" autocomplete="username"></div><div class="form-group"><label>密码</label><input id="auth-password" type="password" autocomplete="current-password"></div><div style="display:flex;gap:10px"><button class="btn btn-primary" onclick="login()">登录</button><button class="btn" onclick="register()">注册</button></div><div id="auth-status" style="margin-top:12px;color:#e0746a"></div></div></div>
+
+<aside class="sidebar">
+ <div class="sidebar-brand">
+ <div class="brand-icon"><svg viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></div>
+ <div class="brand-text"><h2>运营助手</h2><div class="sub">AI Studio</div></div>
+ </div>
+ <nav class="sidebar-nav">
+ <div class="nav-item active" data-tab="trending"><svg viewBox="0 0 24 24"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg><span>热点追踪</span></div>
+ <div class="nav-item" data-tab="write"><svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg><span>AI写作</span></div>
+ <div class="nav-item" data-tab="revise"><svg viewBox="0 0 24 24"><path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg><span>风格改写</span></div>
+ <div class="nav-item" data-tab="format"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/></svg><span>排版助手</span></div>
+ <div class="nav-item" data-tab="image"><svg viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="20" rx="2"/><circle cx="8.5" cy="8.5" r="2.5"/><path d="M21 15l-5-5L5 21"/></svg><span>AI生图</span></div>
+ <div class="nav-item" data-tab="publish"><svg viewBox="0 0 24 24"><path d="M12 2v12"/><path d="M16 6l-4-4-4 4"/><path d="M22 16v4a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-4"/></svg><span>发布公众号</span></div>
+ <div class="nav-item" data-tab="settings"><svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1.08-1.5 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6h.08A1.65 1.65 0 0 0 10 3.09V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.12.6.65 1.03 1.27 1H21a2 2 0 1 1 0 4h-.09A1.65 1.65 0 0 0 19.4 15z"/></svg><span>设置</span></div>
+ </nav>
+ <div class="sidebar-footer">
+ <div class="theme-toggle" id="themeToggle"><span class="label">主题</span><div class="toggle-track"><div class="thumb"></div></div></div>
+ <div class="sidebar-user"><div class="user-avatar">AI</div><div class="user-info"><div class="name">创作者</div><div class="role">Pro</div></div></div>
+ </div>
+</aside>
+
+<div class="main-wrapper">
+<div class="container">
+
+<section id="trending-panel" class="panel active">
+ <div class="panel-header"><div class="title-group"><h2>热点追踪</h2><span class="en-sub">Hot · Trending</span></div><p>实时获取各平台热门话题</p></div>
+ <div class="form-group"><label>搜索关键词</label><input type="text" id="trending-keyword" placeholder="输入关注的领域…"></div>
+ <div class="form-group"><label>时间范围</label><select id="trending-time"><option value="day">24小时内</option><option value="week" selected>一周内</option><option value="month">一月内</option></select></div>
+ <button class="btn btn-primary" onclick="searchTrending()">搜索热点</button>
+ <div id="trending-result" class="result-box hidden"><div class="trending-toolbar"><div><h3>热点榜单</h3><small style="color:var(--text-muted)">按相关度实时整理</small></div><span class="tag" id="result-count">0 条</span></div><div id="trending-content" class="result-content"></div></div>
+</section>
+
+<section id="write-panel" class="panel">
+ <div class="panel-header"><div class="title-group"><h2>AI 写作</h2><span class="en-sub">Write · Generate</span></div><p>输入主题，AI 为你生成文章</p></div>
+ <div class="form-group"><label>文章类型</label><select id="article-type" onchange="toggleArticleType()"><option value="topic_gen">选题生成</option><option value="opinion">通用模板</option><option value="opinion_khazix">观点评论</option><option value="event">活动发布</option></select></div>
+ <div class="form-group" id="article-topic-group"><label id="article-topic-label">文章主题</label><input type="text" id="article-topic" placeholder="例如：AI 技术发展趋势"></div>
+
+ <!-- 卡兹克风格写作面板 -->
+ <div id="khazix-panel" class="form-group" style="display:none; margin-top: 20px; border: 1px solid var(--border); border-radius: 12px; padding: 20px; background: var(--bg-card); box-shadow: var(--shadow-sm);">
+ <div style="display: flex; align-items: center; margin-bottom: 15px;">
+ <div>
+ <h3 style="margin: 0; color: var(--text-primary);">卡兹克写作助手</h3>
+ <p style="margin: 5px 0 0; font-size: 12px; color: var(--text-muted);">对话式写作，像朋友聊天一样写文章</p>
+ </div>
+ </div>
+ <div id="khazix-step1">
+ <div class="form-group">
+ <label>写作主题/素材</label>
+ <textarea id="khazix-topic" rows="4" placeholder="描述你想写的主题、素材、想分享的经历或观点...&#10;例如：我想写一篇关于WAIC逛展的感受，主要是体验了一款AI眼镜，感觉很鸡肋..."></textarea>
+ </div>
+ <button class="btn btn-primary" onclick="khazixStart()">开始对话</button>
+ </div>
+ <div id="khazix-chat" style="display: none;">
+ <div id="khazix-messages" style="max-height: 300px; overflow-y: auto; margin-bottom: 15px; background: var(--bg-input); border-radius: 8px; padding: 15px; color: var(--text-primary);"></div>
+ <div id="khazix-input-area" style="display: flex; gap: 10px;">
+ <input type="text" id="khazix-user-input" placeholder="输入你的回答..." style="flex:1;padding:10px;border:1px solid var(--border);border-radius:6px;background:var(--bg-input);color:var(--text-primary);" onkeypress="if(event.key==='Enter')khazixContinue()">
+ <button class="btn btn-primary" onclick="khazixContinue()">发送</button>
+ </div>
+ </div>
+ <div id="khazix-result" style="display: none;">
+ <div id="khazix-article" class="result-box" style="background:var(--bg-input);color:var(--text-primary);max-height:400px;overflow-y:auto;margin-bottom:15px;"></div>
+ <div style="display:flex;gap:10px;flex-wrap:wrap;">
+ <button class="btn btn-sm btn-primary" onclick="copyKhazixArticle()">复制</button>
+ <button class="btn btn-sm btn-primary" onclick="khazixReview()">跑质检</button>
+ <button class="btn btn-sm btn-primary" onclick="khazixRestart()">重新开始</button>
+ </div>
+ <div id="khazix-review-result" class="result-box" style="display:none;margin-top:15px;background:var(--gold-dim);max-height:300px;overflow-y:auto;color:var(--text-primary);"></div>
+ </div>
+ </div>
+
+ <!-- 活动发布额外字段 -->
+ <div id="event-fields" class="form-group" style="display:none;">
+ <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+ <div>
+ <label>活动时间</label>
+ <input type="text" id="event-time" placeholder="例如：2024年5月20日 14:00">
+ </div>
+ <div>
+ <label>活动地点</label>
+ <input type="text" id="event-location" placeholder="例如：北京市朝阳区某某公园">
+ </div>
+ </div>
+ <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px;">
+ <div>
+ <label>活动价格</label>
+ <input type="text" id="event-price" placeholder="例如：免费 或 99元/人">
+ </div>
+ <div>
+ <label>面向人群</label>
+ <input type="text" id="event-target" placeholder="例如：职场人士、大学生">
+ </div>
+ </div>
+ <div style="margin-top:15px;">
+ <label>活动流程（可选）</label>
+ <div id="schedule-container">
+ <div class="schedule-item" style="display:grid;grid-template-columns:1fr 1fr auto;gap:10px;margin-bottom:10px;">
+ <input type="text" class="schedule-time" placeholder="时间，如 14:00-14:30" style="background:var(--bg-input);border:1px solid var(--border);border-radius:6px;padding:8px;color:var(--text-primary);">
+ <input type="text" class="schedule-content" placeholder="环节内容，如 签到" style="background:var(--bg-input);border:1px solid var(--border);border-radius:6px;padding:8px;color:var(--text-primary);">
+ <button type="button" class="btn btn-sm" onclick="removeScheduleItem(this)" style="background:var(--bg-input);color:var(--text-secondary);">✕</button>
+ </div>
+ </div>
+ <button type="button" class="btn btn-sm" onclick="addScheduleItem()">+ 添加环节</button>
+ </div>
+ </div>
+
+ <!-- 标题选择（活动发布用） -->
+ <div id="title-selection" class="result-box hidden" style="margin-top:15px;">
+ <h3>请选择标题</h3>
+ <div id="title-options"></div>
+ </div>
+
+ <button class="btn btn-primary" id="generate-btn" onclick="generateArticle()" style="display:inline-block;">生成文章</button>
+ <div id="article-result" class="result-box hidden"><div class="result-header"><h3>生成结果 <span id="word-count" style="font-size:12px;font-weight:normal;color:var(--text-muted);"></span></h3><button class="btn btn-sm btn-ghost" onclick="copyArticle()">复制</button></div><div id="article-content" class="result-content"></div></div>
+</section>
+
+<section id="revise-panel" class="panel">
+ <div class="panel-header"><div class="title-group"><h2>风格改写</h2><span class="en-sub">Revise · Humanize</span></div><p>降低 AI 味，让文章更有人味</p></div>
+ <div class="form-group"><label>改写风格</label><select id="revise-style"><option value="humanize">通用改写</option><option value="plain">白话改写</option></select></div>
+ <div class="form-group"><label>原文内容</label><textarea id="revise-input" rows="5" placeholder="粘贴需要改写的文章…" style="max-height:300px;overflow-y:auto;"></textarea></div>
+ <button class="btn btn-primary" onclick="reviseArticle()">开始改写</button>
+ 
+ <div id="revise-result" class="result-box hidden">
+ <div class="result-header"><h3>改写结果</h3><button class="btn btn-sm btn-ghost" onclick="copyReviseResult()">复制</button></div>
+ <div style="margin-bottom:16px;">
+ <div style="font-size:12px;color:var(--text-muted);margin-bottom:4px;">原文</div>
+ <div id="revise-original" class="result-content" style="background:var(--bg-body);padding:12px;border-radius:6px;font-size:13px;"></div>
+ </div>
+ <div>
+ <div style="font-size:12px;color:var(--text-muted);margin-bottom:4px;">改写后</div>
+ <div id="revise-output" class="result-content"></div>
+ </div>
+</div>
+</section>
+
+<section id="format-panel" class="panel">
+ <div class="panel-header"><div class="title-group"><h2>排版助手</h2><span class="en-sub">Format · Style</span></div><p>选择排版风格，一键生成 HTML</p></div>
+ <div class="form-group"><label>输入文本</label><textarea id="format-input" rows="5" placeholder="请输入需要排版的文本…"></textarea></div>
+ <div class="form-group"><label>选择风格</label>
+ <div class="style-options">
+ <label class="style-option"><input type="radio" name="format-style" value="business" checked /><div class="style-card"><div class="style-preview business-preview"></div><span>商务简约</span><small>职场 · 报告</small></div></label>
+ <label class="style-option"><input type="radio" name="format-style" value="geek" /><div class="style-card"><div class="style-preview geek-preview"></div><span>极客科技</span><small>技术 · 产品</small></div></label>
+ <label class="style-option"><input type="radio" name="format-style" value="wenyi" /><div class="style-card"><div class="style-preview wenyi-preview"></div><span>文艺清新</span><small>人文 · 随笔</small></div></label>
+ <label class="style-option"><input type="radio" name="format-style" value="magazine" /><div class="style-card"><div class="style-preview magazine-preview"></div><span>清新杂志</span><small>知识 · 品牌</small></div></label>
+ <label class="style-option"><input type="radio" name="format-style" value="lifestyle" /><div class="style-card"><div class="style-preview lifestyle-preview"></div><span>暖色生活</span><small>生活 · 情感</small></div></label>
+ <label class="style-option"><input type="radio" name="format-style" value="news" /><div class="style-card"><div class="style-preview news-preview"></div><span>醒目资讯</span><small>热点 · 快讯</small></div></label>
+ </div></div>
+ <button class="btn btn-primary" onclick="formatArticle()">开始排版</button>
+ <div id="format-result" class="result-box hidden" style="margin-top:20px;">
+ <div class="result-header">
+ <h3>排版结果</h3>
+ <div class="tab-switch">
+ <button type="button" class="format-tab-btn active" data-tab="preview" onclick="switchFormatTab('preview')">预览</button>
+ <button type="button" class="format-tab-btn" data-tab="code" onclick="switchFormatTab('code')">代码</button>
+ </div>
+ <button class="btn btn-sm btn-ghost" onclick="copyFormatResult()">复制代码</button>
+ </div>
+ <div id="format-preview" class="preview-container">
+ <iframe id="format-preview-iframe" style="width:100%;height:400px;border:none;display:block;background:#fff;"></iframe>
+ </div>
+ <pre id="format-output" class="code-output" style="display:none;background:var(--bg-input);padding:16px;border-radius:8px;overflow-x:auto;font-family:monospace;font-size:13px;color:var(--text-primary);border:1px solid var(--border);"></pre>
+ </div>
+</section>
+
+<section id="image-panel" class="panel">
+ <div class="panel-header"><div class="title-group"><h2>AI 生图</h2><span class="en-sub">Image · Generate</span></div><p>选择类型，AI 创作配图</p></div>
+ <div class="form-group"><label>生成类型</label><select id="image-type" onchange="toggleImageType()"><option value="prompt">根据提示词生成</option><option value="cover">生成封面</option><option value="body">生成配图</option><option value="poster">生成海报</option></select></div>
+ <div id="poster-category-group" class="form-group" style="display:none"><label>海报类型</label><select id="poster-category" onchange="togglePosterCategory()"><option value="活动宣传">活动宣传</option><option value="产品分享">产品分享</option></select></div>
+
+ <div id="image-prompt-section">
+ <div class="form-group" id="direct-image-prompt-group">
+ <label>生图提示词</label>
+ <textarea id="image-prompt" rows="4" placeholder="描述你想要的图片内容…"></textarea>
+ </div>
+
+ <div id="poster-section" style="display:none;">
+ <div class="form-group"><label id="poster-topic-label">海报主题</label><input id="poster-topic" type="text" placeholder="例如：8月20日北京 AI 产品经理交流会"></div>
+ <div class="form-group"><label id="poster-copy-label">海报文案</label><textarea id="poster-copy" rows="6" placeholder="填写标题、副标题，以及3-5条希望展示的信息（每条一行）"></textarea></div>
+ <div class="form-group"><label>视觉风格</label><select id="poster-style"><option value="极简专业">极简专业</option><option value="编辑杂志">编辑杂志</option><option value="科技未来">科技未来</option><option value="温暖生活">温暖生活</option><option value="大字视觉">大字视觉</option><option value="动漫风格">动漫风格</option></select></div>
+ <div class="form-group"><label>海报比例</label><select id="poster-ratio"><option value="3:4">竖版 3:4</option><option value="1:1">方形 1:1</option><option value="9:16">手机长图 9:16</option></select></div>
+ <div id="poster-product-group" class="form-group" style="display:none"><label>产品图片（必填）</label><input id="poster-product" type="file" accept="image/png"><small style="display:block;color:var(--text-muted);margin-top:6px">建议上传带透明背景的 PNG；图片只在浏览器本地合成，不发送给模型。</small></div>
+ <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+ <div class="form-group"><label>品牌 Logo（可选）</label><input id="poster-logo" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml"></div>
+ <div class="form-group"><label>二维码（可选）</label><input id="poster-qr" type="file" accept="image/png,image/jpeg,image/webp"></div>
+ </div>
+ <small style="display:block;color:var(--text-muted);margin:-8px 0 16px">图片仅在浏览器本地合成，不会发送给模型。Logo 位于左上角，二维码位于右下角。</small>
+ <button class="btn btn-primary" onclick="generatePosterPlan()">生成海报方案</button>
+
+ <div id="poster-plan" class="result-box hidden">
+ <div class="result-header"><h3>确认海报方案</h3><span style="font-size:12px;color:var(--text-muted)">可直接修改</span></div>
+ <div class="form-group"><label>标题</label><input id="poster-plan-title" type="text"></div>
+ <div class="form-group"><label>副标题</label><input id="poster-plan-subtitle" type="text"></div>
+ <div id="poster-selling-points-group" class="form-group" style="display:none"><label>产品卖点（每行一条，2-4条）</label><textarea id="poster-plan-selling-points" rows="4"></textarea></div>
+ <div class="form-group"><label>详情（每行一条，保留3-5条）</label><textarea id="poster-plan-details" rows="5"></textarea></div>
+ <div class="form-group"><label>背景描述</label><textarea id="poster-plan-background" rows="4"></textarea></div>
+ <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn btn-ghost" onclick="generatePosterPlan()">重新生成方案</button><button class="btn btn-primary" onclick="generateFinalPoster()">生成最终海报</button></div>
+ </div>
+
+ <div id="poster-result" class="result-box hidden">
+ <div class="result-header"><h3>海报预览</h3><span style="font-size:12px;color:var(--text-muted)">可下载 PNG 或可编辑 HTML</span></div>
+ <canvas id="poster-canvas" style="display:block;width:min(100%,480px);height:auto;margin:0 auto;border-radius:10px;background:#111"></canvas>
+ <div class="image-actions"><button class="btn btn-sm btn-primary" onclick="downloadPoster()">下载 PNG</button><button class="btn btn-sm btn-ghost" onclick="downloadPosterHtml()">下载可编辑 HTML</button><button class="btn btn-sm btn-ghost" onclick="generateFinalPoster()">重新生成背景</button></div>
+ </div>
+ </div>
+ <button class="btn btn-primary" id="direct-image-generate-btn" onclick="generateImage()">生成图片</button>
+ </div>
+ <div id="image-article-section" style="display:none;">
+ <div class="form-group">
+ <label>文章内容</label>
+ <textarea id="image-article" rows="8" placeholder="粘贴文章内容，AI 将根据内容生成配图提示词" style="min-height:130px;max-height:220px;resize:vertical;background:var(--bg-input);border:1px solid var(--border);border-radius:8px;padding:12px;width:100%;color:var(--text-primary);"></textarea>
+ </div>
+ <div class="form-group">
+ <label>生成风格</label>
+ <select id="image-style" onchange="resetPromptSelection()" style="width:100%;padding:8px;background:var(--bg-input);border:1px solid var(--border);border-radius:6px;color:var(--text-primary);">
+ <option value="">请先选择生成风格</option>
+ </select>
+ </div>
+ <div style="display:flex;gap:10px;">
+ <button class="btn btn-primary" onclick="generatePrompts()">生成提示词</button>
+ <button class="btn btn-ghost" onclick="resetImageGeneration()">重新生成</button>
+ </div>
+ <div id="prompt-selection" style="display:none;margin-top:20px;">
+ <div class="form-group">
+ <label>选择提示词</label>
+ <div id="prompt-options"></div>
+ </div>
+ <button class="btn btn-primary" onclick="generateImageWithStyle()">生成图片</button>
+ </div>
+ </div>
+
+ <div id="image-loading" style="display:none;padding:20px 0;text-align:center;">
+ <div class="khazix-loader">
+ <span class="khazix-loader-dot"></span>
+ <span class="khazix-loader-dot"></span>
+ <span class="khazix-loader-dot"></span>
+ </div>
+ <p style="color:var(--text-muted);">AI 正在生图中...</p>
+ </div>
+ <div id="image-result" class="image-result" style="display:none;"><img id="generated-image" src="" alt="AI生成的图片" /><div class="image-actions"><button class="btn btn-sm btn-ghost" onclick="copyImageUrl()">复制链接</button><button class="btn btn-sm btn-ghost" onclick="downloadImage()">下载</button></div></div>
+</section>
+
+<section id="publish-panel" class="panel">
+ <div class="panel-header"><div class="title-group"><h2>发布公众号</h2><span class="en-sub">Publish · WeChat</span></div><p>一键发布到公众号草稿箱</p></div>
+ <div class="form-group"><label>文章标题</label><input type="text" id="pub-title" placeholder="输入标题"></div>
+ <div class="form-group"><label>文章内容 (HTML)</label><pre class="code-input" contenteditable="true" id="pub-content" placeholder="粘贴 HTML"></pre></div>
+
+ <div class="form-group">
+ <label>封面图片</label>
+ <div style="margin-bottom:10px;">
+ <input type="file" id="cover-upload" accept="image/*" onchange="uploadCover(this)" style="background:var(--bg-input);border:1px solid var(--border);border-radius:6px;padding:6px;color:var(--text-primary);">
+ <div class="material-toolbar"><div class="material-toolbar-copy"><strong>公众号素材库</strong><small>选择一张永久图片作为封面</small></div><button type="button" class="btn btn-sm" onclick="loadMaterials(true)">↻ 刷新</button></div>
+ </div>
+ <div id="material-list" class="material-grid"></div>
+ <div id="selected-cover" class="selected-cover" style="display:none;">
+ <img id="selected-cover-img" src="" alt="选中的封面">
+ <p>已选择封面</p>
+ </div>
+ <small style="color:var(--text-muted);">上传本地图片或从素材库选择，或跳过此项</small>
+ </div>
+
+ <div class="form-group">
+ <label>作者</label>
+ <input type="text" id="pub-author" placeholder="作者名称" />
+ </div>
+
+ <button class="btn btn-primary" onclick="publishToWechat()">发布到草稿箱</button>
+ <button class="btn" onclick="diagnoseWechat()">检测发布配置</button>
+ <div id="publish-result" class="result-box hidden"></div>
+</section>
+
+<section id="settings-panel" class="panel">
+ <div class="panel-header"><div class="title-group"><h2>设置</h2><span class="en-sub">Settings · API</span></div><p>配置文本与生图模型参数</p></div>
+ <div class="settings-group"><h3>文本模型</h3>
+ <div class="form-group"><label>API URL</label><input type="text" id="text-api-url" value="https://ark.cn-beijing.volces.com/api/plan/v3/chat/completions"></div>
+ <div class="form-group"><label>API Key</label><input type="password" id="text-api-key" placeholder="输入 API Key"></div>
+ <div class="form-group"><label>模型名称</label><input type="text" id="text-model-name" placeholder="模型名"></div></div>
+ <div class="settings-group"><h3>生图模型</h3>
+ <div class="form-group"><label>API URL</label><input type="text" id="image-api-url" placeholder="API URL"></div>
+ <div class="form-group"><label>API Key</label><input type="password" id="image-api-key" placeholder="API Key"></div>
+ <div class="form-group"><label>模型名称</label><input type="text" id="image-model-name" placeholder="模型名"></div></div>
+ <div class="settings-group"><h3>微信公众号</h3><div class="form-group"><label>AppID</label><input id="wechat-app-id" placeholder="wx..."></div><div class="form-group"><label>AppSecret</label><input type="password" id="wechat-app-secret" placeholder="留空表示保留已保存的密钥"></div></div>
+ <div class="settings-group"><h3>热点搜索</h3><div class="form-group"><label>Tavily API Key</label><input type="password" id="tavily-api-key" placeholder="留空表示保留已保存的密钥"></div></div>
+ <button class="btn btn-primary" onclick="saveAllSettings()">保存设置</button>
+ <button class="btn" onclick="logout()">退出登录</button>
+ <div id="settings-status" style="margin-top:12px;padding:10px;border-radius:6px;display:none;"></div>
+</section>
+
+</div>
+</div>
+
+<script>
+// 主题切换
+function toggleTheme() {
+ const html = document.documentElement;
+ const current = html.getAttribute('data-theme');
+ const next = current === 'dark' ? 'light' : 'dark';
+ html.setAttribute('data-theme', next);
+ localStorage.setItem('theme', next);
+}
+document.getElementById('themeToggle').addEventListener('click', toggleTheme);
+(function(){ const saved=localStorage.getItem('theme'); if(saved) document.documentElement.setAttribute('data-theme',saved); })();
+
+// 导航
+const navItems=document.querySelectorAll('.nav-item');
+const panels={trending:document.getElementById('trending-panel'),write:document.getElementById('write-panel'),revise:document.getElementById('revise-panel'),format:document.getElementById('format-panel'),image:document.getElementById('image-panel'),publish:document.getElementById('publish-panel'),settings:document.getElementById('settings-panel')};
+navItems.forEach(item=>{item.addEventListener('click',function(){const tab=this.dataset.tab;navItems.forEach(n=>n.classList.remove('active'));this.classList.add('active');Object.keys(panels).forEach(k=>panels[k].classList.toggle('active',k===tab));if(tab==='publish'&&window.loadMaterials)window.loadMaterials(true);})});
+</script>
+<script src="js/poster-renderer.js?v=202608161800"></script>
+<script src="js/app.js?v=202608161800"></script>
+</body>
+</html>

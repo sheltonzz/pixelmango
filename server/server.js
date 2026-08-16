@@ -1,0 +1,1639 @@
+const express = require('express');
+const path = require('path');
+const fs = require('fs');
+const http = require('http');
+const https = require('https');
+const crypto = require('crypto');
+const { AsyncLocalStorage } = require('async_hooks');
+
+const app = express();
+const requestContext = new AsyncLocalStorage();
+const DATA_DIR = path.join(__dirname, 'data');
+const USER_DB_PATH = path.join(DATA_DIR, 'users.json');
+const SESSION_TTL = 7 * 24 * 60 * 60 * 1000;
+const sessions = new Map();
+if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+
+function readUsers() { try { return JSON.parse(fs.readFileSync(USER_DB_PATH, 'utf8')); } catch { return { users: [] }; } }
+function writeUsers(db) { const tmp = USER_DB_PATH + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(db, null, 2)); fs.renameSync(tmp, USER_DB_PATH); }
+function passwordHash(password, salt = crypto.randomBytes(16).toString('hex')) { return { salt, hash: crypto.scryptSync(password, salt, 64).toString('hex') }; }
+function verifyPassword(password, user) { const a = Buffer.from(passwordHash(password, user.passwordSalt).hash, 'hex'); const b = Buffer.from(user.passwordHash, 'hex'); return a.length === b.length && crypto.timingSafeEqual(a, b); }
+function encryptionKey() {
+ const configured = process.env.CONFIG_ENCRYPTION_KEY || process.env.SESSION_SECRET;
+ if (configured) return crypto.createHash('sha256').update(configured).digest();
+ const keyPath = path.join(DATA_DIR, 'master.key');
+ if (!fs.existsSync(keyPath)) fs.writeFileSync(keyPath, crypto.randomBytes(32).toString('hex'), { mode: 0o600 });
+ return crypto.createHash('sha256').update(fs.readFileSync(keyPath, 'utf8')).digest();
+}
+function encryptConfig(value) { const iv = crypto.randomBytes(12); const cipher = crypto.createCipheriv('aes-256-gcm', encryptionKey(), iv); const data = Buffer.concat([cipher.update(JSON.stringify(value), 'utf8'), cipher.final()]); return { iv: iv.toString('base64'), tag: cipher.getAuthTag().toString('base64'), data: data.toString('base64') }; }
+function decryptConfig(value) { if (!value) return {}; const decipher = crypto.createDecipheriv('aes-256-gcm', encryptionKey(), Buffer.from(value.iv, 'base64')); decipher.setAuthTag(Buffer.from(value.tag, 'base64')); return JSON.parse(Buffer.concat([decipher.update(Buffer.from(value.data, 'base64')), decipher.final()]).toString('utf8')); }
+function cookies(req) { return Object.fromEntries((req.headers.cookie || '').split(';').filter(Boolean).map(v => { const i = v.indexOf('='); return [v.slice(0, i).trim(), decodeURIComponent(v.slice(i + 1))]; })); }
+function currentUser() { return requestContext.getStore()?.user || null; }
+function currentConfig() { const user = currentUser(); return user ? decryptConfig(user.encryptedConfig) : {}; }
+function updateCurrentConfig(patch) { const user = currentUser(); if (!user) throw new Error('未登录'); const db = readUsers(); const stored = db.users.find(item => item.id === user.id); stored.encryptedConfig = encryptConfig({ ...decryptConfig(stored.encryptedConfig), ...patch }); stored.updatedAt = new Date().toISOString(); writeUsers(db); user.encryptedConfig = stored.encryptedConfig; }
+
+app.post('/api/auth/register', express.json(), (req, res) => {
+ const username = String(req.body.username || '').trim(); const password = String(req.body.password || '');
+ if (!/^[\w\u4e00-\u9fa5.-]{3,32}$/.test(username)) return res.status(400).json({ success: false, error: '用户名需为 3-32 个字符' });
+ if (password.length < 8) return res.status(400).json({ success: false, error: '密码至少 8 位' });
+ const db = readUsers(); if (db.users.some(u => u.username.toLowerCase() === username.toLowerCase())) return res.status(409).json({ success: false, error: '用户名已存在' });
+ const p = passwordHash(password); db.users.push({ id: crypto.randomUUID(), username, passwordSalt: p.salt, passwordHash: p.hash, encryptedConfig: encryptConfig({}), createdAt: new Date().toISOString() }); writeUsers(db); res.json({ success: true });
+});
+app.post('/api/auth/login', express.json(), (req, res) => {
+ const user = readUsers().users.find(u => u.username.toLowerCase() === String(req.body.username || '').trim().toLowerCase());
+ if (!user || !verifyPassword(String(req.body.password || ''), user)) return res.status(401).json({ success: false, error: '用户名或密码错误' });
+ const token = crypto.randomBytes(32).toString('base64url'); sessions.set(token, { userId: user.id, expiresAt: Date.now() + SESSION_TTL });
+ res.setHeader('Set-Cookie', `session=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${SESSION_TTL / 1000}${process.env.NODE_ENV === 'production' ? '; Secure' : ''}`); res.json({ success: true, user: { id: user.id, username: user.username } });
+});
+app.post('/api/auth/logout', (req, res) => { sessions.delete(cookies(req).session); res.setHeader('Set-Cookie', 'session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0'); res.json({ success: true }); });
+app.use('/api', (req, res, next) => { if (['/auth/register','/auth/login','/auth/logout'].includes(req.path)) return next(); const s = sessions.get(cookies(req).session); if (!s || s.expiresAt < Date.now()) return res.status(401).json({ success: false, error: '请先登录' }); const user = readUsers().users.find(u => u.id === s.userId); if (!user) return res.status(401).json({ success: false, error: '用户不存在' }); req.authUser = user; requestContext.run({ user }, next); });
+app.get('/api/auth/me', (req, res) => res.json({ success: true, user: { id: currentUser().id, username: currentUser().username } }));
+app.get('/api/settings', (req, res) => { const c = currentConfig(); res.json({ success: true, data: { text: { apiUrl:c.text?.apiUrl||'', model:c.text?.model||'', apiKeyConfigured:Boolean(c.text?.apiKey) }, image: { apiUrl:c.image?.apiUrl||'', model:c.image?.model||'', apiKeyConfigured:Boolean(c.image?.apiKey) }, wechatAppId:c.wechatAppId||'', wechatAppSecretConfigured:Boolean(c.wechatAppSecret), tavilyApiKeyConfigured:Boolean(c.tavilyApiKey) } }); });
+app.post('/api/settings', express.json(), (req, res) => { try { const o=currentConfig(), b=req.body||{}; updateCurrentConfig({ text:{...(o.text||{}),...(b.text||{}),apiKey:b.text?.apiKey||o.text?.apiKey||''}, image:{...(o.image||{}),...(b.image||{}),apiKey:b.image?.apiKey||o.image?.apiKey||''}, wechatAppId:b.wechatAppId??o.wechatAppId??'', wechatAppSecret:b.wechatAppSecret||o.wechatAppSecret||'', tavilyApiKey:b.tavilyApiKey||o.tavilyApiKey||'' }); res.json({success:true}); } catch(err) { res.status(400).json({success:false,error:err.message}); } });
+
+// ========== 启动服务 ==========
+const PORT = process.env.PORT || 3000;
+app.listen(PORT, '0.0.0.0', () => {
+ console.log(`🚀 服务已启动: http://0.0.0.0:${PORT}`);
+});
+
+// ========== 1. 中间件配置 ==========
+
+// 强制禁止浏览器缓存所有响应
+app.use((req, res, next) => {
+ res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+ res.setHeader('Pragma', 'no-cache');
+ res.setHeader('Expires', '0');
+ next();
+});
+
+// JSON 解析错误处理 - 需要在 express.json 之后
+app.use(express.json({ limit: '100mb', strict: false, extended: true }));
+app.use(express.urlencoded({ extended: true, limit: '100mb' }));
+
+// 新增：专门捕获 JSON 解析错误
+app.use((err, req, res, next) => {
+ if (err instanceof SyntaxError && err.status === 400 && 'body' in err) {
+ console.error('❌ JSON 解析错误:', err.message);
+ return res.status(400).json({
+ success: false,
+ error: `请求体格式错误: ${err.message}`
+ });
+ }
+ next();
+});
+
+// CORS
+app.use((req, res, next) => {
+ res.header('Access-Control-Allow-Origin', '*');
+ res.header('Access-Control-Allow-Headers', 'Origin, X-Requested-With, Content-Type, Accept, Authorization');
+ res.header('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
+ if (req.method === 'OPTIONS') return res.sendStatus(200);
+ next();
+});
+
+app.use(express.static(path.join(__dirname, '../public')));
+
+// ========== 2. 配置读写 ==========
+const CONFIG_DIR = path.join(__dirname, 'config');
+if (!fs.existsSync(CONFIG_DIR)) fs.mkdirSync(CONFIG_DIR, { recursive: true });
+
+function getTextConfig() {
+ const userConfig = currentConfig().text;
+ if (userConfig) return userConfig;
+ if (currentUser()) return { apiUrl: 'https://ark.cn-beijing.volces.com/api/plan/v3/chat/completions', apiKey: '', model: '' };
+ // 先检查 config 目录
+ const configPath = path.join(CONFIG_DIR, 'text.json');
+ if (fs.existsSync(configPath)) {
+ try {
+ return JSON.parse(fs.readFileSync(configPath, 'utf8'));
+ } catch {}
+ }
+ // 再检查根目录
+ const rootPath = path.join(__dirname, 'textConfig.json');
+ if (fs.existsSync(rootPath)) {
+ try {
+ return JSON.parse(fs.readFileSync(rootPath, 'utf8'));
+ } catch {}
+ }
+ return { apiUrl: 'https://ark.cn-beijing.volces.com/api/plan/v3/chat/completions', apiKey: '', model: '' };
+}
+function saveTextConfig(config) {
+ updateCurrentConfig({ text: config });
+}
+
+// 活动通知 JSON 转 HTML
+function generateEventHtml(data) {
+ let html = '';
+
+ // 标题
+ if (data.title) {
+ html += `<h1 style="font-size:28px;font-weight:700;margin:30px 0 20px;text-align:center;">${data.title}</h1>`;
+ }
+
+ // about
+ if (data.about && Array.isArray(data.about)) {
+ data.about.forEach(para => {
+ html += `<p style="font-size:16px;line-height:1.9;margin:15px 20px;text-align:center;">${para}</p>`;
+ });
+ }
+
+ // 分割线
+ html += `<hr style="border:none;border-top:1px dashed #ddd;margin:30px 0;">`;
+
+ // 活动亮点
+ if (data.highlights && Array.isArray(data.highlights)) {
+ data.highlights.forEach(hl => {
+ html += `<h2 style="font-size:22px;font-weight:600;margin:25px 0 15px;text-align:center;color:#333;">${hl.title}</h2>`;
+ if (hl.content && Array.isArray(hl.content)) {
+ hl.content.forEach(para => {
+ html += `<p style="font-size:15px;line-height:1.8;margin:12px 20px;text-align:left;">${para}</p>`;
+ });
+ }
+ });
+ }
+
+ // 活动流程
+ if (data.schedule && Array.isArray(data.schedule)) {
+ html += `<h2 style="font-size:22px;font-weight:600;margin:25px 0 15px;text-align:center;color:#333;">活动流程</h2>`;
+ html += `<div style="padding:0 20px;">`;
+ data.schedule.forEach(item => {
+ html += `<div style="margin-bottom:15px;padding:15px;background:#f9f9f9;border-radius:8px;">`;
+ html += `<div style="font-weight:600;color:#333;margin-bottom:8px;">⏰ ${item.time}</div>`;
+ html += `<div style="font-weight:500;color:#666;margin-bottom:5px;">${item.activity}</div>`;
+ if (item.detail) {
+ html += `<div style="font-size:14px;color:#888;">${item.detail}</div>`;
+ }
+ html += `</div>`;
+ });
+ html += `</div>`;
+ }
+
+ // 温馨提示
+ if (data.tips) {
+ html += `<h2 style="font-size:22px;font-weight:600;margin:25px 0 15px;text-align:center;color:#333;">温馨提示</h2>`;
+ html += `<p style="font-size:14px;line-height:1.8;margin:12px 20px;color:#666;">${data.tips}</p>`;
+ }
+
+ // 报名方式
+ if (data.registerInfo) {
+ html += `<hr style="border:none;border-top:1px dashed #ddd;margin:30px 0;">`;
+ html += `<div style="text-align:center;margin:30px 0;">`;
+ html += `<p style="font-size:18px;font-weight:600;color:#333;margin-bottom:15px;">报名方式</p>`;
+ html += `<p style="font-size:16px;color:#666;">${data.registerInfo}</p>`;
+ html += `</div>`;
+ }
+
+ return html;
+}
+function getImageConfig() {
+ const userConfig = currentConfig().image;
+ if (userConfig) return userConfig;
+ if (currentUser()) return { apiUrl: 'https://ark.cn-beijing.volces.com/api/plan/v3/images/generations', apiKey: '', model: '' };
+ // 先检查 config 目录
+ const configPath = path.join(CONFIG_DIR, 'image.json');
+ if (fs.existsSync(configPath)) {
+ try {
+ return JSON.parse(fs.readFileSync(configPath, 'utf8'));
+ } catch {}
+ }
+ // 再检查根目录
+ const rootPath = path.join(__dirname, 'imageConfig.json');
+ if (fs.existsSync(rootPath)) {
+ try {
+ return JSON.parse(fs.readFileSync(rootPath, 'utf8'));
+ } catch {}
+ }
+ return { apiUrl: 'https://ark.cn-beijing.volces.com/api/plan/v3/images/generations', apiKey: '', model: '' };
+}
+function saveImageConfig(config) {
+ updateCurrentConfig({ image: config });
+}
+
+// 风格列表（从 skills 读取）
+function getImageStyleList(type) {
+ const stylesFile = path.join(__dirname, '../skills/image-gen/config/styles.json');
+ try {
+ const data = JSON.parse(fs.readFileSync(stylesFile, 'utf8'));
+ // 过滤出适用于当前类型的风格
+ return data.styles.filter(s => s.applicableTo.includes(type)).map(s => ({
+ id: s.id,
+ name: s.name,
+ description: s.description
+ }));
+ } catch {
+ return [];
+ }
+}
+
+function getImageStyle(styleId, type) {
+ const stylesFile = path.join(__dirname, '../skills/image-gen/config/styles.json');
+ try {
+ const data = JSON.parse(fs.readFileSync(stylesFile, 'utf8'));
+ return data.styles.find(style => style.id === styleId && style.applicableTo.includes(type)) || null;
+ } catch {
+ return null;
+ }
+}
+
+// ========== 3. AI 调用通用函数（带超时和重试） ==========
+// 认证头处理：Ark Key 不需要 Bearer 前缀
+function getAuthHeader(apiKey) {
+ if (!apiKey) return '';
+ // 所有 API Key 都需要 Bearer 前缀
+ return 'Bearer ' + apiKey;
+}
+
+function callAIWithTimeout(prompt, config, timeout = 30000) {
+ return new Promise((resolve, reject) => {
+ const timer = setTimeout(() => {
+ reject(new Error('AI 响应超时，请稍后重试'));
+ }, timeout);
+
+ // 实际调用（非流式）
+ const cfg = config.apiUrl ? config : getTextConfig();
+ const { apiUrl, apiKey, model } = cfg;
+
+ if (!apiUrl || !apiKey || !model) {
+ clearTimeout(timer);
+ reject(new Error('文本生成配置不完整'));
+ return;
+ }
+
+ fetch(apiUrl, {
+ method: 'POST',
+ headers: {
+ 'Content-Type': 'application/json',
+ 'Authorization': getAuthHeader(apiKey)
+ },
+ body: JSON.stringify({
+ model: model,
+ messages: [{ role: 'user', content: prompt }]
+ })
+ })
+ .then(async res => {
+ const text = await res.text();
+ if (!res.ok) {
+ let detail = text.slice(0, 300);
+ try { const parsed = JSON.parse(text); detail = parsed.error?.message || parsed.message || detail; } catch {}
+ throw new Error(`文本模型 API 请求失败（${res.status}）：${detail}`);
+ }
+ return text;
+ })
+ .then(text => {
+ clearTimeout(timer);
+ resolve(text);
+ })
+ .catch(err => {
+ clearTimeout(timer);
+ const cause = err.cause?.code || err.cause?.message;
+ reject(new Error(cause ? `无法连接文本模型 API：${cause}` : err.message));
+ });
+ });
+}
+
+// ========== 4. AI 生图核心函数 ==========
+async function generateImage(prompt, config = {}, size = '2K') {
+ const cfg = config.apiUrl ? config : getImageConfig();
+ const { apiUrl, apiKey, model } = cfg;
+
+ if (!apiUrl || !apiKey || !model) {
+ throw new Error('生图配置不完整');
+ }
+
+ const response = await fetch(apiUrl, {
+ method: 'POST',
+ headers: {
+ 'Authorization': getAuthHeader(apiKey),
+ 'Content-Type': 'application/json'
+ },
+ body: JSON.stringify({
+ model: model,
+ prompt: prompt,
+ size: size,
+ output_format: 'png',
+ watermark: false
+ })
+ });
+
+ if (!response.ok) {
+ const errorText = await response.text();
+ throw new Error(`API错误 (${response.status}): ${errorText.substring(0, 200)}`);
+ }
+
+ const text = await response.text();
+ if (!text) throw new Error('API返回空响应');
+ let data;
+ try {
+ data = JSON.parse(text);
+ } catch {
+ throw new Error(`JSON解析失败: ${text.substring(0, 200)}`);
+ }
+
+ if (data.data && data.data[0] && data.data[0].url) {
+ return data.data[0].url;
+ } else {
+ throw new Error(data.error?.message || '生图API调用失败');
+ }
+}
+
+// ========== 5. 路由：生成提示词（修复版） ==========
+app.post('/api/ai/image/prompts', async (req, res) => {
+ console.log('=== 收到生成提示词请求 ===');
+ try {
+ const { article, type, styleId, apiConfig } = req.body;
+ if (!article) {
+ return res.json({ success: false, error: '请提供文章内容' });
+ }
+
+ const cfg = apiConfig ? { ...getTextConfig(), ...apiConfig } : getTextConfig();
+ const selectedStyle = getImageStyle(styleId, type);
+ if (!selectedStyle) {
+ return res.json({ success: false, error: '请选择有效的生成风格' });
+ }
+
+ // 构建 prompt
+ const size = type === 'cover'
+ ? '2.35:1 ultra-wide landscape, 1800x766 pixels'
+ : '16:9 landscape, 1920x1080 pixels';
+
+ // 从外部文件读取 prompt 模板
+ const promptFile = path.join(__dirname, '../skills/image-gen/references/prompts.md');
+ let promptTemplate = '';
+ try {
+ const content = fs.readFileSync(promptFile, 'utf8');
+ // 根据 type 选择对应的模板
+ if (type === 'cover') {
+ const match = content.match(/## 生成封面提示词[\s\S]*?```\n([\s\S]*?)```/);
+ promptTemplate = match ? match[1] : '';
+ } else {
+ const match = content.match(/## 生成正文配图提示词[\s\S]*?```\n([\s\S]*?)```/);
+ promptTemplate = match ? match[1] : '';
+ }
+ } catch (e) {
+ console.error('读取 prompts.md 失败:', e);
+ }
+
+ if (!promptTemplate) {
+ promptTemplate = '请根据文章内容生成 2 个 AI 绘画提示词';
+ }
+
+ // 替换占位符
+ const prompt = promptTemplate
+ .replace(/\{\{article\}\}/g, article)
+ .replace(/2\.35:1 ultra-wide landscape, 1800x766 pixels/g, size)
+ .replace(/16:9 landscape, 1920x1080 pixels/g, size)
+ + `\n\n已选择视觉风格：${selectedStyle.name}（${selectedStyle.description}）。生成的两条提示词都必须明显体现该风格，但构图方案应不同。提示词以自然、具体的中文为主；尺寸、比例、色值、品牌名和必要的视觉设计术语可以保留英文。只返回原模板要求的 JSON，不要添加解释。`;
+
+ // 调用 AI（带超时）
+ const aiResponse = await callAIWithTimeout(prompt, cfg, 60000);
+
+ console.log('AI返回:', aiResponse.substring(0, 500));
+
+ // 尝试从响应中提取 JSON
+ let jsonMatch = aiResponse.match(/\{[\s\S]*\}/);
+ if (!jsonMatch) {
+ console.error('AI 响应不含 JSON:', aiResponse);
+ return res.json({ success: false, error: 'AI 返回格式异常，未找到 JSON' });
+ }
+
+ let result;
+ try {
+ result = JSON.parse(jsonMatch[0]);
+ } catch (e) {
+ console.error('JSON 解析失败:', jsonMatch[0]);
+ return res.json({ success: false, error: 'AI 返回的 JSON 格式错误' });
+ }
+
+ // 如果返回的是 {choices: [...]} 格式，说明AI把整个响应包了一层
+ if (result.choices && result.choices[0] && result.choices[0].message) {
+ const content = result.choices[0].message.content;
+ // 再次提取 JSON
+ const innerMatch = content.match(/\{[\s\S]*\}/);
+ if (innerMatch) {
+ try {
+ result = JSON.parse(innerMatch[0]);
+ } catch (e) {
+ return res.json({ success: false, error: 'AI 返回的 JSON 格式错误' });
+ }
+ }
+ }
+
+ if (result.prompts && Array.isArray(result.prompts) && result.prompts.length >= 2) {
+ res.json({ success: true, data: { prompts: result.prompts } });
+ } else {
+ res.json({ success: false, error: 'AI 未返回有效的提示词数组' });
+ }
+ } catch (err) {
+ console.error('生成提示词错误:', err);
+ res.json({ success: false, error: err.message || '服务器内部错误' });
+ }
+});
+
+// ========== 6. 路由：生成图片（已有） ==========
+app.post('/api/ai/image/generate-with-style', async (req, res) => {
+ console.log('=== 收到生图请求 ===');
+ try {
+ const { prompt, styleId, type, apiConfig } = req.body;
+ if (!prompt || !styleId) {
+ return res.json({ success: false, error: '请提供提示词和风格' });
+ }
+
+ const sizeMap = { cover: '2K', body: '2K' };
+ const size = sizeMap[type] || '2K';
+
+ const selectedStyle = getImageStyle(styleId, type);
+ if (!selectedStyle) {
+ return res.json({ success: false, error: '生成风格不存在或不适用于当前类型' });
+ }
+ const stylePrompt = selectedStyle.prompt.replace(/\{size\}/g, type === 'cover'
+ ? '2.35:1 ultra-wide landscape, 1800x766 pixels'
+ : '16:9 landscape, 1920x1080 pixels');
+ const finalPrompt = `${prompt}\n\n必须严格采用以下视觉风格，并让风格特征清晰可辨：\n${stylePrompt}`;
+ const imageUrl = await generateImage(finalPrompt, apiConfig || {}, size);
+ res.json({ success: true, data: { url: imageUrl, revisedPrompt: finalPrompt } });
+ } catch (err) {
+ console.error('生图错误:', err);
+ res.json({ success: false, error: err.message });
+ }
+});
+
+app.post('/api/ai/poster/plan', async (req, res) => {
+ try {
+ const { topic, category, copy, style, ratio } = req.body || {};
+ if (!topic || !copy) return res.json({ success: false, error: '请填写海报主题和海报文案' });
+ if (!['活动宣传', '产品分享'].includes(category)) return res.json({ success: false, error: '当前仅支持活动宣传和产品分享海报' });
+ const template = fs.readFileSync(path.join(__dirname, '../skills/poster-gen/prompts.md'), 'utf8');
+ const guideName = category === '产品分享' ? 'product-poster-design.md' : 'activity-poster-design.md';
+ const designGuide = fs.readFileSync(path.join(__dirname, `../skills/poster-gen/${guideName}`), 'utf8');
+ const styles = JSON.parse(fs.readFileSync(path.join(__dirname, '../skills/poster-gen/styles.json'), 'utf8')).styles || {};
+ const posterStyle = styles[style] || styles['极简专业'];
+ const fontStyles = JSON.parse(fs.readFileSync(path.join(__dirname, '../skills/poster-gen/font-styles.json'), 'utf8')).styles || {};
+ const frameStyles = JSON.parse(fs.readFileSync(path.join(__dirname, '../skills/poster-gen/frame-styles.json'), 'utf8')).styles || {};
+ const fontConfig = fontStyles[style] || fontStyles['极简专业'];
+ const frameConfig = frameStyles[style] || frameStyles['极简专业'];
+ const prompt = `${template}\n\n${designGuide}\n\n## 本次风格规范\n${posterStyle.background}\n字体系统：${JSON.stringify(fontConfig)}\n背景框系统：${JSON.stringify(frameConfig)}\n\n## 用户输入\n主题：${topic}\n类型：${category}\n视觉风格：${style}\n比例：${ratio}\n文案：\n${copy}`;
+ const aiResponse = await callAIWithTimeout(prompt, getTextConfig(), 60000);
+ let payload = JSON.parse(aiResponse);
+ let content = payload.choices?.[0]?.message?.content || aiResponse;
+ const match = content.match(/\{[\s\S]*\}/);
+ if (!match) throw new Error('文本模型没有返回有效的海报方案');
+ const plan = JSON.parse(match[0]);
+ plan.title = String(plan.title || topic).slice(0, 40);
+ plan.subtitle = String(plan.subtitle || '').slice(0, 80);
+ const inputLines = String(copy).split(/\r?\n/).map(v => v.trim()).filter(v => v && v !== plan.title && v !== plan.subtitle);
+ const extracted = Array.isArray(plan.details) ? plan.details.map(v => String(v).slice(0, 100)) : [];
+ let verifiedDetails = extracted.filter(item => {
+   const value = item.includes('：') ? item.split('：').slice(1).join('：').trim() : item.trim();
+   return value.length >= 2 && String(copy).includes(value);
+ }).slice(0, 5);
+ if (category === '产品分享') {
+   const factPattern = /(价格|售价|优惠|电话|手机|联系|地址|门店|购买|规格|容量)/;
+   verifiedDetails = verifiedDetails.filter(item => factPattern.test(item));
+   for (const line of inputLines.filter(item => factPattern.test(item))) {
+     if (verifiedDetails.length >= 5) break;
+     if (!verifiedDetails.some(item => item.includes(line))) verifiedDetails.push(line.slice(0, 100));
+   }
+   const proposedPoints = Array.isArray(plan.sellingPoints) ? plan.sellingPoints.map(v => String(v).slice(0, 40)) : [];
+   plan.sellingPoints = proposedPoints.filter(item => String(copy).includes(item) && !factPattern.test(item)).slice(0, 4);
+   const pointCandidates = inputLines.filter(item => !factPattern.test(item) && item !== plan.subtitle);
+   for (const line of pointCandidates) {
+     if (plan.sellingPoints.length >= 4) break;
+     const value = line.includes('：') ? line.split('：').slice(1).join('：').trim() : line;
+     if (value && !plan.sellingPoints.includes(value)) plan.sellingPoints.push(value.slice(0, 40));
+   }
+ } else {
+   for (const line of inputLines) {
+     if (verifiedDetails.length >= 5) break;
+     if (!verifiedDetails.some(item => item.includes(line))) verifiedDetails.push(line.slice(0, 100));
+   }
+   plan.sellingPoints = [];
+ }
+ plan.details = verifiedDetails.slice(0, 5);
+ delete plan.cta;
+ plan.backgroundPrompt = String(plan.backgroundPrompt || `${style}风格的海报背景`).slice(0, 1200);
+ plan.category = category;
+ plan.style = style;
+ plan.design = plan.design || {};
+ plan.design.template = category === '产品分享' ? 'product' : 'event';
+ if (!/^#[0-9a-f]{6}$/i.test(plan.design.textColor || '')) plan.design.textColor = '#FFFFFF';
+ if (!/^#[0-9a-f]{6}$/i.test(plan.design.accentColor || '')) plan.design.accentColor = '#D4A357';
+ if (![700, 800, 900].includes(Number(plan.design.titleWeight))) plan.design.titleWeight = 900;
+ plan.typography = fontConfig;
+ plan.frames = frameConfig;
+ plan.design.accentColor = frameConfig.palette?.primary || plan.design.accentColor;
+ plan.design.textColor = frameConfig.palette?.text || plan.design.textColor;
+ plan.styleDescription = posterStyle.background;
+ plan.visualKeyword = '';
+ plan.useTextVisual = false;
+ res.json({ success: true, data: { plan } });
+ } catch (err) {
+ console.error('生成海报方案失败:', err);
+ res.json({ success: false, error: err.message });
+ }
+});
+
+app.post('/api/ai/poster/background', async (req, res) => {
+ try {
+ const { backgroundPrompt, style, ratio, design, category, useTextVisual } = req.body || {};
+ if (!backgroundPrompt) return res.json({ success: false, error: '缺少背景描述' });
+ const ratioText = ratio === '1:1' ? '1:1 square' : ratio === '9:16' ? '9:16 vertical' : '3:4 vertical';
+ let posterStyle = {};
+ try { posterStyle = JSON.parse(fs.readFileSync(path.join(__dirname, '../skills/poster-gen/styles.json'), 'utf8')).styles?.[style] || {}; } catch {}
+ const middleRule = category === '产品分享'
+   ? '中部约52%降低纹理细节以衬托程序稍后合成的产品图，但环境必须从四周自然连续穿过中央，不得出现白色矩形、纯色空白块、硬边面板、大圆框或明显安全区。可生成自然植物、花卉、石材、水面、插画装饰或科技光线；严禁生成任何产品、瓶子、罐子、包装、人物或主体物。'
+   : '中部约50%呈现与活动主题直接相关的人物、现场、物品或插画主视觉，主体完整醒目。';
+ const prompt = `${backgroundPrompt}\n视觉风格：${style}。${posterStyle.background || ''}\n画幅：${ratioText}。严格三段式构图：顶部约28%低细节供标题与副标题排版；${middleRule}底部约22%低细节，供一个横向信息背景框、3-5行信息和二维码排版。背景必须有清晰明暗层次和足够对比。禁止出现任何文字、汉字、字母、数字、Logo、水印、二维码、符号或假文字，只生成纯视觉背景。`;
+ const imageUrl = await generateImage(prompt, {}, '2K');
+ const imageResponse = await fetch(imageUrl);
+ if (!imageResponse.ok) throw new Error(`背景图片下载失败 (${imageResponse.status})`);
+ const contentType = imageResponse.headers.get('content-type') || 'image/png';
+ if (!contentType.startsWith('image/')) throw new Error('生图接口返回的不是图片');
+ const arrayBuffer = await imageResponse.arrayBuffer();
+ const buffer = Buffer.from(arrayBuffer);
+ if (buffer.length > 15 * 1024 * 1024) throw new Error('背景图片过大');
+ res.json({ success: true, data: { imageData: `data:${contentType};base64,${buffer.toString('base64')}` } });
+ } catch (err) {
+ console.error('生成海报背景失败:', err);
+ res.json({ success: false, error: err.message });
+ }
+});
+
+// ========== 7. 其他路由（写作、排版等）==========
+// ========== 流式写作接口 ==========
+app.post('/api/ai/write', async (req, res) => {
+ console.log('=== 收到写作请求 ===');
+
+ const { topic, type, eventInfo } = req.body || {};
+ console.log('topic:', topic, 'type:', type);
+
+ if (!topic) {
+ return res.send(JSON.stringify({ success: false, error: '请输入文章主题' }));
+ }
+
+ const cfg = getTextConfig();
+ console.log('cfg:', cfg);
+
+ if (!cfg.apiUrl || !cfg.apiKey || !cfg.model) {
+ return res.send(JSON.stringify({ success: false, error: '请先配置 API' }));
+ }
+
+ // 构建 prompt
+ let prompt = '';
+ if (type === 'topic_gen') {
+ const promptFile = path.join(__dirname, '../skills/topic-gen/prompts.md');
+ let promptTemplate = '';
+ try {
+ promptTemplate = fs.readFileSync(promptFile, 'utf8');
+ } catch (e) {
+ console.error('读取选题生成 prompt 文件失败:', e);
+ return res.send(JSON.stringify({ success: false, error: '选题生成模板读取失败' }));
+ }
+ prompt = `${promptTemplate}\n\n## 本次用户提供的主题或 brief\n${topic}\n\n请严格按照以上要求，直接生成 3-4 个明显不同的公众号选题方向。使用模板规定的 Markdown 格式输出，不要先写文章，也不要替用户做选择。`;
+ } else if (type === 'event' && eventInfo) {
+ // 活动发布：从外部文件读取 prompt 模板
+ const promptFile = path.join(__dirname, '../skills/event-notice/prompt.md');
+ let promptTemplate = '';
+ try {
+ promptTemplate = fs.readFileSync(promptFile, 'utf8');
+ } catch (e) {
+ console.error('读取活动 prompt 文件失败:', e);
+ promptTemplate = '请根据以下活动信息创作一篇公众号活动通知：主题：{{topic}}，时间：{{time}}，地点：{{location}}';
+ }
+
+ // 替换占位符
+ prompt = promptTemplate
+ .replace(/\{\{topic\}\}/g, eventInfo.title || topic)
+ .replace(/\{\{time\}\}/g, eventInfo.time || '待定')
+ .replace(/\{\{location\}\}/g, eventInfo.location || '待定')
+ .replace(/\{\{price\}\}/g, eventInfo.price || '待定')
+ .replace(/\{\{target\}\}/g, eventInfo.target || '待定')
+ .replace(/\{\{schedule\}\}/g, eventInfo.schedule ? JSON.stringify(eventInfo.schedule) : '');
+ } else {
+ prompt = `请以"${topic}"为题，写一篇公众号文章，要求开头从具体事件切入，语言生动，800-1500字。`;
+ }
+
+ console.log('开始调用AI...');
+
+ try {
+ const response = await fetch(cfg.apiUrl, {
+ method: 'POST',
+ headers: {
+ 'Content-Type': 'application/json',
+ 'Authorization': getAuthHeader(cfg.apiKey)
+ },
+ body: JSON.stringify({
+ model: cfg.model,
+ messages: [{ role: 'user', content: prompt }]
+ })
+ });
+
+ console.log('AI响应状态:', response.status);
+
+ const text = await response.text();
+ console.log('AI响应:', text.substring(0, 200));
+
+ if (!text || text.trim() === '') {
+ return res.send(JSON.stringify({ success: false, error: 'API 返回为空，请检查配置或重启服务' }));
+ }
+
+ let result;
+ try {
+ result = JSON.parse(text);
+ } catch {
+ return res.send(JSON.stringify({ success: false, error: 'API返回格式错误: ' + text.substring(0, 100) }));
+ }
+
+ if (result.choices && result.choices[0] && result.choices[0].message) {
+ console.log('AI生成成功');
+ const content = result.choices[0].message.content;
+
+ // 活动发布类型：解析 JSON 并转换成 HTML
+ if (type === 'event') {
+ try {
+ // 尝试提取 JSON（可能有 markdown 代码块）
+ const jsonMatch = content.match(/\{[\s\S]*\}/);
+ if (jsonMatch) {
+ const eventData = JSON.parse(jsonMatch[0]);
+ const html = generateEventHtml(eventData);
+ res.send(JSON.stringify({ success: true, data: { content: html } }));
+ return;
+ }
+ } catch (e) {
+ console.error('解析活动 JSON 失败:', e);
+ }
+ }
+
+ res.send(JSON.stringify({ success: true, data: { content } }));
+ } else if (result.error) {
+ console.log('AI错误:', result.error);
+ res.send(JSON.stringify({ success: false, error: result.error.message || 'API错误' }));
+ } else {
+ console.log('AI返回格式异常');
+ res.send(JSON.stringify({ success: false, error: '生成失败' }));
+ }
+ } catch (err) {
+ console.error('写作错误:', err);
+ res.send(JSON.stringify({ success: false, error: err.message }));
+ }
+});
+
+app.post('/api/format', async (req, res) => {
+ try {
+ const { text, style } = req.body;
+
+ if (!text) {
+ return res.json({ success: false, error: '请输入需要排版的文本内容' });
+ }
+
+ const cfg = getTextConfig();
+
+ // 从外部文件读取排版样式配置
+ const stylesFile = path.join(__dirname, '../templates/styles.json');
+ let styles = {};
+ try {
+ styles = JSON.parse(fs.readFileSync(stylesFile, 'utf8'));
+ } catch (e) {
+ console.error('读取样式配置文件失败:', e);
+ // 使用内联备用样式
+ styles = {
+ business: { h1: '', h2: '', p: '', strong: '', hr: '', quote: '', imgPlaceholder: '' },
+ geek: { h1: '', h2: '', p: '', strong: '', hr: '', quote: '', imgPlaceholder: '' },
+ wenyi: { h1: '', h2: '', p: '', strong: '', hr: '', quote: '', imgPlaceholder: '' }
+ };
+ }
+
+ // 兼容 '文艺' 和 'wenyi' 两种key
+ const normalizedStyle = style === '文艺' ? 'wenyi' : style;
+ const currentStyle = styles[normalizedStyle] || styles['business'];
+ const styleName = currentStyle.name || '简约商务风';
+
+ // 从外部文件读取排版 prompt
+ const promptFile = path.join(__dirname, '../skills/format/format-prompts.md');
+ let promptTemplate = '';
+ try {
+ promptTemplate = fs.readFileSync(promptFile, 'utf8');
+ } catch (e) {
+ console.error('读取排版 prompt 文件失败:', e);
+ promptTemplate = '请将以下文本转换成带行内样式的HTML：{{text}}';
+ }
+
+ // 替换占位符
+ let prompt = promptTemplate
+ .replace(/\{\{styleName\}\}/g, styleName)
+ .replace(/\{\{h1\}\}/g, currentStyle.h1)
+ .replace(/\{\{h2\}\}/g, currentStyle.h2)
+ .replace(/\{\{p\}\}/g, currentStyle.p)
+ .replace(/\{\{strong\}\}/g, currentStyle.strong)
+ .replace(/\{\{hr\}\}/g, currentStyle.hr)
+ .replace(/\{\{quote\}\}/g, currentStyle.quote)
+ .replace(/\{\{imgPlaceholder\}\}/g, currentStyle.imgPlaceholder)
+ .replace(/\{\{text\}\}/g, text);
+
+ const response = await fetch(cfg.apiUrl, {
+ method: 'POST',
+ headers: {
+ 'Content-Type': 'application/json',
+ 'Authorization': getAuthHeader(cfg.apiKey)
+ },
+ body: JSON.stringify({
+ model: cfg.model,
+ messages: [{ role: 'user', content: prompt }]
+ })
+ });
+
+ const responseText = await response.text();
+ console.log('排版 - API响应:', responseText.substring(0, 300));
+
+ if (!responseText || responseText.trim() === '') {
+ return res.json({ success: false, error: 'API 返回为空，请检查配置或重启服务' });
+ }
+
+ let result;
+ try {
+ result = JSON.parse(responseText);
+ } catch (e) {
+ // JSON解析失败，尝试从响应文本中提取HTML内容
+ console.log('JSON解析失败，尝试提取HTML内容...');
+ const htmlMatch = responseText.match(/<[hp][^>]*>.*<\/[hp]>/gi);
+ if (htmlMatch) {
+ const htmlContent = htmlMatch.join('');
+ return res.json({ success: true, data: { html: htmlContent, style } });
+ }
+ return res.json({ success: false, error: 'API返回格式错误: ' + responseText.substring(0, 100) });
+ }
+
+ if (result.choices && result.choices[0] && result.choices[0].message) {
+ let htmlContent = result.choices[0].message.content;
+ // 清理HTML转义字符
+ htmlContent = htmlContent.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"');
+ res.json({ success: true, data: { html: htmlContent, style } });
+ } else if (result.error) {
+ res.json({ success: false, error: result.error.message || 'API错误' });
+ } else {
+ res.json({ success: false, error: '生成失败' });
+ }
+ } catch (err) {
+ console.error('排版失败:', err);
+ res.json({ success: false, error: err.message });
+ }
+});
+
+app.post('/api/trending/search', async (req, res) => {
+ try {
+ const { keyword, timeRange, time } = req.body;
+ const selectedRange = timeRange || time || 'week';
+
+ // 使用 Tavily 搜索
+ const TAVILY_API_KEY = currentConfig().tavilyApiKey;
+ if (!TAVILY_API_KEY) return res.status(400).json({ success: false, error: '请先在设置中配置 Tavily API Key' });
+
+ const response = await fetch('https://api.tavily.com/search', {
+ method: 'POST',
+ headers: { 'Content-Type': 'application/json' },
+ body: JSON.stringify({
+ api_key: TAVILY_API_KEY,
+ query: keyword || '科技 热点',
+ max_results: 10,
+ search_depth: 'advanced',
+ topic: 'news',
+ time_range: selectedRange
+ })
+ });
+
+ const data = await response.json();
+
+ if (data.results) {
+ // 清理字符串中的控制字符，防止JSON解析错误
+ const cleanString = (str) => {
+ if (!str) return '';
+ return str.replace(/[\x00-\x1F\x7F-\x9F]/g, '') // 移除控制字符
+ .replace(/\\u[0-9a-fA-F]{4}/g, (match) => {
+ try { return JSON.parse('"' + match + '"'); } catch { return ''; }
+ });
+ };
+
+ const results = await Promise.all(data.results.map(async r => ({
+ title: cleanString(r.title),
+ content: cleanString(r.content || ''),
+ source: extractDomain(r.url),
+ url: r.url,
+ date: normalizePublishDate(r.published_date || r.publishedDate || r.publish_date || r.date) || extractDateFromUrl(r.url) || extractDateFromText(`${r.title || ''} ${r.content || ''}`) || await extractPublishDateFromPage(r.url),
+ dateSource: r.published_date || r.publishedDate || r.publish_date || r.date ? 'Tavily' : '页面解析',
+ keywords: [keyword].filter(Boolean),
+ score: r.score || 0
+ })));
+
+ // 排序：按相关性分数降序
+ results.sort((a, b) => b.score - a.score);
+
+ res.json({ success: true, data: { results, method: 'Tavily' } });
+ } else {
+ res.json({ success: true, data: { results: [], method: 'Tavily' } });
+ }
+ } catch (err) {
+ console.error('搜索热点失败:', err);
+ res.json({ success: false, error: err.message });
+ }
+});
+
+// 从 URL 提取域名
+function extractDomain(url) {
+ try {
+ const u = new URL(url);
+ let domain = u.hostname.replace(/^www\./, '');
+ const domainMap = {
+ 'people.com.cn': '人民网',
+ 'news.cn': '新华网',
+ 'baidu.com': '百度',
+ 'qq.com': '腾讯',
+ 'sina.com.cn': '新浪',
+ '163.com': '网易',
+ 'sohu.com': '搜狐',
+ 'ifeng.com': '凤凰网',
+ 'csdn.net': 'CSDN',
+ 'jianshu.com': '简书',
+ 'zhihu.com': '知乎'
+ };
+ return domainMap[domain] || domain;
+ } catch {
+ return '未知';
+ }
+}
+
+// 从 URL 提取日期
+function extractDateFromUrl(url) {
+ try {
+ const datePatterns = [
+ /(\d{4})-(\d{1,2})-(\d{1,2})/,
+ /(\d{4})\/(\d{1,2})\/(\d{1,2})/
+ ];
+ for (const pattern of datePatterns) {
+ const match = url.match(pattern);
+ if (match) {
+ const [, year, month, day] = match;
+ return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+ }
+ }
+ return '';
+ } catch {
+ return '';
+ }
+}
+
+function extractDateFromText(text) {
+ try {
+  const numeric = text.match(/(20\d{2})\s*[-年/.]\s*(\d{1,2})\s*[-月/.]\s*(\d{1,2})\s*日?/);
+  if (numeric) return `${numeric[1]}-${String(numeric[2]).padStart(2, '0')}-${String(numeric[3]).padStart(2, '0')}`;
+  const chineseShort = text.match(/(?<!\d)(\d{1,2})月(\d{1,2})日/);
+  if (chineseShort) return `${new Date().getFullYear()}-${String(chineseShort[1]).padStart(2, '0')}-${String(chineseShort[2]).padStart(2, '0')}`;
+  const english = text.match(/(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+(\d{1,2}),?\s+(20\d{2})/i);
+  if (english) return new Date(`${english[0]} UTC`).toISOString();
+  const relative = text.match(/(?:发布于|更新于|发表于)?\s*(刚刚|今天|昨天|前天|\d+\s*(?:分钟|小时|天|周)前)/);
+  if (relative) return relative[1].replace(/\s+/g, '');
+  return '';
+ } catch { return ''; }
+}
+
+function normalizePublishDate(value) {
+ if (value == null || value === '') return '';
+ if (typeof value === 'number' || /^\d{10,13}$/.test(String(value))) {
+  const number = Number(value);
+  const date = new Date(number < 1e12 ? number * 1000 : number);
+  return Number.isNaN(date.getTime()) ? '' : date.toISOString();
+ }
+ const text = String(value).trim();
+ const parsed = new Date(text);
+ if (!Number.isNaN(parsed.getTime())) return parsed.toISOString();
+ return extractDateFromText(text) || text;
+}
+
+async function extractPublishDateFromPage(url) {
+ try {
+  // B 站从公开动态详情接口读取真实发布时间，不根据 ID 猜测。
+  const bili = url.match(/bilibili\.com\/(?:opus|dynamic)\/(\d+)/);
+  if (bili) {
+   try {
+    const detail = await fetch(`https://api.bilibili.com/x/polymer/web-dynamic/v1/detail?id=${bili[1]}`, { headers:{ 'User-Agent':'Mozilla/5.0', 'Referer':'https://www.bilibili.com/' } });
+    const json = await detail.json();
+    const pubTs = json?.data?.item?.modules?.module_author?.pub_ts;
+    if (pubTs) return new Date(Number(pubTs) * 1000).toISOString();
+   } catch {}
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 4500);
+  const response = await fetch(url, {
+   signal: controller.signal,
+   headers: { 'User-Agent':'Mozilla/5.0 (compatible; WeChatHelper/1.0)', 'Accept':'text/html,application/xhtml+xml' }
+  });
+  clearTimeout(timer);
+  if (!response.ok) return '';
+  const html = (await response.text()).slice(0, 600000);
+  const patterns = [
+   /<meta[^>]+(?:property|name)=["'](?:article:published_time|og:published_time|publishdate|pubdate|datePublished|date)["'][^>]+content=["']([^"']+)/i,
+   /<meta[^>]+content=["']([^"']+)["'][^>]+(?:property|name)=["'](?:article:published_time|og:published_time|publishdate|pubdate|datePublished|date)["']/i,
+   /["'](?:datePublished|publishDate|publishedTime|publish_time|created_at|createTime)["']\s*:\s*["']([^"']+)/i,
+   /["'](?:publish_time|created_at|createTime)["']\s*:\s*(\d{10,13})/i
+  ];
+  for (const pattern of patterns) {
+   const match = html.match(pattern);
+   if (!match) continue;
+   if (/^\d{10,13}$/.test(match[1])) {
+    const n = Number(match[1]); return new Date(n < 1e12 ? n * 1000 : n).toISOString();
+   }
+   const parsed = new Date(match[1]);
+   if (!Number.isNaN(parsed.getTime())) return parsed.toISOString();
+   const extracted = extractDateFromText(match[1]);
+   if (extracted) return extracted;
+  }
+  return extractDateFromText(html.replace(/<[^>]+>/g, ' ').slice(0, 120000));
+ } catch { return ''; }
+}
+
+// 生图（原有功能）
+app.post('/api/ai/image', async (req, res) => {
+ try {
+ const { prompt, apiConfig } = req.body;
+ if (!prompt) {
+ return res.json({ success: false, error: '请提供生图提示词' });
+ }
+ const imageUrl = await generateImage(prompt, apiConfig);
+ res.json({ success: true, data: { url: imageUrl } });
+ } catch (err) {
+ res.json({ success: false, error: err.message });
+ }
+});
+
+// 获取风格列表
+app.get('/api/ai/image/styles', (req, res) => {
+ const type = req.query.type || 'cover';
+ const styles = getImageStyleList(type);
+ res.json({ success: true, data: { styles } });
+});
+
+// 配置接口
+app.get('/api/config/text', (req, res) => {
+ const cfg = getTextConfig();
+ res.json({ success: true, data: { apiUrl: cfg.apiUrl, model: cfg.model, apiKeyConfigured: Boolean(cfg.apiKey) } });
+});
+app.post('/api/config/text', (req, res) => {
+ try {
+ const old = getTextConfig();
+ saveTextConfig({ ...old, ...req.body, apiKey: req.body.apiKey || old.apiKey || '' });
+ res.json({ success: true });
+ } catch (err) {
+ res.json({ success: false, error: err.message });
+ }
+});
+app.get('/api/config/image', (req, res) => {
+ const cfg = getImageConfig();
+ res.json({ success: true, data: { apiUrl: cfg.apiUrl, model: cfg.model, apiKeyConfigured: Boolean(cfg.apiKey) } });
+});
+app.post('/api/config/image', (req, res) => {
+ try {
+ const old = getImageConfig();
+ saveImageConfig({ ...old, ...req.body, apiKey: req.body.apiKey || old.apiKey || '' });
+ res.json({ success: true });
+ } catch (err) {
+ res.json({ success: false, error: err.message });
+ }
+});
+
+// 测试接口
+app.post('/api/test/text', async (req, res) => {
+ res.json({ success: true, message: '连接成功' });
+});
+app.post('/api/test/image', async (req, res) => {
+ res.json({ success: true, message: '连接成功' });
+});
+
+// ========== 8. 健康检查 & 全局错误 ==========
+app.get('/health', (req, res) => {
+ res.json({ status: 'ok' });
+});
+
+// ========== 9. 微信素材库路由 ==========
+const multer = require('multer');
+const upload = multer({ storage: multer.memoryStorage() });
+
+// 微信配置
+function getWechatConfig() {
+ const cfg = currentConfig();
+ if (!cfg.wechatAppId || !cfg.wechatAppSecret) throw new Error('请先在设置中配置微信 AppID 和 AppSecret');
+ return { appId: cfg.wechatAppId, appSecret: cfg.wechatAppSecret };
+}
+
+// Access Token 缓存
+const accessTokenCache = new Map();
+
+// 获取 Access Token
+async function getAccessToken(authUser = currentUser()) {
+ if (!authUser) throw new Error('登录状态已失效，请重新登录');
+ const userId = authUser.id;
+ const cfg = decryptConfig(authUser.encryptedConfig);
+ if (!cfg.wechatAppId || !cfg.wechatAppSecret) throw new Error('请先在设置中配置微信 AppID 和 AppSecret');
+ const wx = { appId: cfg.wechatAppId, appSecret: cfg.wechatAppSecret };
+ const now = Date.now();
+ const cached = accessTokenCache.get(userId);
+ if (cached && cached.expiresAt > now) {
+ return cached.token;
+ }
+
+ const url = `https://api.weixin.qq.com/cgi-bin/token?grant_type=client_credential&appid=${encodeURIComponent(wx.appId)}&secret=${encodeURIComponent(wx.appSecret)}`;
+ const response = await fetch(url);
+ const data = await response.json();
+
+ if (data.access_token) {
+ accessTokenCache.set(userId, { token: data.access_token, expiresAt: now + (data.expires_in - 300) * 1000 });
+ console.log('✅ Access Token 获取成功');
+ return data.access_token;
+ } else {
+ throw new Error(data.errcode ? `${data.errmsg} (${data.errcode})` : (data.errmsg || '获取 Access Token 失败'));
+ }
+}
+
+// 获取素材库列表
+app.get('/api/wechat/materials', async (req, res) => {
+ console.log('=== 获取素材库列表 ===');
+ try {
+ const token = await getAccessToken(req.authUser);
+ const url = `https://api.weixin.qq.com/cgi-bin/material/batchget_material?access_token=${token}`;
+
+ const response = await fetch(url, {
+ method: 'POST',
+ headers: { 'Content-Type': 'application/json' },
+ body: JSON.stringify({
+ type: 'image',
+ offset: 0,
+ count: 20
+ })
+ });
+
+ const data = await response.json();
+
+ if (data.item) {
+ const images = data.item.map(item => ({
+ media_id: item.media_id,
+ url: item.url,
+ name: item.name || '未命名',
+ created_at: item.created_at
+ }));
+ res.json({ success: true, data: { images, total_count: data.total_count } });
+ } else if (data.errcode) {
+ res.json({ success: false, error: `微信API错误: ${data.errmsg}` });
+ } else {
+ res.json({ success: true, data: { images: [], total_count: 0 } });
+ }
+ } catch (err) {
+ console.error('获取素材库失败:', err);
+ res.json({ success: false, error: err.message });
+ }
+});
+
+// 上传图片到永久素材库（支持 FormData 和 Base64 两种方式）
+// 微信素材 URL 有防盗链，图片必须由后端使用 Access Token 代理读取。
+app.get('/api/wechat/material/:mediaId', async (req, res) => {
+ try {
+  const mediaId = String(req.params.mediaId || '');
+  if (!/^[A-Za-z0-9_-]{10,256}$/.test(mediaId)) return res.status(400).json({ success:false, error:'无效的素材 ID' });
+  const token = await getAccessToken(req.authUser);
+  const response = await fetch(`https://api.weixin.qq.com/cgi-bin/material/get_material?access_token=${token}`, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ media_id:mediaId }) });
+  const contentType = response.headers.get('content-type') || 'application/octet-stream';
+  const buffer = await response.buffer();
+  if (contentType.includes('application/json') || (buffer[0] === 0x7b && buffer[1] === 0x22)) {
+   let error; try { error = JSON.parse(buffer.toString('utf8')); } catch { error = {}; }
+   return res.status(400).json({ success:false, error:error.errmsg || '获取微信素材失败', errcode:error.errcode });
+  }
+  let imageType = contentType;
+  if (imageType === 'application/octet-stream' || !imageType.startsWith('image/')) {
+   if (buffer[0] === 0xff && buffer[1] === 0xd8) imageType = 'image/jpeg';
+   else if (buffer.slice(0, 8).equals(Buffer.from([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a]))) imageType = 'image/png';
+   else if (buffer.slice(0, 6).toString('ascii').startsWith('GIF')) imageType = 'image/gif';
+   else if (buffer.slice(0, 4).toString('ascii') === 'RIFF' && buffer.slice(8, 12).toString('ascii') === 'WEBP') imageType = 'image/webp';
+  }
+  res.setHeader('Content-Type', imageType);
+  res.setHeader('Cache-Control', 'private, max-age=300');
+  res.send(buffer);
+ } catch (err) { res.status(500).json({ success:false, error:err.message }); }
+});
+
+app.post('/api/wechat/upload', upload.single('media'), async (req, res) => {
+ console.log('=== 上传图片到素材库 ===');
+ try {
+ let buffer, fileName, mimeType;
+
+ // 方式1: FormData 上传 (multer)
+ if (req.file) {
+ buffer = req.file.buffer;
+ fileName = req.file.originalname;
+ mimeType = req.file.mimetype;
+ console.log('FormData 上传:', fileName, mimeType);
+ }
+ // 方式2: Base64 上传 (兼容旧版)
+ else if (req.body.imageBase64) {
+ const { imageBase64, fileName: fn, mimeType: mt } = req.body;
+ // 移除 data:image/xxx;base64, 前缀
+ const base64Data = imageBase64.replace(/^data:[^;]+;base64,/, '');
+ buffer = Buffer.from(base64Data, 'base64');
+ fileName = fn || 'image.png';
+ mimeType = mt || 'image/png';
+ console.log('Base64 上传:', fileName, mimeType);
+ }
+ else {
+ return res.json({ success: false, error: '请提供图片文件或 Base64 数据' });
+ }
+
+ const token = await getAccessToken(req.authUser);
+ const url = `https://api.weixin.qq.com/cgi-bin/material/add_material?access_token=${token}&type=image`;
+
+ // 构建 multipart 请求
+ const boundary = '----WebKitFormBoundary' + Math.random().toString(36).substring(2);
+
+ const filePart = `--${boundary}\r\n` +
+ `Content-Disposition: form-data; name="media"; filename="${fileName || 'image.png'}"\r\n` +
+ `Content-Type: ${mimeType || 'image/png'}\r\n\r\n`;
+
+ const endPart = `\r\n--${boundary}--\r\n`;
+
+ const requestBody = Buffer.concat([
+ Buffer.from(filePart),
+ buffer,
+ Buffer.from(endPart)
+ ]);
+
+ const response = await fetch(url, {
+ method: 'POST',
+ headers: {
+ 'Content-Type': `multipart/form-data; boundary=${boundary}`
+ },
+ body: requestBody
+ });
+
+ const text = await response.text();
+ console.log('微信返回:', text.substring(0, 200));
+
+ let wxData;
+ try {
+ wxData = JSON.parse(text);
+ } catch {
+ return res.json({ success: false, error: '微信API返回格式错误' });
+ }
+
+ if (wxData.media_id) {
+ res.json({
+ success: true,
+ data: {
+ media_id: wxData.media_id,
+ url: wxData.url
+ }
+ });
+ } else if (wxData.errcode) {
+ res.json({ success: false, error: `微信API错误: ${wxData.errmsg} (${wxData.errcode})` });
+ } else {
+ res.json({ success: false, error: '上传失败' });
+ }
+ } catch (err) {
+ console.error('上传图片失败:', err);
+ res.json({ success: false, error: err.message });
+ }
+});
+
+// 微信 Access Token 刷新接口（用于测试）
+app.get('/api/wechat/token', async (req, res) => {
+ try {
+ const token = await getAccessToken(req.authUser);
+ res.json({ success: true, data: { configured: Boolean(token) } });
+ } catch (err) {
+ res.json({ success: false, error: err.message });
+ }
+});
+
+app.get('/api/wechat/diagnose', async (req, res) => {
+ try {
+  const cfg = decryptConfig(req.authUser.encryptedConfig);
+  if (!cfg.wechatAppId || !cfg.wechatAppSecret) return res.status(400).json({ success:false, stage:'config', error:'AppID 或 AppSecret 未配置' });
+  const token = await getAccessToken(req.authUser);
+  const response = await fetch(`https://api.weixin.qq.com/cgi-bin/material/get_materialcount?access_token=${token}`);
+  const data = await response.json();
+  if (data.errcode) return res.status(400).json({ success:false, stage:'materials', error:`${data.errmsg} (${data.errcode})`, hint:data.errcode===40164?'请将服务器公网出口 IP 加入公众号 IP 白名单':'' });
+  res.json({ success:true, message:'微信连接、IP 白名单和素材库权限均正常', data:{ imageCount:data.image_count || 0, newsCount:data.news_count || 0 } });
+ } catch (err) {
+  const match = String(err.message).match(/(\d{5})/);
+  res.status(400).json({ success:false, stage:'token', error:err.message, hint:match?.[1]==='40164'?'请将服务器公网出口 IP 加入公众号 IP 白名单':'' });
+ }
+});
+
+// ========== 公众号草稿箱 ==========
+app.post('/api/wechat/create-draft', async (req, res) => {
+ console.log('=== 创建草稿箱 ===');
+ try {
+ const { title, content, author, thumb_media_id, show_cover_pic, isHtml } = req.body;
+
+ if (!title || !content) {
+ return res.json({ success: false, error: '请填写标题和内容' });
+ }
+
+ // 如果是活动信息且不是HTML，转换为HTML
+ let htmlContent = content;
+
+ const token = await getAccessToken(req.authUser);
+ const url = `https://api.weixin.qq.com/cgi-bin/draft/add?access_token=${token}`;
+
+ // 构建文章内容（只有有封面时才传thumb_media_id）
+ const article = {
+ title,
+ author: author || '',
+ content: isHtml ? content : content.replace(/\n/g, '<br>'),
+ content_source_url: '',
+ digest: ''
+ };
+ if (thumb_media_id && thumb_media_id.trim()) {
+ article.thumb_media_id = thumb_media_id;
+ article.show_cover_pic = 1;
+ }
+ const articles = [article];
+
+ const response = await fetch(url, {
+ method: 'POST',
+ headers: { 'Content-Type': 'application/json' },
+ body: JSON.stringify({ articles })
+ });
+
+ const text = await response.text();
+ console.log('微信草稿返回:', text.substring(0, 300));
+
+ let wxData;
+ try {
+ wxData = JSON.parse(text);
+ } catch {
+ return res.json({ success: false, error: '微信API返回格式错误: ' + text.substring(0, 100) });
+ }
+
+ if (wxData.media_id) {
+ res.json({ success: true, data: { media_id: wxData.media_id } });
+ } else if (wxData.errcode) {
+ res.json({ success: false, error: `微信API错误: ${wxData.errmsg} (${wxData.errcode})` });
+ } else {
+ res.json({ success: false, error: '创建草稿失败' });
+ }
+ } catch (err) {
+ console.error('创建草稿失败:', err);
+ res.json({ success: false, error: err.message });
+ }
+});
+
+// ========== 卡兹克写作助手 ==========
+const khazixSessions = {};
+
+// 读取卡兹克 prompts 模板
+function getKhazixPrompt(type, params = {}) {
+ const promptsFile = path.join(__dirname, '../skills/khazix-writer/prompts.md');
+ let content = '';
+ try {
+ content = fs.readFileSync(promptsFile, 'utf8');
+ } catch (e) {
+ console.error('读取khazix prompts失败:', e);
+ return '';
+ }
+
+ // 按 ## 分割 sections
+ const sections = content.split(/(?=^## )/m);
+ let template = '';
+
+ const sectionMap = {
+ 'start': '## 1. 开始对话',
+ 'chat': '## 2. 继续对话',
+ 'finish': '## 3. 完成写作',
+ 'review': '## 4. 四层自检'
+ };
+
+ const targetTitle = sectionMap[type];
+ for (const section of sections) {
+ if (section.startsWith(targetTitle)) {
+ template = section;
+ break;
+ }
+ }
+
+ if (!template) {
+ console.error('未找到对应的 prompt section:', type);
+ return '';
+ }
+
+ // 移除标题行
+ template = template.replace(/^## \d\. .*\n/, '');
+
+ // 替换占位符
+ return template
+ .replace(/\{\{topic\}\}/g, params.topic || '')
+ .replace(/\{\{materials\}\}/g, params.materials || '')
+ .replace(/\{\{userReply\}\}/g, params.userReply || '')
+ .replace(/\{\{skill\}\}/g, params.skill || '')
+ .replace(/\{\{context\}\}/g, params.context || '')
+ .replace(/\{\{article\}\}/g, params.article || '');
+}
+
+// 开始卡兹克写作对话
+app.post('/api/khazix/start', async (req, res) => {
+ try {
+ const { topic, materials } = req.body;
+
+ if (!topic) {
+ return res.json({ success: false, error: '请输入写作主题或素材' });
+ }
+
+ const sessionId = Date.now().toString();
+ khazixSessions[sessionId] = {
+ topic,
+ materials: materials || '',
+ history: [],
+ step: 'initial',
+ createdAt: new Date().toISOString()
+ };
+
+ const skill = getKhazixPrompt('start', { topic, materials });
+
+ const prompt = getKhazixPrompt('start', { topic, materials, skill });
+
+ const cfg = getTextConfig();
+ const response = await fetch(cfg.apiUrl, {
+ method: 'POST',
+ headers: {
+ 'Content-Type': 'application/json',
+ 'Authorization': getAuthHeader(cfg.apiKey)
+ },
+ body: JSON.stringify({
+ model: cfg.model,
+ messages: [{ role: 'user', content: prompt }]
+ })
+ });
+
+ const responseText = await response.text();
+ let result;
+ try {
+ const data = JSON.parse(responseText);
+ result = JSON.parse(data.choices[0].message.content);
+ } catch {
+ result = { type: 'ready', analysis: '信息足够，开始写作' };
+ }
+
+ khazixSessions[sessionId].aiResponse = result;
+
+ if (result.type === 'ask') {
+ res.json({
+ success: true,
+ data: { sessionId, step: 'clarifying', message: result.question, analysis: result.analysis || '' }
+ });
+ } else {
+ khazixSessions[sessionId].step = 'writing';
+ res.json({
+ success: true,
+ data: { sessionId, step: 'writing', message: '好的，信息足够了。我现在为你写一篇卡兹克风格的文章。', analysis: result.analysis || '' }
+ });
+ }
+ } catch (err) {
+ console.error('khazix start失败:', err);
+ res.json({ success: false, error: err.message });
+ }
+});
+
+// 继续对话（用户补充信息）
+app.post('/api/khazix/chat', async (req, res) => {
+ try {
+ const { sessionId, userReply } = req.body;
+
+ const session = khazixSessions[sessionId];
+ if (!session) {
+ return res.json({ success: false, error: '会话已过期，请重新开始' });
+ }
+
+ session.history.push({ role: 'user', content: userReply });
+
+ const prompt = getKhazixPrompt('chat', {
+ topic: session.topic,
+ materials: session.materials,
+ userReply
+ });
+
+ const cfg = getTextConfig();
+ const response = await fetch(cfg.apiUrl, {
+ method: 'POST',
+ headers: {
+ 'Content-Type': 'application/json',
+ 'Authorization': getAuthHeader(cfg.apiKey)
+ },
+ body: JSON.stringify({
+ model: cfg.model,
+ messages: [{ role: 'user', content: prompt }]
+ })
+ });
+
+ const responseText = await response.text();
+ let result;
+ try {
+ const data = JSON.parse(responseText);
+ result = JSON.parse(data.choices[0].message.content);
+ } catch {
+ result = { type: 'ready', message: '好的，我们开始写作。' };
+ }
+
+ if (result.type === 'ask') {
+ session.step = 'clarifying';
+ res.json({ success: true, data: { sessionId, step: 'clarifying', message: result.question } });
+ } else {
+ session.step = 'writing';
+ res.json({ success: true, data: { sessionId, step: 'writing', message: result.message || '好的，信息足够了，开始写作。' } });
+ }
+ } catch (err) {
+ console.error('khazix chat失败:', err);
+ res.json({ success: false, error: err.message });
+ }
+});
+
+// 完成写作（生成最终文章）
+app.post('/api/khazix/finish', async (req, res) => {
+ try {
+ const { sessionId } = req.body;
+
+ const session = khazixSessions[sessionId];
+ if (!session) {
+ return res.json({ success: false, error: '会话已过期，请重新开始' });
+ }
+
+ const skill = getKhazixPrompt('start', { topic: session.topic, materials: session.materials }).split('\n')[0] || '';
+ const context = session.history.map(h => `${h.role === 'user' ? '用户' : 'AI'}: ${h.content}`).join('\n');
+
+ const prompt = getKhazixPrompt('finish', {
+ topic: session.topic,
+ materials: session.materials,
+ skill,
+ context
+ });
+
+ const cfg = getTextConfig();
+ const response = await fetch(cfg.apiUrl, {
+ method: 'POST',
+ headers: {
+ 'Content-Type': 'application/json',
+ 'Authorization': getAuthHeader(cfg.apiKey)
+ },
+ body: JSON.stringify({
+ model: cfg.model,
+ messages: [{ role: 'user', content: prompt }]
+ })
+ });
+
+ const responseText = await response.text();
+ const data = JSON.parse(responseText);
+ const article = data.choices[0].message.content;
+
+ session.article = article;
+ session.step = 'finished';
+
+ res.json({
+ success: true,
+ data: { sessionId, article, message: '文章已完成，是否需要跑一遍质检？' }
+ });
+ } catch (err) {
+ console.error('khazix finish失败:', err);
+ res.json({ success: false, error: err.message });
+ }
+});
+
+// 四层自检
+app.post('/api/khazix/review', async (req, res) => {
+ try {
+ const { sessionId } = req.body;
+
+ const session = khazixSessions[sessionId];
+ if (!session || !session.article) {
+ return res.json({ success: false, error: '没有找到文章，请先完成写作' });
+ }
+
+ const prompt = getKhazixPrompt('review', { article: session.article });
+
+ const cfg = getTextConfig();
+ const response = await fetch(cfg.apiUrl, {
+ method: 'POST',
+ headers: {
+ 'Content-Type': 'application/json',
+ 'Authorization': getAuthHeader(cfg.apiKey)
+ },
+ body: JSON.stringify({
+ model: cfg.model,
+ messages: [{ role: 'user', content: prompt }]
+ })
+ });
+
+ const responseText = await response.text();
+ const data = JSON.parse(responseText);
+ const review = data.choices[0].message.content;
+
+ res.json({ success: true, data: { sessionId, review } });
+ } catch (err) {
+ console.error('khazix review失败:', err);
+ res.json({ success: false, error: err.message });
+ }
+});
+
+// 获取会话状态
+app.get('/api/khazix/status/:sessionId', (req, res) => {
+ const session = khazixSessions[req.params.sessionId];
+ if (!session) {
+ return res.json({ success: false, error: '会话不存在' });
+ }
+ res.json({
+ success: true,
+ data: { step: session.step, topic: session.topic, history: session.history, hasArticle: !!session.article }
+ });
+});
+
+// ========== 风格改写 (前端调用 /api/ai/revise) ==========
+app.post('/api/ai/revise', async (req, res) => {
+ try {
+ const { content, style } = req.body;
+
+ if (!content) {
+ return res.json({ success: false, error: '请输入需要改写的文本' });
+ }
+
+ const promptFiles = {
+ humanize: path.join(__dirname, '../skills/revise/humanizer-prompts.md'),
+ plain: path.join(__dirname, '../skills/revise/plain-prompts.md')
+ };
+ const promptFile = promptFiles[style];
+ if (!promptFile) {
+ return res.json({ success: false, error: '不支持的改写风格' });
+ }
+
+ let promptTemplate = '';
+ try {
+ promptTemplate = fs.readFileSync(promptFile, 'utf8');
+ } catch (e) {
+ console.error('读取改写 prompt 文件失败:', e);
+ return res.json({ success: false, error: '改写提示词文件读取失败' });
+ }
+
+ const prompt = `${promptTemplate}\n\n---\n\n## 待改写原文\n\n${content}\n\n请严格遵守上述规则，只输出改写后的完整文章。`;
+
+ const cfg = getTextConfig();
+ console.log('风格改写 - cfg:', cfg);
+ const response = await fetch(cfg.apiUrl, {
+ method: 'POST',
+ headers: {
+ 'Content-Type': 'application/json',
+ 'Authorization': getAuthHeader(cfg.apiKey)
+ },
+ body: JSON.stringify({
+ model: cfg.model,
+ messages: [{ role: 'user', content: prompt }]
+ })
+ });
+
+ const responseText = await response.text();
+ console.log('风格改写 - API响应:', responseText.substring(0, 300));
+
+ if (!responseText || responseText.trim() === '') {
+ return res.json({ success: false, error: 'API 返回为空，请检查配置或重启服务' });
+ }
+
+ let data;
+ try {
+ data = JSON.parse(responseText);
+ } catch (e) {
+ return res.json({ success: false, error: 'API 返回格式错误: ' + responseText.substring(0, 100) });
+ }
+
+ // 调试：打印 API 返回结果
+ console.log('🤖 AI API 返回:', JSON.stringify(data).slice(0, 500));
+
+ if (!data.choices) {
+ return res.json({ success: false, error: 'API 调用失败: ' + JSON.stringify(data).slice(0, 200) });
+ }
+
+ const result = data.choices[0].message.content;
+
+ res.json({ success: true, data: { content: result } });
+ } catch (err) {
+ console.error('风格改写失败:', err);
+ res.json({ success: false, error: err.message });
+ }
+});
+
+// ========== JSON 解析错误处理 ==========
+app.use((err, req, res, next) => {
+ if (err instanceof SyntaxError) {
+ console.error('JSON解析错误:', err.message);
+ return res.status(400).json({ success: false, error: '请求体格式错误，请检查输入内容' });
+ }
+ next();
+});
+
+// ========== 全局错误处理 ==========
+app.use((err, req, res, next) => {
+ console.error('全局错误:', err);
+ res.status(500).json({ success: false, error: err.message });
+});
+
+module.exports = app;

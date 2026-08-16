@@ -1,0 +1,11 @@
+node_modules/
+.env
+server.log
+server/data/
+server/config/*.json
+server/textConfig.json
+server/imageConfig.json
+server/data/master.key
+public/*.backup
+public/*.backup*
+public/index_new.html

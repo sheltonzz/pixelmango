@@ -1,0 +1,64 @@
+{
+  "styles": [
+    {
+      "id": "clean-professional",
+      "name": "极简专业",
+      "englishName": "Clean Professional",
+      "description": "白底 + 结构化布局 + 科技蓝，专业可信",
+      "applicableTo": ["cover", "body"],
+      "prompt": "VISUAL REFERENCE: Apple product page meets Monocle editorial — clean, authoritative, premium. CANVAS: {size} high quality rendering. SAFE ZONE: Center square contains all key text and visuals. COLOR SYSTEM: Soft light gray (#F5F5F5) background, tech blue (#2563EB) accent, charcoal (#374151) text. Clean and breathable. DARK MODE: Use #F5F5F5 background instead of pure white for WeChat dark mode compatibility."
+    },
+    {
+      "id": "editorial-magazine",
+      "name": "编辑杂志",
+      "englishName": "Editorial Magazine",
+      "description": "Kinfolk × Wired，高级感编辑排版",
+      "applicableTo": ["cover", "body"],
+      "prompt": "VISUAL REFERENCE: Kinfolk magazine cover meets Wired feature spread — sophisticated editorial design. CANVAS: {size} high quality rendering. SAFE ZONE: Center square contains all key text and visuals. COLOR SYSTEM: Muted sophisticated palette — warm cream, soft charcoal, one distinctive accent color. Feels curated and expensive. DARK MODE: Warm gray background is naturally friendly."
+    },
+    {
+      "id": "snoopy-comic",
+      "name": "Snoopy 漫画",
+      "englishName": "Snoopy Warm Comic",
+      "description": "Peanuts 风格，温暖有差异化",
+      "applicableTo": ["cover", "body"],
+      "prompt": "VISUAL REFERENCE: Charles Schulz Peanuts comic strip — warm, philosophical, charming. Characters include round-headed kids, a lovable beagle dog, and a small yellow bird. CANVAS: {size} high quality rendering. SAFE ZONE: Center square contains characters and title. COLOR SYSTEM: Warm cream/newspaper tone background, soft muted pastels, warm ink lines. Sunday morning comic page feeling. DARK MODE: Warm tones work well in dark mode."
+    },
+    {
+      "id": "bold-statement",
+      "name": "大字报",
+      "englishName": "Bold Statement",
+      "description": "文字即画面，观点输出利器",
+      "applicableTo": ["cover"],
+      "prompt": "VISUAL REFERENCE: Brutalist editorial magazine cover — text as primary visual element. CANVAS: {size} high quality rendering. SAFE ZONE: Title must be centered. COLOR SYSTEM: Stark high contrast — dark background with light text, or vice versa. Minimal decoration. DARK MODE: Dark background version is naturally compatible."
+    },
+    {
+      "id": "data-infographic",
+      "name": "数据信息图",
+      "englishName": "Data Infographic",
+      "description": "结构化数据展示，正文插图首选",
+      "applicableTo": ["body"],
+      "prompt": "VISUAL REFERENCE: The Economist data visualization meets Information is Beautiful. CANVAS: {size} high quality rendering. COLOR SYSTEM: Clean neutral background, one primary data color, one accent for highlights. Information clarity above all. DARK MODE: Use medium-tone backgrounds."
+    },
+    {
+      "id": "whiteboard-sketch",
+      "name": "手绘白板",
+      "englishName": "Whiteboard Sketch",
+      "description": "xkcd 风格，极简幽默",
+      "applicableTo": ["body"],
+      "prompt": "VISUAL REFERENCE: xkcd meets professor's whiteboard — extreme minimalism, humor, insight. CANVAS: {size} high quality rendering. COLOR SYSTEM: White background, black ink, ONE accent color (red or blue). 85% white space. DARK MODE: Works well with light backgrounds."
+    },
+    {
+      "id": "warm-narrative",
+      "name": "温暖叙事",
+      "englishName": "Warm Narrative",
+      "description": "Airbnb 风格，温暖有人情味",
+      "applicableTo": ["body"],
+      "prompt": "VISUAL REFERENCE: Airbnb brand presentation meets Mailchimp editorial — approachable, human, warm. CANVAS: {size} high quality rendering. COLOR SYSTEM: Warm cream (#FDF6EC) background, coral (#E17055) accent, charcoal text. People-centric imagery. DARK MODE: Warm tones work well in dark mode."
+    }
+  ],
+  "sizes": {
+    "cover": "2.35:1 ultra-wide landscape, 1800x766 pixels",
+    "body": "16:9 landscape, 1920x1080 pixels"
+  }
+}

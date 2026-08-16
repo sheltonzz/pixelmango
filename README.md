@@ -1,0 +1,348 @@
+# 微信公众号运营助手（wechat-helper）
+
+一个面向微信公众号运营场景的 AI 内容工作台，将热点检索、选题策划、文章写作、风格改写、微信排版、AI 生图、海报设计和公众号发布整合在同一个 Web 应用中。
+
+项目采用原生 HTML/CSS/JavaScript 前端和 Node.js + Express 后端。用户注册登录后，可按用户 ID 独立保存模型、搜索和微信公众号配置。
+
+## 功能概览
+
+### 热点追踪
+
+- 按关键词和时间范围搜索热点内容
+- 显示标题、来源、发布时间和相关性
+- 优先使用 Tavily 搜索，并对来源页面发布时间进行补充提取
+- 搜索结果可继续用于选题和文章创作
+
+### AI 写作
+
+- **选题生成**：生成 3–4 个不同角度的公众号选题，包含标题、核心角度、大纲、工作量和优劣分析
+- **通用模板**：根据主题和要求生成完整文章
+- **观点评论**：通过多轮讨论完成观点型文章
+- **活动发布**：生成活动通知和宣传文章
+
+### 风格改写
+
+- **白话改写**：将复杂表达改成自然、清晰的日常语言
+- **通用改写**：降低机械感，输出改写后的完整文章
+- 改写规则由 `skills/revise/` 中的提示词文件维护
+
+### 排版助手
+
+- 商务简约、极客科技、文艺清新
+- 杂志、生活、资讯等扩展模板
+- 将文章转换为适合微信公众号编辑器的 HTML
+- 支持预览和复制排版结果
+
+### AI 生图
+
+- 生成封面
+- 生成正文配图
+- 根据生成类型和视觉风格生成中文提示词
+- 用户确认提示词后再生成图片
+- 风格规则维护在 `skills/image-gen/` 中
+
+### AI 海报
+
+- **活动宣传海报**：标题、副标题、主题视觉、活动信息、Logo 和二维码组合排版
+- **产品分享海报**：上传透明背景 PNG 产品图，保持产品原图并与 AI 背景合成
+- 产品分享提供自然风、插画风和科技风
+- 根据风格配置字体、标题框、副标题框、卖点标签和底部信息框
+- 支持活动照片、产品卖点、价格、电话、地址等信息
+- 支持导出 PNG 和可编辑 HTML
+- 海报规则、字体系统和边框系统维护在 `skills/poster-gen/` 中
+
+### 公众号发布
+
+- 上传封面图片
+- 读取微信公众号素材库
+- 通过后端代理显示微信素材缩略图
+- 上传永久素材
+- 创建公众号草稿
+- 检测微信公众号配置和 IP 白名单问题
+
+### 用户与设置
+
+- 用户注册、登录和退出
+- 按用户 ID 隔离设置
+- 保存文本模型、图片模型、Tavily 和微信公众号配置
+- 敏感配置在服务端加密保存
+
+## 技术栈
+
+| 层级 | 技术 |
+| --- | --- |
+| 前端 | 原生 HTML、CSS、JavaScript、Canvas |
+| 后端 | Node.js、Express |
+| 网络请求 | node-fetch、FormData |
+| 文件上传 | Multer |
+| 用户数据 | 本地 JSON 文件（当前版本） |
+| 配置保护 | 服务端对称加密、HttpOnly 会话 Cookie |
+| 字体 | 本地化开源中文 Web Fonts |
+| 部署 | Node.js + PM2/systemd + Nginx |
+
+## 系统结构
+
+```text
+浏览器
+  ├─ 用户界面与 Canvas 海报渲染
+  └─ /api/* 请求
+         │
+         ▼
+Express 服务
+  ├─ 登录与用户配置
+  ├─ 文本模型 / 图片模型
+  ├─ Tavily 热点搜索
+  ├─ 微信公众号 API 代理
+  └─ 本地 JSON 数据与提示词文件
+```
+
+## 项目结构
+
+```text
+wechat-helper/
+├─ public/                         # 浏览器端静态资源
+│  ├─ assets/fonts/                # 本地中文字体文件
+│  ├─ css/style.css                # 全局界面与深色模式样式
+│  ├─ js/app.js                    # 页面交互和业务流程
+│  ├─ js/poster-renderer.js        # Canvas 海报渲染器
+│  └─ index.html                   # 单页应用入口
+├─ server/
+│  ├─ data/                        # 用户数据与主密钥（不提交 Git）
+│  ├─ server.js                    # Express 服务、API 和静态文件服务
+│  ├─ textConfig.json              # 本地文本模型配置（不提交 Git）
+│  └─ imageConfig.json             # 本地图片模型配置（不提交 Git）
+├─ skills/                         # 可维护的业务提示词与设计规范
+│  ├─ event-notice/                # 活动发布提示词
+│  ├─ format/                      # 文章排版提示词
+│  ├─ image-gen/                   # 图片生成规则与风格配置
+│  ├─ khazix-writer/               # 观点评论写作流程
+│  ├─ poster-gen/                  # 海报结构、字体、边框和风格配置
+│  ├─ revise/                      # 白话与通用改写提示词
+│  └─ topic-gen/                   # 选题生成提示词
+├─ templates/                      # 微信文章 HTML 排版模板
+├─ .env.example                    # 服务器环境变量示例
+├─ .gitignore                      # Git 忽略规则
+├─ package.json                    # npm 脚本与依赖
+├─ package-lock.json               # 锁定依赖版本
+└─ README.md
+```
+
+## 运行要求
+
+- Node.js 20 或更高版本
+- npm 10 或兼容版本
+- 现代浏览器（Chrome、Edge 等）
+- 使用公众号功能时，需要可用的微信公众号 AppID 和 AppSecret
+- 使用第三方 AI 或搜索功能时，需要相应服务的 API Key
+
+## 快速开始
+
+### 1. 获取代码
+
+```bash
+git clone <你的 GitHub 仓库地址>
+cd wechat-helper
+```
+
+### 2. 安装依赖
+
+```bash
+npm install
+```
+
+Windows PowerShell 如果禁止执行 `npm.ps1`，可以使用：
+
+```powershell
+npm.cmd install
+```
+
+### 3. 配置服务器环境变量
+
+参考 `.env.example`：
+
+```env
+CONFIG_ENCRYPTION_KEY=replace-with-a-long-random-secret
+SESSION_SECRET=replace-with-another-long-random-secret
+NODE_ENV=production
+PORT=3000
+```
+
+项目当前不会自动读取 `.env` 文件。开发环境可以在启动进程前设置变量，生产环境建议通过 PM2、systemd、Docker 或云平台控制台注入。
+
+Linux/macOS：
+
+```bash
+export CONFIG_ENCRYPTION_KEY="你的固定随机密钥"
+export SESSION_SECRET="另一个固定随机密钥"
+export NODE_ENV="production"
+npm start
+```
+
+Windows PowerShell：
+
+```powershell
+$env:CONFIG_ENCRYPTION_KEY="你的固定随机密钥"
+$env:SESSION_SECRET="另一个固定随机密钥"
+$env:NODE_ENV="production"
+npm.cmd start
+```
+
+可以使用以下命令生成随机值：
+
+```bash
+openssl rand -hex 32
+```
+
+### 4. 启动项目
+
+```bash
+npm start
+```
+
+打开：<http://localhost:3000>
+
+健康检查：<http://localhost:3000/health>
+
+### 5. 配置个人服务
+
+注册并登录后，在“设置”页面填写：
+
+- 文本模型 API 地址、模型名称和 API Key
+- 图片模型 API 地址、模型名称和 API Key
+- Tavily API Key
+- 微信公众号 AppID 和 AppSecret
+
+这些配置按用户 ID 保存，不需要写入前端代码。
+
+## 环境变量
+
+| 变量 | 必填 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| `CONFIG_ENCRYPTION_KEY` | 生产必填 | 自动生成本地主密钥 | 加密用户第三方配置；生产环境必须固定并安全备份 |
+| `SESSION_SECRET` | 生产必填 | 无可靠生产默认值 | 会话相关密钥，应与加密密钥不同 |
+| `NODE_ENV` | 建议 | 开发模式 | 设置为 `production` 后 Cookie 增加 `Secure` 属性 |
+| `PORT` | 否 | `3000` | HTTP 服务监听端口 |
+
+> `CONFIG_ENCRYPTION_KEY` 不应在已有生产数据后更换，否则原有加密配置可能无法解密。
+
+## 主要 API
+
+| 类型 | 端点示例 | 作用 |
+| --- | --- | --- |
+| 健康检查 | `GET /health` | 检查服务状态 |
+| 用户认证 | `/api/auth/*` | 注册、登录、退出、获取当前用户 |
+| 用户设置 | `/api/settings` | 读取和保存当前用户配置 |
+| 热点搜索 | `POST /api/trending/search` | 搜索热点并整理来源和时间 |
+| AI 写作 | `POST /api/ai/write` | 选题及文章生成 |
+| 风格改写 | `POST /api/ai/revise` | 白话或通用改写 |
+| 文章排版 | `POST /api/format` | 应用 HTML 排版模板 |
+| 图片生成 | `/api/ai/image/*` | 提示词和图片生成 |
+| 海报生成 | `/api/ai/poster/*` | 生成海报方案和背景 |
+| 微信素材 | `/api/wechat/material*` | 读取、代理和上传素材 |
+| 微信草稿 | `POST /api/wechat/create-draft` | 创建公众号草稿 |
+
+## 数据、安全与备份
+
+以下内容已加入 `.gitignore`，不会上传到 GitHub：
+
+- `.env`
+- `server/data/`
+- `server/textConfig.json`
+- `server/imageConfig.json`
+- `server/config/*.json`
+- `node_modules/`
+- `server.log`
+
+生产环境应重点保护：
+
+1. `server/data/users.json`：用户及加密配置数据。
+2. `CONFIG_ENCRYPTION_KEY` 或 `server/data/master.key`：解密用户配置所需的主密钥。
+3. `SESSION_SECRET`：登录会话密钥。
+4. Nginx、PM2 或 systemd 中配置的环境变量。
+
+建议定期备份 `server/data/`，并将加密密钥保存在阿里云 KMS、Secrets Manager 或独立的安全凭据系统中。
+
+## 阿里云 ECS 部署
+
+推荐架构：
+
+```text
+互联网 → HTTPS / Nginx → 127.0.0.1:3000 / Node.js → 持久化数据目录
+```
+
+基本步骤：
+
+1. 创建带固定公网 IPv4 的阿里云 ECS。
+2. 安装 Git、Node.js 20、Nginx 和 PM2。
+3. 克隆仓库并执行 `npm install --omit=dev`。
+4. 设置生产环境变量，尤其是两个固定随机密钥。
+5. 使用 PM2 启动 `npm start` 并设置开机自启。
+6. 使用 Nginx 反向代理到 `127.0.0.1:3000`。
+7. 配置域名、SSL 证书和 HTTPS。
+8. 安全组仅开放需要的 `22`、`80`、`443` 端口，不向公网开放 `3000`。
+9. 将 ECS 的固定公网出口 IPv4 加入微信公众号后台 IP 白名单。
+10. 对 `server/data/` 设置持久化备份。
+
+微信公众号白名单填写的是服务端请求微信 API 时使用的公网出口 IPv4，不需要也不能写在项目代码中。
+
+## 上传 GitHub
+
+提交前检查：
+
+```bash
+git status
+git diff --cached
+```
+
+确认没有真实 API Key、AppSecret、用户数据、日志和本地配置后提交：
+
+```bash
+git add .
+git commit -m "Initial commit"
+git remote add origin <你的 GitHub 仓库地址>
+git push -u origin main
+```
+
+如果密钥曾经进入 Git 历史，仅删除文件或修改 `.gitignore` 并不能使其失效，应立即轮换对应密钥。
+
+## 常见问题
+
+### `npm start` 提示找不到 `package.json`
+
+需要先进入项目目录：
+
+```powershell
+cd C:\Users\roger\wechat-helper0812
+npm.cmd start
+```
+
+### 微信接口提示 `invalid ip ... not in whitelist`
+
+将服务器实际公网出口 IPv4 加入微信公众号后台白名单。使用本机运行时，出口 IP 可能随网络变化；生产环境建议使用固定公网 IP。
+
+### 登录在服务重启后失效
+
+当前会话保存在 Node.js 进程内存中，服务重启会要求用户重新登录。这不影响已保存在 `server/data/` 中的用户配置。
+
+### 素材库图片不能直接显示
+
+微信素材地址可能限制外部引用，项目通过后端素材代理接口读取图片。部署时应保证服务器可以访问微信 API。
+
+## 当前限制与后续计划
+
+- 当前用户数据使用本地 JSON 文件，不适合多实例并发部署
+- 登录会话保存在内存中，重启后会失效
+- 支付、订单、会员权益和支付回调尚待实现
+- 尚未建立完整的自动化测试体系
+- 后续可迁移到 MySQL/PostgreSQL 和 Redis，并增加对象存储、任务队列与审计日志
+
+## 开发说明
+
+- 业务提示词应优先维护在 `skills/`，避免继续把长提示词堆积到 `server/server.js`。
+- 排版模板维护在 `templates/`。
+- 海报 Canvas 逻辑维护在 `public/js/poster-renderer.js`。
+- 修改浏览器端静态文件后，注意浏览器缓存和 `public/index.html` 中的资源版本参数。
+
+## License
+
+当前仓库尚未添加开源许可证。在添加 LICENSE 文件前，默认保留全部权利。如果计划公开供他人使用或贡献，建议根据实际需求选择 MIT、Apache-2.0 或其他许可证。
