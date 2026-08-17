@@ -5,28 +5,18 @@ const API_BASE = '/api';
 
 async function authRequest(path, body) {
  const response = await fetch(API_BASE + path, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body || {}) });
- const data = await response.json(); if (!response.ok || !data.success) throw new Error(data.error || '请求失败'); return data;
+ const text = await response.text();
+ let data;
+ try { data = text ? JSON.parse(text) : null; }
+ catch { throw new Error(`服务器返回了无效响应（HTTP ${response.status}）`); }
+ if (!data) throw new Error(`服务器未返回内容（HTTP ${response.status}）`);
+ if (!response.ok || !data.success) throw new Error(data.error || '请求失败');
+ return data;
 }
 async function login() { try { await authRequest('/auth/login', { username:document.getElementById('auth-username').value.trim(), password:document.getElementById('auth-password').value }); document.getElementById('auth-overlay').style.display='none'; await loadSettings(); await loadMaterials(true); } catch(e) { document.getElementById('auth-status').textContent=e.message; } }
 async function register() { try { await authRequest('/auth/register', { username:document.getElementById('auth-username').value.trim(), password:document.getElementById('auth-password').value }); document.getElementById('auth-status').style.color='#65c18c'; document.getElementById('auth-status').textContent='注册成功，请登录'; } catch(e) { document.getElementById('auth-status').textContent=e.message; } }
 async function logout() { await authRequest('/auth/logout'); location.reload(); }
 async function checkAuth() { try { const r=await fetch(API_BASE+'/auth/me'); if (!r.ok) throw new Error(); document.getElementById('auth-overlay').style.display='none'; await loadSettings(); await loadMaterials(true); } catch { document.getElementById('auth-overlay').style.display='flex'; } }
-
-// ============================================================
-// 强制每次请求使用新连接（避免连接复用导致的问题）
-// ============================================================
-const originalFetch = window.fetch;
-window.fetch = async function(...args) {
-  const [resource, config] = args;
-  const newConfig = {
-    ...config,
-    headers: {
-      ...config?.headers,
-      'Connection': 'close'
-    }
-  };
-  return originalFetch(resource, newConfig);
-};
 
 // ============================================================
 // ★ 改动 1：移除重复的导航切换事件绑定（已在 HTML 中实现）
@@ -151,7 +141,7 @@ async function saveAllSettings() {
  // 保存文本配置到后端
  const textRes = await fetch(API_BASE + '/config/text', {
  method: 'POST',
- headers: { 'Content-Type': 'application/json', 'Connection': 'close' },
+ headers: { 'Content-Type': 'application/json' },
  body: JSON.stringify({ apiUrl: textUrl, apiKey: textKey, model: textModel })
  });
  const textData = await textRes.json();
@@ -163,7 +153,7 @@ async function saveAllSettings() {
  // 保存生图配置到后端
  const imageRes = await fetch(API_BASE + '/config/image', {
  method: 'POST',
- headers: { 'Content-Type': 'application/json', 'Connection': 'close' },
+ headers: { 'Content-Type': 'application/json' },
  body: JSON.stringify({ apiUrl: imageUrl, apiKey: imageKey, model: imageModel })
  });
  const imageData = await imageRes.json();
@@ -299,7 +289,7 @@ async function testTextAPI() {
  try {
  const response = await fetch(API_BASE + '/test/text', {
  method: 'POST',
- headers: { 'Content-Type': 'application/json', 'Connection': 'close' },
+ headers: { 'Content-Type': 'application/json' },
  body: JSON.stringify({ apiUrl, apiKey, model })
  });
 
@@ -333,7 +323,7 @@ async function testImageAPI() {
  try {
  const response = await fetch(API_BASE + '/test/image', {
  method: 'POST',
- headers: { 'Content-Type': 'application/json', 'Connection': 'close' },
+ headers: { 'Content-Type': 'application/json' },
  body: JSON.stringify({ apiUrl, apiKey, model })
  });
 
@@ -417,7 +407,7 @@ async function khazixStart() {
  try {
  const response = await fetch(API_BASE + '/khazix/start', {
  method: 'POST',
- headers: { 'Content-Type': 'application/json', 'Connection': 'close' },
+ headers: { 'Content-Type': 'application/json' },
  body: JSON.stringify({ topic })
  });
 
@@ -466,7 +456,7 @@ async function khazixContinue() {
  try {
  const response = await fetch(API_BASE + '/khazix/chat', {
  method: 'POST',
- headers: { 'Content-Type': 'application/json', 'Connection': 'close' },
+ headers: { 'Content-Type': 'application/json' },
  body: JSON.stringify({ sessionId: khazixSessionId, userReply: userMsg })
  });
 
@@ -505,7 +495,7 @@ async function khazixFinish() {
  try {
  const response = await fetch(API_BASE + '/khazix/finish', {
  method: 'POST',
- headers: { 'Content-Type': 'application/json', 'Connection': 'close' },
+ headers: { 'Content-Type': 'application/json' },
  body: JSON.stringify({ sessionId: khazixSessionId })
  });
 
@@ -539,7 +529,7 @@ async function khazixReview() {
  try {
  const response = await fetch(API_BASE + '/khazix/review', {
  method: 'POST',
- headers: { 'Content-Type': 'application/json', 'Connection': 'close' },
+ headers: { 'Content-Type': 'application/json' },
  body: JSON.stringify({ sessionId: khazixSessionId })
  });
 
@@ -900,7 +890,7 @@ async function generateArticle() {
  console.log('📤 发送请求到:', API_BASE + '/ai/write');
  const response = await fetch(API_BASE + '/ai/write', {
  method: 'POST',
- headers: { 'Content-Type': 'application/json', 'Connection': 'close' },
+ headers: { 'Content-Type': 'application/json' },
  body: JSON.stringify({ topic, type, eventInfo })
  });
  console.log('📥 响应状态码:', response.status);
@@ -961,7 +951,7 @@ async function generateArticleWithTitle(selectedTitle) {
  try {
  const response = await fetch(API_BASE + '/ai/write', {
  method: 'POST',
- headers: { 'Content-Type': 'application/json', 'Connection': 'close' },
+ headers: { 'Content-Type': 'application/json' },
  body: JSON.stringify({
  topic,
  type: 'event',
@@ -1055,7 +1045,7 @@ async function searchTrending() {
  try {
  const response = await fetch(API_BASE + '/trending/search', {
  method: 'POST',
- headers: { 'Content-Type': 'application/json', 'Connection': 'close' },
+ headers: { 'Content-Type': 'application/json' },
  body: JSON.stringify({ keyword, timeRange: time })
  });
 
@@ -1192,7 +1182,7 @@ async function reviseArticle() {
  console.log('📤 发送请求到:', API_BASE + '/ai/revise');
  const response = await fetch(API_BASE + '/ai/revise', {
  method: 'POST',
- headers: { 'Content-Type': 'application/json', 'Connection': 'close' },
+ headers: { 'Content-Type': 'application/json' },
  body: JSON.stringify({ content, style })
  });
  console.log('📥 响应状态码:', response.status);
@@ -1254,7 +1244,7 @@ async function publishToWechat() {
 
  const response = await fetch(API_BASE + '/wechat/create-draft', {
  method: 'POST',
- headers: { 'Content-Type': 'application/json', 'Connection': 'close' },
+ headers: { 'Content-Type': 'application/json' },
  body: JSON.stringify({
  title,
  content,
@@ -1384,7 +1374,7 @@ function formatArticle() {
  console.log('🔄 开始调用排版API:', API_BASE + '/format');
  fetch(API_BASE + '/format', {
  method: 'POST',
- headers: { 'Content-Type': 'application/json', 'Connection': 'close' },
+ headers: { 'Content-Type': 'application/json' },
  body: JSON.stringify({ text: input, style })
  })
  .then(res => {
@@ -1888,7 +1878,7 @@ async function generateImageFromPrompt() {
  // ★ 改动 9：统一使用 API_BASE
  const response = await fetch(API_BASE + '/ai/image', {
  method: 'POST',
- headers: { 'Content-Type': 'application/json', 'Connection': 'close' },
+ headers: { 'Content-Type': 'application/json' },
  body: JSON.stringify({ prompt })
  });
 
@@ -1939,7 +1929,7 @@ async function generatePrompts() {
  // ★ 改动 9：统一使用 API_BASE
  const response = await fetch(API_BASE + '/ai/image/prompts', {
  method: 'POST',
- headers: { 'Content-Type': 'application/json', 'Connection': 'close' },
+ headers: { 'Content-Type': 'application/json' },
  body: JSON.stringify({ article, type, styleId })
  });
 
@@ -2006,7 +1996,7 @@ async function generateImageWithStyle() {
  // ★ 改动 9：统一使用 API_BASE
  const response = await fetch(API_BASE + '/ai/image/generate-with-style', {
  method: 'POST',
- headers: { 'Content-Type': 'application/json', 'Connection': 'close' },
+ headers: { 'Content-Type': 'application/json' },
  body: JSON.stringify({ prompt, styleId, type })
  });
 
