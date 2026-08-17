@@ -469,7 +469,7 @@ const navItems=document.querySelectorAll('.nav-item');
 const panels={trending:document.getElementById('trending-panel'),write:document.getElementById('write-panel'),revise:document.getElementById('revise-panel'),format:document.getElementById('format-panel'),image:document.getElementById('image-panel'),publish:document.getElementById('publish-panel'),settings:document.getElementById('settings-panel')};
 navItems.forEach(item=>{item.addEventListener('click',function(){const tab=this.dataset.tab;navItems.forEach(n=>n.classList.remove('active'));this.classList.add('active');Object.keys(panels).forEach(k=>panels[k].classList.toggle('active',k===tab));if(tab==='publish'&&window.loadMaterials)window.loadMaterials(true);})});
 </script>
-<script src="js/poster-renderer.js?v=202608171230"></script>
-<script src="js/app.js?v=202608171230"></script>
+<script src="js/poster-renderer.js?v=202608171315"></script>
+<script src="js/app.js?v=202608171315"></script>
 </body>
 </html>

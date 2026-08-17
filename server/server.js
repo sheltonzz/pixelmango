@@ -14,6 +14,19 @@ const SESSION_TTL = 7 * 24 * 60 * 60 * 1000;
 const sessions = new Map();
 if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
 
+// Some public HTTP paths can truncate or rewrite application/json bodies.
+// Accept a URL-encoded JSON envelope as a transport-compatible alternative.
+const jsonEnvelopeParser = express.urlencoded({ extended: false, limit: '100mb' });
+app.use((req, res, next) => {
+ if (!req.is('application/x-www-form-urlencoded')) return next();
+ jsonEnvelopeParser(req, res, err => {
+  if (err) return next(err);
+  if (typeof req.body?.__json !== 'string') return next();
+  try { req.body = JSON.parse(req.body.__json); return next(); }
+  catch (parseError) { parseError.status = 400; parseError.body = req.body.__json; return next(parseError); }
+ });
+});
+
 function readUsers() { try { return JSON.parse(fs.readFileSync(USER_DB_PATH, 'utf8')); } catch { return { users: [] }; } }
 function writeUsers(db) { const tmp = USER_DB_PATH + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(db, null, 2)); fs.renameSync(tmp, USER_DB_PATH); }
 function passwordHash(password, salt = crypto.randomBytes(16).toString('hex')) { return { salt, hash: crypto.scryptSync(password, salt, 64).toString('hex') }; }

@@ -3,8 +3,20 @@
 // ============================================================
 const API_BASE = '/api';
 
+// Wrap JSON in a URL-encoded envelope. This avoids malformed JSON bodies on
+// public HTTP paths while preserving the original request object server-side.
+function apiFetch(resource, config = {}) {
+ const headers = new Headers(config.headers || {});
+ const contentType = headers.get('Content-Type') || '';
+ if (typeof config.body === 'string' && contentType.includes('application/json')) {
+  headers.set('Content-Type', 'application/x-www-form-urlencoded;charset=UTF-8');
+  return fetch(resource, { ...config, headers, body: new URLSearchParams({ __json: config.body }).toString() });
+ }
+ return fetch(resource, { ...config, headers });
+}
+
 async function authRequest(path, body) {
- const response = await fetch(API_BASE + path, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body || {}) });
+ const response = await apiFetch(API_BASE + path, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body || {}) });
  const text = await response.text();
  let data;
  try { data = text ? JSON.parse(text) : null; }
@@ -16,7 +28,7 @@ async function authRequest(path, body) {
 async function login() { try { await authRequest('/auth/login', { username:document.getElementById('auth-username').value.trim(), password:document.getElementById('auth-password').value }); document.getElementById('auth-overlay').style.display='none'; await loadSettings(); await loadMaterials(true); } catch(e) { document.getElementById('auth-status').textContent=e.message; } }
 async function register() { try { await authRequest('/auth/register', { username:document.getElementById('auth-username').value.trim(), password:document.getElementById('auth-password').value }); document.getElementById('auth-status').style.color='#65c18c'; document.getElementById('auth-status').textContent='注册成功，请登录'; } catch(e) { document.getElementById('auth-status').textContent=e.message; } }
 async function logout() { await authRequest('/auth/logout'); location.reload(); }
-async function checkAuth() { try { const r=await fetch(API_BASE+'/auth/me'); if (!r.ok) throw new Error(); document.getElementById('auth-overlay').style.display='none'; await loadSettings(); await loadMaterials(true); } catch { document.getElementById('auth-overlay').style.display='flex'; } }
+async function checkAuth() { try { const r=await apiFetch(API_BASE+'/auth/me'); if (!r.ok) throw new Error(); document.getElementById('auth-overlay').style.display='none'; await loadSettings(); await loadMaterials(true); } catch { document.getElementById('auth-overlay').style.display='flex'; } }
 
 // ============================================================
 // ★ 改动 1：移除重复的导航切换事件绑定（已在 HTML 中实现）
@@ -49,7 +61,7 @@ localStorage.removeItem(SETTINGS_KEY); // 密钥不再保存在浏览器
  */
 async function loadSettings() {
  try {
- const response = await fetch(API_BASE + '/settings');
+ const response = await apiFetch(API_BASE + '/settings');
  if (response.status === 401) return;
  const result = await response.json(); const data = result.data || {};
  document.getElementById('text-api-url').value = data.text?.apiUrl || '';
@@ -79,8 +91,8 @@ async function loadSettings() {
  try {
  // 并行获取文本和生图配置（从后端）
  const [textRes, imageRes] = await Promise.all([
- fetch(API_BASE + '/config/text'),
- fetch(API_BASE + '/config/image')
+ apiFetch(API_BASE + '/config/text'),
+ apiFetch(API_BASE + '/config/image')
  ]);
 
  const textData = await textRes.json();
@@ -121,7 +133,7 @@ async function saveAllSettings() {
  const wechatAppSecret = document.getElementById('wechat-app-secret').value.trim();
  const tavilyApiKey = document.getElementById('tavily-api-key').value.trim();
  try {
-  const response = await fetch(API_BASE + '/settings', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ text:{apiUrl:textUrl,apiKey:textKey,model:textModel}, image:{apiUrl:imageUrl,apiKey:imageKey,model:imageModel}, wechatAppId, wechatAppSecret, tavilyApiKey }) });
+  const response = await apiFetch(API_BASE + '/settings', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ text:{apiUrl:textUrl,apiKey:textKey,model:textModel}, image:{apiUrl:imageUrl,apiKey:imageKey,model:imageModel}, wechatAppId, wechatAppSecret, tavilyApiKey }) });
   const data = await response.json(); if (!response.ok || !data.success) throw new Error(data.error || '保存失败');
   showSettingsStatus('配置已按当前用户加密保存', 'success'); await loadSettings(); return;
  } catch (error) { showSettingsStatus(error.message, 'warning'); return; }
@@ -139,7 +151,7 @@ async function saveAllSettings() {
 
  try {
  // 保存文本配置到后端
- const textRes = await fetch(API_BASE + '/config/text', {
+ const textRes = await apiFetch(API_BASE + '/config/text', {
  method: 'POST',
  headers: { 'Content-Type': 'application/json' },
  body: JSON.stringify({ apiUrl: textUrl, apiKey: textKey, model: textModel })
@@ -151,7 +163,7 @@ async function saveAllSettings() {
  }
 
  // 保存生图配置到后端
- const imageRes = await fetch(API_BASE + '/config/image', {
+ const imageRes = await apiFetch(API_BASE + '/config/image', {
  method: 'POST',
  headers: { 'Content-Type': 'application/json' },
  body: JSON.stringify({ apiUrl: imageUrl, apiKey: imageKey, model: imageModel })
@@ -287,7 +299,7 @@ async function testTextAPI() {
  showSettingsStatus('🔄 测试中...', 'info');
 
  try {
- const response = await fetch(API_BASE + '/test/text', {
+ const response = await apiFetch(API_BASE + '/test/text', {
  method: 'POST',
  headers: { 'Content-Type': 'application/json' },
  body: JSON.stringify({ apiUrl, apiKey, model })
@@ -321,7 +333,7 @@ async function testImageAPI() {
  showSettingsStatus('🔄 测试中...', 'info');
 
  try {
- const response = await fetch(API_BASE + '/test/image', {
+ const response = await apiFetch(API_BASE + '/test/image', {
  method: 'POST',
  headers: { 'Content-Type': 'application/json' },
  body: JSON.stringify({ apiUrl, apiKey, model })
@@ -405,7 +417,7 @@ async function khazixStart() {
  messagesEl.innerHTML = '<div class="khazix-loader"><span class="khazix-loader-dot"></span><span class="khazix-loader-dot"></span><span class="khazix-loader-dot"></span></div>';
 
  try {
- const response = await fetch(API_BASE + '/khazix/start', {
+ const response = await apiFetch(API_BASE + '/khazix/start', {
  method: 'POST',
  headers: { 'Content-Type': 'application/json' },
  body: JSON.stringify({ topic })
@@ -454,7 +466,7 @@ async function khazixContinue() {
  input.value = '';
 
  try {
- const response = await fetch(API_BASE + '/khazix/chat', {
+ const response = await apiFetch(API_BASE + '/khazix/chat', {
  method: 'POST',
  headers: { 'Content-Type': 'application/json' },
  body: JSON.stringify({ sessionId: khazixSessionId, userReply: userMsg })
@@ -493,7 +505,7 @@ async function khazixFinish() {
  messagesEl.scrollTop = messagesEl.scrollHeight;
 
  try {
- const response = await fetch(API_BASE + '/khazix/finish', {
+ const response = await apiFetch(API_BASE + '/khazix/finish', {
  method: 'POST',
  headers: { 'Content-Type': 'application/json' },
  body: JSON.stringify({ sessionId: khazixSessionId })
@@ -527,7 +539,7 @@ async function khazixReview() {
  resultEl.innerHTML = '<div class="khazix-loader"><span class="khazix-loader-dot"></span><span class="khazix-loader-dot"></span><span class="khazix-loader-dot"></span></div>';
 
  try {
- const response = await fetch(API_BASE + '/khazix/review', {
+ const response = await apiFetch(API_BASE + '/khazix/review', {
  method: 'POST',
  headers: { 'Content-Type': 'application/json' },
  body: JSON.stringify({ sessionId: khazixSessionId })
@@ -575,7 +587,7 @@ async function loadMaterials(force = false) {
  container.innerHTML = '<div class="loading">加载素材库...</div>';
 
  try {
- const response = await fetch(API_BASE + '/wechat/materials' + (force ? '?t=' + Date.now() : ''), { cache: 'no-store' });
+ const response = await apiFetch(API_BASE + '/wechat/materials' + (force ? '?t=' + Date.now() : ''), { cache: 'no-store' });
  if (!response.ok) {
  container.innerHTML = '<div class="message message-error">加载失败：服务器错误 ' + response.status + '</div>';
  return;
@@ -629,7 +641,7 @@ async function uploadCover(input) {
  const formData = new FormData();
  formData.append('media', file, file.name);
 
- const response = await fetch(API_BASE + '/wechat/upload', {
+ const response = await apiFetch(API_BASE + '/wechat/upload', {
  method: 'POST',
  body: formData
  });
@@ -888,7 +900,7 @@ async function generateArticle() {
 
  // ★★★ 调用后端 API ★★★
  console.log('📤 发送请求到:', API_BASE + '/ai/write');
- const response = await fetch(API_BASE + '/ai/write', {
+ const response = await apiFetch(API_BASE + '/ai/write', {
  method: 'POST',
  headers: { 'Content-Type': 'application/json' },
  body: JSON.stringify({ topic, type, eventInfo })
@@ -949,7 +961,7 @@ async function generateArticleWithTitle(selectedTitle) {
  if (resultBox) resultBox.classList.remove('hidden');
 
  try {
- const response = await fetch(API_BASE + '/ai/write', {
+ const response = await apiFetch(API_BASE + '/ai/write', {
  method: 'POST',
  headers: { 'Content-Type': 'application/json' },
  body: JSON.stringify({
@@ -1043,7 +1055,7 @@ async function searchTrending() {
  if (contentDiv) contentDiv.innerHTML = '<div class="loading">搜索热点中</div>';
 
  try {
- const response = await fetch(API_BASE + '/trending/search', {
+ const response = await apiFetch(API_BASE + '/trending/search', {
  method: 'POST',
  headers: { 'Content-Type': 'application/json' },
  body: JSON.stringify({ keyword, timeRange: time })
@@ -1180,7 +1192,7 @@ async function reviseArticle() {
 
  // ★★★ 调用后端 API ★★★
  console.log('📤 发送请求到:', API_BASE + '/ai/revise');
- const response = await fetch(API_BASE + '/ai/revise', {
+ const response = await apiFetch(API_BASE + '/ai/revise', {
  method: 'POST',
  headers: { 'Content-Type': 'application/json' },
  body: JSON.stringify({ content, style })
@@ -1242,7 +1254,7 @@ async function publishToWechat() {
  try {
  const isHtml = content.includes('<h2') || content.includes('<p style');
 
- const response = await fetch(API_BASE + '/wechat/create-draft', {
+ const response = await apiFetch(API_BASE + '/wechat/create-draft', {
  method: 'POST',
  headers: { 'Content-Type': 'application/json' },
  body: JSON.stringify({
@@ -1287,7 +1299,7 @@ async function diagnoseWechat() {
  const box = document.getElementById('publish-result');
  box.classList.remove('hidden'); box.innerHTML = '<div class="loading">正在检测微信连接...</div>';
  try {
-  const response = await fetch(API_BASE + '/wechat/diagnose', { cache:'no-store' });
+  const response = await apiFetch(API_BASE + '/wechat/diagnose', { cache:'no-store' });
   const raw = await response.text();
   let data;
   try { data = JSON.parse(raw); }
@@ -1372,7 +1384,7 @@ function formatArticle() {
 
  // 尝试调用后端 API
  console.log('🔄 开始调用排版API:', API_BASE + '/format');
- fetch(API_BASE + '/format', {
+ apiFetch(API_BASE + '/format', {
  method: 'POST',
  headers: { 'Content-Type': 'application/json' },
  body: JSON.stringify({ text: input, style })
@@ -1683,7 +1695,7 @@ async function generatePosterPlan() {
  if (planBox) planBox.classList.add('hidden');
  if (resultBox) resultBox.classList.add('hidden');
  try {
- const response = await fetch(API_BASE + '/ai/poster/plan', {
+ const response = await apiFetch(API_BASE + '/ai/poster/plan', {
  method: 'POST', headers: { 'Content-Type': 'application/json' },
  body: JSON.stringify({ topic, category, copy, style, ratio })
  });
@@ -1755,7 +1767,7 @@ async function generateFinalPoster() {
    document.fonts.load(`${plan.typography?.detail?.weight || 400} 28px "${bodyFamily}"`, bodyText)
  ]);
  await document.fonts.ready;
- const response = await fetch(API_BASE + '/ai/poster/background', {
+ const response = await apiFetch(API_BASE + '/ai/poster/background', {
  method: 'POST', headers: { 'Content-Type': 'application/json' },
  body: JSON.stringify({ backgroundPrompt: plan.backgroundPrompt, style, ratio, design: plan.design, category: plan.category, useTextVisual: plan.useTextVisual })
  });
@@ -1840,7 +1852,7 @@ function downloadPosterHtml() {
 // 加载风格列表
 async function loadImageStyles(type) {
  try {
- const response = await fetch(API_BASE + '/ai/image/styles?type=' + type);
+ const response = await apiFetch(API_BASE + '/ai/image/styles?type=' + type);
  const result = await response.json();
 
  if (result.success) {
@@ -1876,7 +1888,7 @@ async function generateImageFromPrompt() {
 
  try {
  // ★ 改动 9：统一使用 API_BASE
- const response = await fetch(API_BASE + '/ai/image', {
+ const response = await apiFetch(API_BASE + '/ai/image', {
  method: 'POST',
  headers: { 'Content-Type': 'application/json' },
  body: JSON.stringify({ prompt })
@@ -1927,7 +1939,7 @@ async function generatePrompts() {
 
  try {
  // ★ 改动 9：统一使用 API_BASE
- const response = await fetch(API_BASE + '/ai/image/prompts', {
+ const response = await apiFetch(API_BASE + '/ai/image/prompts', {
  method: 'POST',
  headers: { 'Content-Type': 'application/json' },
  body: JSON.stringify({ article, type, styleId })
@@ -1994,7 +2006,7 @@ async function generateImageWithStyle() {
 
  try {
  // ★ 改动 9：统一使用 API_BASE
- const response = await fetch(API_BASE + '/ai/image/generate-with-style', {
+ const response = await apiFetch(API_BASE + '/ai/image/generate-with-style', {
  method: 'POST',
  headers: { 'Content-Type': 'application/json' },
  body: JSON.stringify({ prompt, styleId, type })
