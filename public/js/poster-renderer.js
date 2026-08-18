@@ -12,7 +12,11 @@
   function wrap(ctx, text, width) {
     const lines = []; let line = '';
     for (const char of String(text || '')) { const next = line + char; if (line && ctx.measureText(next).width > width) { lines.push(line); line = char; } else line = next; }
-    if (line) lines.push(line); return lines;
+    if (line) lines.push(line);
+    if (lines.length > 1 && Array.from(lines.at(-1)).length === 1 && Array.from(lines.at(-2)).length > 2) {
+      const previous=Array.from(lines.at(-2)),orphan=lines.at(-1);lines[lines.length-2]=previous.slice(0,-1).join('');lines[lines.length-1]=previous.at(-1)+orphan;
+    }
+    return lines;
   }
   function fit(ctx, text, width, maxHeight, maxSize, minSize, weight, font, maxLines) {
     for (let size = maxSize; size >= minSize; size -= 2) {
@@ -23,8 +27,8 @@
     if (all.length > maxLines && lines.length) lines[lines.length - 1] = `${lines[lines.length - 1].slice(0, -1)}…`;
     return { size: minSize, lines };
   }
-  function drawLines(ctx, fitted, x, y, align) {
-    ctx.textAlign = align; fitted.lines.forEach((line, i) => ctx.fillText(line, x, y + i * fitted.size * 1.15));
+  function drawLines(ctx, fitted, x, y, align, strokeStyle, strokeWidth=0) {
+    ctx.textAlign = align; fitted.lines.forEach((line, i) => {const lineY=y+i*fitted.size*1.15;if(strokeStyle&&strokeWidth){ctx.strokeStyle=strokeStyle;ctx.lineWidth=strokeWidth;ctx.lineJoin='round';ctx.strokeText(line,x,lineY);}ctx.fillText(line,x,lineY);});
     return y + fitted.lines.length * fitted.size * 1.15;
   }
   function parseDetail(value) {
@@ -70,7 +74,8 @@
     ctx.textBaseline='top'; ctx.fillStyle=text; ctx.shadowColor = plan.style === '科技未来' ? accent : plan.style === '大字视觉' ? '#111' : 'rgba(0,0,0,.5)'; ctx.shadowBlur=plan.style==='科技未来'?18:plan.style==='大字视觉'?0:12;ctx.shadowOffsetX=plan.style==='大字视觉'?12:0;ctx.shadowOffsetY=plan.style==='大字视觉'?12:0;
     const titleMax=plan.category==='产品分享'?width*.075:width*.09;
     const title=fit(ctx,plan.title,maxW,topH*.52,titleMax,width*.042,tp.title?.weight||900,titleFont,3);ctx.font=`${tp.title?.weight||900} ${title.size}px ${titleFont}`;
-    let y=drawLines(ctx,title,x,startY,align);ctx.shadowColor='transparent';ctx.shadowBlur=0;ctx.shadowOffsetX=0;ctx.shadowOffsetY=0;
+    const titleOutline=isLight(text)?'rgba(0,0,0,.82)':'rgba(255,255,255,.9)';
+    let y=drawLines(ctx,title,x,startY,align,titleOutline,Math.max(3,title.size*.055));ctx.shadowColor='transparent';ctx.shadowBlur=0;ctx.shadowOffsetX=0;ctx.shadowOffsetY=0;
     if(plan.subtitle){const sub=fit(ctx,plan.subtitle,maxW*.88,topH*.2,width*.031,width*.018,tp.subtitle?.weight||700,bodyFont,2), frame=plan.frames?.subtitle||{}, blockW=Math.min(maxW,Math.max(width*.36,Math.max(...sub.lines.map(v=>ctx.measureText(v).width))+width*.08)),blockH=sub.lines.length*sub.size*1.2+width*.035,bx=align==='left'?x:x-blockW/2,by=y+width*.012;paintFrame(ctx,frame,bx,by,blockW,blockH);ctx.fillStyle=frame.text||(frame.shape==='tape'||frame.shape==='slash'?'#171717':'#fff');drawLines(ctx,sub,align==='left'?bx+width*.03:x,by+width*.016,align);}
   }
   function drawProductVisual(ctx, plan, width, height, font, product) {
