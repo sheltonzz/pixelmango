@@ -476,7 +476,8 @@ app.post('/api/ai/poster/plan', async (req, res) => {
  const { topic, category, copy, style, ratio } = req.body || {};
  if (!topic || !copy) return res.json({ success: false, error: '请填写海报主题和海报文案' });
  if (!['活动宣传', '产品分享'].includes(category)) return res.json({ success: false, error: '当前仅支持活动宣传和产品分享海报' });
- const template = fs.readFileSync(path.join(__dirname, '../skills/poster-gen/prompts.md'), 'utf8');
+ const planPromptName = category === '产品分享' ? 'product-plan-prompt.md' : 'activity-plan-prompt.md';
+ const template = fs.readFileSync(path.join(__dirname, `../skills/poster-gen/${planPromptName}`), 'utf8');
  const guideName = category === '产品分享' ? 'product-poster-design.md' : 'activity-poster-design.md';
  const designGuide = fs.readFileSync(path.join(__dirname, `../skills/poster-gen/${guideName}`), 'utf8');
  const styles = JSON.parse(fs.readFileSync(path.join(__dirname, '../skills/poster-gen/styles.json'), 'utf8')).styles || {};
@@ -516,7 +517,9 @@ app.post('/api/ai/poster/plan', async (req, res) => {
      if (value && !plan.sellingPoints.includes(value)) plan.sellingPoints.push(value.slice(0, 40));
    }
  } else {
-   for (const line of inputLines) {
+   const activityFactPattern = /(时间|日期|地点|地址|亮点|费用|价格|对象|人群|内容|流程|主办|承办|活动)/;
+   verifiedDetails = verifiedDetails.filter(item => activityFactPattern.test(item));
+   for (const line of inputLines.filter(item => activityFactPattern.test(item))) {
      if (verifiedDetails.length >= 5) break;
      if (!verifiedDetails.some(item => item.includes(line))) verifiedDetails.push(line.slice(0, 100));
    }
@@ -553,10 +556,13 @@ app.post('/api/ai/poster/background', async (req, res) => {
  const ratioText = ratio === '1:1' ? '1:1 square' : ratio === '9:16' ? '9:16 vertical' : '3:4 vertical';
  let posterStyle = {};
  try { posterStyle = JSON.parse(fs.readFileSync(path.join(__dirname, '../skills/poster-gen/styles.json'), 'utf8')).styles?.[style] || {}; } catch {}
- const middleRule = category === '产品分享'
-   ? '中部约52%降低纹理细节以衬托程序稍后合成的产品图，但环境必须从四周自然连续穿过中央，不得出现白色矩形、纯色空白块、硬边面板、大圆框或明显安全区。可生成自然植物、花卉、石材、水面、插画装饰或科技光线；严禁生成任何产品、瓶子、罐子、包装、人物或主体物。'
-   : '中部约50%呈现与活动主题直接相关的人物、现场、物品或插画主视觉，主体完整醒目。';
- const prompt = `${backgroundPrompt}\n视觉风格：${style}。${posterStyle.background || ''}\n画幅：${ratioText}。严格三段式构图：顶部约28%低细节供标题与副标题排版；${middleRule}底部约22%低细节，供一个横向信息背景框、3-5行信息和二维码排版。背景必须有清晰明暗层次和足够对比。禁止出现任何文字、汉字、字母、数字、Logo、水印、二维码、符号或假文字，只生成纯视觉背景。`;
+ const backgroundPromptName = category === '产品分享' ? 'product-background-prompt.md' : 'activity-background-prompt.md';
+ const backgroundTemplate = fs.readFileSync(path.join(__dirname, `../skills/poster-gen/${backgroundPromptName}`), 'utf8');
+ const prompt = backgroundTemplate
+   .replaceAll('{{ratio}}', ratioText)
+   .replaceAll('{{backgroundPrompt}}', String(backgroundPrompt))
+   .replaceAll('{{style}}', String(style || ''))
+   .replaceAll('{{styleDescription}}', String(posterStyle.background || ''));
  const imageUrl = await generateImage(prompt, {}, '2K');
  const imageResponse = await fetch(imageUrl);
  if (!imageResponse.ok) throw new Error(`背景图片下载失败 (${imageResponse.status})`);

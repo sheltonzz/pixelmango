@@ -117,6 +117,10 @@ wechat-helper/
 │  ├─ image-gen/                   # 图片生成规则与风格配置
 │  ├─ khazix-writer/               # 观点评论写作流程
 │  ├─ poster-gen/                  # 海报结构、字体、边框和风格配置
+│  │  ├─ activity-plan-prompt.md       # 活动宣传方案提示词
+│  │  ├─ activity-background-prompt.md # 活动宣传背景提示词
+│  │  ├─ product-plan-prompt.md        # 产品分享方案提示词
+│  │  └─ product-background-prompt.md  # 产品分享背景提示词
 │  ├─ revise/                      # 白话与通用改写提示词
 │  └─ topic-gen/                   # 选题生成提示词
 ├─ templates/                      # 微信文章 HTML 排版模板
