@@ -136,67 +136,50 @@ function saveTextConfig(config) {
 }
 
 // 活动通知 JSON 转 HTML
-function generateEventHtml(data) {
- let html = '';
+function generateEventHtml(data, eventInfo = {}) {
+ const clean = value => formatEscape(String(value ?? '').replace(/[\p{Extended_Pictographic}\uFE0F]/gu, '').trim());
+ const heading = text => `<h2 style="font-size:22px;font-weight:700;margin:32px 0 16px;text-align:center;color:#333;">${text}</h2>`;
+ const paragraph = (text, size = 16) => `<p style="font-size:${size}px;line-height:1.9;margin:14px 20px;text-align:center;color:#555;">${clean(text)}</p>`;
+ let html = data.title ? `<h1 style="font-size:28px;font-weight:700;margin:30px 0 24px;text-align:center;color:#222;">${clean(data.title)}</h1>` : '';
 
- // 标题
- if (data.title) {
- html += `<h1 style="font-size:28px;font-weight:700;margin:30px 0 20px;text-align:center;">${data.title}</h1>`;
- }
+ html += heading('关于活动');
+ (Array.isArray(data.about) ? data.about : [data.about]).filter(Boolean).forEach(item => { html += paragraph(item); });
 
- // about
- if (data.about && Array.isArray(data.about)) {
- data.about.forEach(para => {
- html += `<p style="font-size:16px;line-height:1.9;margin:15px 20px;text-align:center;">${para}</p>`;
+ html += heading('活动亮点');
+ const generatedHighlights = Array.isArray(data.highlights) ? data.highlights : [];
+ const confirmedTitles = Array.isArray(eventInfo.highlights) && eventInfo.highlights.length
+ ? eventInfo.highlights
+ : generatedHighlights.map(item => typeof item === 'string' ? item : item.title).filter(Boolean);
+ confirmedTitles.forEach((title, index) => {
+ if (title) html += `<h3 style="font-size:18px;font-weight:650;margin:22px 0 10px;text-align:center;color:#333;">${clean(title)}</h3>`;
+ const generated = generatedHighlights[index];
+ const content = typeof generated === 'object' && Array.isArray(generated.content) ? generated.content : [];
+ content.forEach(line => { html += paragraph(line, 15); });
  });
- }
 
- // 分割线
- html += `<hr style="border:none;border-top:1px dashed #ddd;margin:30px 0;">`;
-
- // 活动亮点
- if (data.highlights && Array.isArray(data.highlights)) {
- data.highlights.forEach(hl => {
- html += `<h2 style="font-size:22px;font-weight:600;margin:25px 0 15px;text-align:center;color:#333;">${hl.title}</h2>`;
- if (hl.content && Array.isArray(hl.content)) {
- hl.content.forEach(para => {
- html += `<p style="font-size:15px;line-height:1.8;margin:12px 20px;text-align:left;">${para}</p>`;
+ html += heading('活动流程');
+ html += `<section style="padding:0 20px;">`;
+ const scheduleItems = Array.isArray(data.schedule) && data.schedule.length
+ ? data.schedule
+ : (Array.isArray(eventInfo.schedule)
+ ? eventInfo.schedule.map(item => ({ time: item.time, activity: item.content, detail: '' }))
+ : []);
+ scheduleItems.forEach(item => {
+ html += `<section style="margin-bottom:15px;padding:15px;background:#f9f9f9;border-radius:8px;text-align:center;">`;
+ if (item.time) html += `<p style="margin:0 0 8px;font-size:16px;font-weight:700;color:#333;text-align:center;">${clean(item.time)}</p>`;
+ if (item.activity) html += `<p style="margin:0 0 6px;font-size:15px;font-weight:600;color:#555;text-align:center;">${clean(item.activity)}</p>`;
+ if (item.detail) html += `<p style="margin:0;font-size:14px;line-height:1.8;color:#777;text-align:center;">${clean(item.detail)}</p>`;
+ html += `</section>`;
  });
- }
- });
- }
+ html += `</section>`;
 
- // 活动流程
- if (data.schedule && Array.isArray(data.schedule)) {
- html += `<h2 style="font-size:22px;font-weight:600;margin:25px 0 15px;text-align:center;color:#333;">活动流程</h2>`;
- html += `<div style="padding:0 20px;">`;
- data.schedule.forEach(item => {
- html += `<div style="margin-bottom:15px;padding:15px;background:#f9f9f9;border-radius:8px;">`;
- html += `<div style="font-weight:600;color:#333;margin-bottom:8px;">⏰ ${item.time}</div>`;
- html += `<div style="font-weight:500;color:#666;margin-bottom:5px;">${item.activity}</div>`;
- if (item.detail) {
- html += `<div style="font-size:14px;color:#888;">${item.detail}</div>`;
- }
- html += `</div>`;
- });
- html += `</div>`;
- }
+ const info = [
+ ['活动时间', eventInfo.time], ['活动地点', eventInfo.location], ['活动费用', eventInfo.price || '免费'], ['面向人群', eventInfo.target || '不限']
+ ];
+ info.forEach(([label, value]) => { html += heading(label) + paragraph(value); });
 
- // 温馨提示
- if (data.tips) {
- html += `<h2 style="font-size:22px;font-weight:600;margin:25px 0 15px;text-align:center;color:#333;">温馨提示</h2>`;
- html += `<p style="font-size:14px;line-height:1.8;margin:12px 20px;color:#666;">${data.tips}</p>`;
- }
-
- // 报名方式
- if (data.registerInfo) {
- html += `<hr style="border:none;border-top:1px dashed #ddd;margin:30px 0;">`;
- html += `<div style="text-align:center;margin:30px 0;">`;
- html += `<p style="font-size:18px;font-weight:600;color:#333;margin-bottom:15px;">报名方式</p>`;
- html += `<p style="font-size:16px;color:#666;">${data.registerInfo}</p>`;
- html += `</div>`;
- }
-
+ html += heading('温馨提示') + paragraph(data.tips || '请根据活动安排提前做好准备。', 15);
+ html += heading('报名方式') + paragraph(data.registerInfo || '请联系活动主办方了解报名方式。');
  return html;
 }
 function getImageConfig() {
@@ -609,6 +592,22 @@ app.post('/api/ai/write', async (req, res) => {
  return res.send(JSON.stringify({ success: false, error: '选题生成模板读取失败' }));
  }
  prompt = `${promptTemplate}\n\n## 本次用户提供的主题或 brief\n${topic}\n\n请严格按照以上要求，直接生成 3-4 个明显不同的公众号选题方向。使用模板规定的 Markdown 格式输出，不要先写文章，也不要替用户做选择。`;
+ } else if (type === 'event_highlights' && eventInfo) {
+ const promptFile = path.join(__dirname, '../skills/event-notice/highlights-prompt.md');
+ let promptTemplate = '';
+ try {
+ promptTemplate = fs.readFileSync(promptFile, 'utf8');
+ } catch (e) {
+ console.error('读取活动亮点 prompt 文件失败:', e);
+ return res.send(JSON.stringify({ success: false, error: '活动亮点模板读取失败' }));
+ }
+ prompt = promptTemplate
+ .replace(/\{\{topic\}\}/g, eventInfo.title || topic)
+ .replace(/\{\{time\}\}/g, eventInfo.time || '待定')
+ .replace(/\{\{location\}\}/g, eventInfo.location || '待定')
+ .replace(/\{\{price\}\}/g, eventInfo.price || '待定')
+ .replace(/\{\{target\}\}/g, eventInfo.target || '待定')
+ .replace(/\{\{schedule\}\}/g, eventInfo.schedule ? JSON.stringify(eventInfo.schedule) : '');
  } else if (type === 'event' && eventInfo) {
  // 活动发布：从外部文件读取 prompt 模板
  const promptFile = path.join(__dirname, '../skills/event-notice/prompt.md');
@@ -627,7 +626,8 @@ app.post('/api/ai/write', async (req, res) => {
  .replace(/\{\{location\}\}/g, eventInfo.location || '待定')
  .replace(/\{\{price\}\}/g, eventInfo.price || '待定')
  .replace(/\{\{target\}\}/g, eventInfo.target || '待定')
- .replace(/\{\{schedule\}\}/g, eventInfo.schedule ? JSON.stringify(eventInfo.schedule) : '');
+ .replace(/\{\{schedule\}\}/g, eventInfo.schedule ? JSON.stringify(eventInfo.schedule) : '')
+ .replace(/\{\{highlights\}\}/g, JSON.stringify(eventInfo.highlights || []));
  } else {
  prompt = `请以"${topic}"为题，写一篇公众号文章，要求开头从具体事件切入，语言生动，800-1500字。`;
  }
@@ -667,6 +667,19 @@ app.post('/api/ai/write', async (req, res) => {
  console.log('AI生成成功');
  const content = result.choices[0].message.content;
 
+ if (type === 'event_highlights') {
+ try {
+ const jsonMatch = content.match(/\{[\s\S]*\}/);
+ const parsed = jsonMatch ? JSON.parse(jsonMatch[0]) : null;
+ const highlights = Array.isArray(parsed?.highlights) ? parsed.highlights.map(item => String(item).trim()).filter(Boolean).slice(0, 6) : [];
+ if (!highlights.length) throw new Error('模型未返回有效亮点');
+ return res.send(JSON.stringify({ success: true, data: { highlights } }));
+ } catch (e) {
+ console.error('解析活动亮点失败:', e);
+ return res.send(JSON.stringify({ success: false, error: '活动亮点解析失败，请重试' }));
+ }
+ }
+
  // 活动发布类型：解析 JSON 并转换成 HTML
  if (type === 'event') {
  try {
@@ -674,7 +687,7 @@ app.post('/api/ai/write', async (req, res) => {
  const jsonMatch = content.match(/\{[\s\S]*\}/);
  if (jsonMatch) {
  const eventData = JSON.parse(jsonMatch[0]);
- const html = generateEventHtml(eventData);
+ const html = generateEventHtml(eventData, eventInfo);
  res.send(JSON.stringify({ success: true, data: { content: html } }));
  return;
  }
@@ -697,9 +710,60 @@ app.post('/api/ai/write', async (req, res) => {
  }
 });
 
+function formatEscape(value) {
+ return String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
+}
+
+function getGeneralTheme(style) {
+ const themes = JSON.parse(fs.readFileSync(path.join(__dirname, '../templates/styles.json'), 'utf8'));
+ return themes[style] || themes.business;
+}
+
+function getOutdoorTheme(style) {
+ const themes = JSON.parse(fs.readFileSync(path.join(__dirname, '../templates/outdoor-themes.json'), 'utf8'));
+ return themes[style] || themes.autumn;
+}
+
+function applyOutdoorTheme(template, theme) {
+ return Object.entries(theme).reduce((html, [key, value]) => html.replaceAll(`{{${key}}}`, String(value)), template);
+}
+
+function extractFormatStructure(content, originalText) {
+ const cleaned = String(content || '').replace(/^\s*```(?:json)?\s*/i, '').replace(/\s*```\s*$/i, '').trim();
+ try {
+ const start = cleaned.indexOf('{'), end = cleaned.lastIndexOf('}');
+ if (start >= 0 && end > start) return JSON.parse(cleaned.slice(start, end + 1));
+ } catch (error) { console.warn('排版结构 JSON 解析失败，使用本地结构识别:', error.message); }
+ const parts = String(originalText || '').split(/\n\s*\n/).map(item => item.trim()).filter(Boolean);
+ let title = '文章标题';
+ if (parts[0] && parts[0].length < 50 && !/[。！？]$/.test(parts[0])) title = parts.shift().replace(/^#+\s*/, '');
+ return { title, lead: '', blocks: parts.map(item => item.length < 30 && !/[。！？]$/.test(item) ? { type: 'heading', content: item.replace(/^#+\s*/, '') } : { type: 'paragraph', content: item }) };
+}
+
+function renderGeneralFormat(structure, theme) {
+ const title = formatEscape(structure?.title || '文章标题'), lead = String(structure?.lead || '').trim();
+ const wrapperStyle = `margin:0;padding:26px 20px 38px;background:${theme.pageBackground};color:${theme.bodyText};font-family:${theme.fontFamily};box-sizing:border-box;word-break:break-word;`;
+ const titleHtml = `<h1 style="${theme.h1}">${title}</h1>`;
+ const leadHtml = lead ? `<section style="margin:0 0 26px;padding:17px 20px;background:${theme.cardBackground};color:${theme.cardText};border:1px solid ${theme.border};border-radius:${theme.radius};box-sizing:border-box;"><p style="margin:0;font-size:16px;line-height:1.95;text-align:justify;">${formatEscape(lead)}</p></section>` : '';
+ const heading = content => `<h2 style="${theme.h2}">${formatEscape(content)}</h2>`;
+ const blocks = Array.isArray(structure?.blocks) ? structure.blocks : [];
+ const blocksHtml = blocks.map(block => {
+ const type = block?.type, content = formatEscape(block?.content || '');
+ if (type === 'heading') return heading(block.content || '');
+ if (type === 'highlight') return `<section style="${theme.quote}">${content}</section>`;
+ if (type === 'quote') return `<blockquote style="${theme.quote}">${content}</blockquote>`;
+ if (type === 'list') return `<ul style="margin:18px 0;padding-left:25px;color:${theme.bodyText};font-size:16px;line-height:1.95;">${(Array.isArray(block.items) ? block.items : []).map(item => `<li style="margin:7px 0;">${formatEscape(item)}</li>`).join('')}</ul>`;
+ if (type === 'image' && block.src) return `<section style="margin:24px 0;text-align:center;"><img src="${formatEscape(block.src)}" alt="${formatEscape(block.alt || '')}" style="${theme.imgPlaceholder};height:auto;object-fit:contain;" />${block.caption ? `<p style="margin:8px 0 0;color:${theme.mutedText};font-size:13px;line-height:1.6;text-align:center;">${formatEscape(block.caption)}</p>` : ''}</section>`;
+ if (type === 'divider') return `<hr style="${theme.hr}" />`;
+ return content ? `<p style="${theme.p}">${content.replace(/&lt;strong&gt;([\s\S]*?)&lt;\/strong&gt;/g, `<strong style="${theme.strong}">$1</strong>`)}</p>` : '';
+ }).join('');
+ const template = fs.readFileSync(path.join(__dirname, '../templates/general.html'), 'utf8').replace(/^<!--[\s\S]*?-->\s*/, '');
+ return template.replace('{{wrapperStyle}}', wrapperStyle).replace('{{titleHtml}}', titleHtml).replace('{{leadHtml}}', leadHtml).replace('{{blocksHtml}}', blocksHtml);
+}
+
 app.post('/api/format', async (req, res) => {
  try {
- const { text, style } = req.body;
+ const { text, style, template, theme } = req.body;
 
  if (!text) {
  return res.json({ success: false, error: '请输入需要排版的文本内容' });
@@ -722,19 +786,32 @@ app.post('/api/format', async (req, res) => {
  };
  }
 
+ const isOutdoor = template === 'outdoor' || style === 'outdoor';
  // 兼容 '文艺' 和 'wenyi' 两种key
- const normalizedStyle = style === '文艺' ? 'wenyi' : style;
- const currentStyle = styles[normalizedStyle] || styles['business'];
+ const normalizedStyle = isOutdoor ? (theme || (style !== 'outdoor' ? style : 'autumn')) : (style === '文艺' ? 'wenyi' : style);
+ const currentStyle = isOutdoor ? styles.outdoor : (styles[normalizedStyle] || styles.business);
  const styleName = currentStyle.name || '简约商务风';
+ const outdoorTheme = isOutdoor ? getOutdoorTheme(normalizedStyle) : null;
 
- // 从外部文件读取排版 prompt
- const promptFile = path.join(__dirname, '../skills/format/format-prompts.md');
+ // 从外部文件读取排版 prompt；特殊模板可指定独立 prompt 和参考 HTML
+ const promptName = isOutdoor ? (currentStyle.promptFile || 'outdoor-prompts.md') : 'format-prompts.md';
+ const promptFile = path.join(__dirname, `../skills/format/${promptName}`);
  let promptTemplate = '';
  try {
  promptTemplate = fs.readFileSync(promptFile, 'utf8');
  } catch (e) {
  console.error('读取排版 prompt 文件失败:', e);
  promptTemplate = '请将以下文本转换成带行内样式的HTML：{{text}}';
+ }
+
+ let templateReference = '';
+ if (isOutdoor && currentStyle.templateFile) {
+ try {
+ templateReference = fs.readFileSync(path.join(__dirname, `../templates/${currentStyle.templateFile}`), 'utf8');
+ templateReference = applyOutdoorTheme(templateReference, outdoorTheme);
+ } catch (e) {
+ console.error('读取排版参考模板失败:', e);
+ }
  }
 
  // 替换占位符
@@ -747,7 +824,12 @@ app.post('/api/format', async (req, res) => {
  .replace(/\{\{hr\}\}/g, currentStyle.hr)
  .replace(/\{\{quote\}\}/g, currentStyle.quote)
  .replace(/\{\{imgPlaceholder\}\}/g, currentStyle.imgPlaceholder)
+ .replace(/\{\{templateReference\}\}/g, templateReference)
+ .replace(/\{\{themeName\}\}/g, outdoorTheme?.name || styleName)
  .replace(/\{\{text\}\}/g, text);
+ if (isOutdoor && outdoorTheme) {
+ prompt = Object.entries(outdoorTheme).reduce((value, [key, item]) => value.replaceAll(`{{${key}}}`, String(item)), prompt);
+ }
 
  const response = await fetch(cfg.apiUrl, {
  method: 'POST',
@@ -776,7 +858,8 @@ app.post('/api/format', async (req, res) => {
  console.log('JSON解析失败，尝试提取HTML内容...');
  const htmlMatch = responseText.match(/<[hp][^>]*>.*<\/[hp]>/gi);
  if (htmlMatch) {
- const htmlContent = htmlMatch.join('');
+ let htmlContent = htmlMatch.join('');
+ if (isOutdoor && outdoorTheme) htmlContent = applyOutdoorTheme(htmlContent, outdoorTheme).replace(/border-left\s*:[^;"']+;?/i, 'border-left:none;');
  return res.json({ success: true, data: { html: htmlContent, style } });
  }
  return res.json({ success: false, error: 'API返回格式错误: ' + responseText.substring(0, 100) });
@@ -785,8 +868,13 @@ app.post('/api/format', async (req, res) => {
  if (result.choices && result.choices[0] && result.choices[0].message) {
  let htmlContent = result.choices[0].message.content;
  // 清理HTML转义字符
- htmlContent = htmlContent.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"');
- res.json({ success: true, data: { html: htmlContent, style } });
+ htmlContent = htmlContent
+ .replace(/^\s*```(?:html)?\s*/i, '')
+ .replace(/\s*```\s*$/i, '')
+ .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"');
+ // AI 偶尔会照抄参考模板中的占位符；返回前再次替换，确保背景、边框和文字颜色始终有效。
+ if (isOutdoor && outdoorTheme) htmlContent = applyOutdoorTheme(htmlContent, outdoorTheme).replace(/border-left\s*:[^;"']+;?/i, 'border-left:none;');
+ res.json({ success: true, data: { html: htmlContent, style: normalizedStyle, template: isOutdoor ? 'outdoor' : 'general' } });
  } else if (result.error) {
  res.json({ success: false, error: result.error.message || 'API错误' });
  } else {

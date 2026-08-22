@@ -1,6 +1,7 @@
 {
   "business": {
     "name": "简约商务风",
+    "primary": "#1A365D", "accent": "#0066CC", "bodyText": "#334155", "mutedText": "#64748B", "pageBackground": "#FFFFFF", "cardBackground": "#F3F6FA", "cardText": "#263548", "border": "#CBD5E1", "fontFamily": "-apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei',sans-serif", "radius": "6px", "imageRadius": "8px", "dividerStyle": "solid",
     "h1": "font-size:22px;font-weight:700;color:#1a1a1a;margin:30px 0 20px;text-align:center;letter-spacing:2px;",
     "h2": "font-size:17px;font-weight:600;color:#2c3e50;margin:25px 0 15px;padding-left:15px;border-left:3px solid #0066cc;",
     "p": "font-size:15px;line-height:1.8;color:#3d3d3d;margin:14px 0;text-align:justify;",
@@ -11,6 +12,7 @@
   },
   "geek": {
     "name": "极客风",
+    "primary": "#0D3B66", "accent": "#2F80ED", "bodyText": "#263442", "mutedText": "#60758A", "pageBackground": "#F7FAFC", "cardBackground": "#EAF2FF", "cardText": "#172B4D", "border": "#8DBAF2", "fontFamily": "ui-monospace,'SFMono-Regular',Consolas,'Microsoft YaHei',monospace", "radius": "2px", "imageRadius": "4px", "dividerStyle": "dashed",
     "h1": "font-size:24px;font-weight:800;color:#0d1117;margin:30px 0 20px;text-align:center;font-family:monospace;background:#f6f8fa;padding:15px;border-radius:8px;",
     "h2": "font-size:16px;font-weight:700;color:#0969da;margin:25px 0 12px;text-transform:uppercase;letter-spacing:1px;",
     "p": "font-size:14px;line-height:1.75;color:#24292f;margin:12px 0;font-family:monospace;",
@@ -21,6 +23,7 @@
   },
   "wenyi": {
     "name": "文艺风",
+    "primary": "#587464", "accent": "#91A88E", "bodyText": "#505C55", "mutedText": "#7C877F", "pageBackground": "#FBFAF6", "cardBackground": "#EFF3EC", "cardText": "#465148", "border": "#C7D2C3", "fontFamily": "'Noto Serif SC','Songti SC',SimSun,serif", "radius": "4px", "imageRadius": "4px", "dividerStyle": "solid",
     "h1": "font-size:26px;font-weight:400;color:#2c3e50;margin:35px 0 25px;text-align:center;font-family:serif;letter-spacing:4px;",
     "h2": "font-size:18px;font-weight:400;color:#8b7355;margin:25px 0 15px;text-align:center;font-family:serif;border-bottom:1px solid #d4c4b0;padding-bottom:8px;",
     "p": "font-size:16px;line-height:2;color:#4a4a4a;margin:16px 0;text-align:left;",
@@ -31,6 +34,7 @@
   },
   "magazine": {
     "name": "清新杂志风",
+    "primary": "#16324F", "accent": "#49A6A1", "bodyText": "#334E68", "mutedText": "#627D98", "pageBackground": "#FFFFFF", "cardBackground": "#EAF6F5", "cardText": "#264C59", "border": "#9FD1CE", "fontFamily": "-apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei',sans-serif", "radius": "4px", "imageRadius": "10px", "dividerStyle": "solid",
     "h1": "font-size:28px;font-weight:800;color:#16324f;margin:34px 0 24px;text-align:left;line-height:1.35;letter-spacing:1px;border-bottom:5px solid #68b0ab;padding-bottom:14px;",
     "h2": "font-size:19px;font-weight:700;color:#16324f;margin:30px 0 16px;padding:9px 14px;background:#eaf6f5;border-radius:4px;",
     "p": "font-size:16px;line-height:1.95;color:#334e68;margin:16px 0;text-align:justify;",
@@ -41,6 +45,7 @@
   },
   "lifestyle": {
     "name": "暖色生活风",
+    "primary": "#7A4C3C", "accent": "#C46B45", "bodyText": "#5F514B", "mutedText": "#8B7569", "pageBackground": "#FFFCF7", "cardBackground": "#FFF1E2", "cardText": "#6D4E3D", "border": "#E7C8A0", "fontFamily": "'LXGW WenKai','KaiTi','Microsoft YaHei',sans-serif", "radius": "10px", "imageRadius": "14px", "dividerStyle": "dashed",
     "h1": "font-size:27px;font-weight:700;color:#5d4037;margin:36px 0 24px;text-align:center;letter-spacing:3px;",
     "h2": "font-size:19px;font-weight:600;color:#8d5b4c;margin:30px 0 16px;border-bottom:2px solid #e7c8a0;padding-bottom:9px;",
     "p": "font-size:16px;line-height:2;color:#5f514b;margin:17px 0;",
@@ -51,6 +56,7 @@
   },
   "news": {
     "name": "醒目资讯风",
+    "primary": "#151515", "accent": "#E63946", "bodyText": "#262626", "mutedText": "#666666", "pageBackground": "#FFFFFF", "cardBackground": "#F5F5F5", "cardText": "#333333", "border": "#E3A5AA", "fontFamily": "-apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei',sans-serif", "radius": "0", "imageRadius": "2px", "dividerStyle": "solid",
     "h1": "font-size:28px;font-weight:900;color:#151515;margin:28px 0 22px;text-align:left;line-height:1.35;border-top:7px solid #e63946;padding-top:16px;",
     "h2": "font-size:20px;font-weight:800;color:#fff;margin:30px 0 16px;padding:8px 13px;background:#e63946;display:inline-block;",
     "p": "font-size:16px;line-height:1.85;color:#262626;margin:15px 0;text-align:justify;",
@@ -58,5 +64,17 @@
     "hr": "border:none;border-top:3px solid #151515;margin:32px 0;",
     "quote": "border-left:5px solid #e63946;background:#f5f5f5;padding:18px 20px;margin:24px 0;color:#444;",
     "imgPlaceholder": "width:100%;height:270px;background:#eee;margin:24px 0;border-radius:2px;"
+  },
+  "outdoor": {
+    "name": "户外纪实",
+    "promptFile": "outdoor-prompts.md",
+    "templateFile": "outdoor.html",
+    "h1": "font-size:25px;font-weight:800;color:#a9d5e5;margin:4px 0 26px;text-align:center;line-height:1.45;letter-spacing:1px;",
+    "h2": "font-size:18px;font-weight:800;color:#cbd1d5;margin:34px 0 15px;padding-left:46px;border-bottom:7px solid #a9d5e5;",
+    "p": "font-size:16px;line-height:2;color:#c8cdd1;margin:16px 0;text-align:justify;letter-spacing:.4px;",
+    "strong": "font-weight:800;color:#f3cd68;",
+    "hr": "border:none;border-top:1px solid #c9a84d;margin:34px 12%;",
+    "quote": "background:#d8ceb9;color:#242424;padding:18px 20px;margin:20px 0 26px;line-height:2;box-shadow:0 5px 12px rgba(0,0,0,.24);",
+    "imgPlaceholder": "width:100%;height:280px;background:#242524;border:8px solid #fff;margin:24px 0;color:#a9d5e5;text-align:center;padding-top:120px;box-sizing:border-box;"
   }
 }

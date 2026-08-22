@@ -88,6 +88,29 @@
  .magazine-preview { background:linear-gradient(135deg,#16324f 0 24%,#eaf6f5 24% 72%,#68b0ab 72%); }
  .lifestyle-preview { background:linear-gradient(135deg,#fff8ef 0 35%,#e7c8a0 35% 42%,#c46b45 42% 52%,#fff4e6 52%); }
  .news-preview { background:linear-gradient(135deg,#e63946 0 18%,#151515 18% 30%,#f2f2f2 30% 76%,#e63946 76%); }
+ .general-template-preview { background:linear-gradient(135deg,#263238 0 24%,#c9973f 24% 33%,#f7f3ea 33% 76%,#6f8f72 76%); }
+ .outdoor-preview { border:1px solid rgba(31,41,55,.14);overflow:hidden; }
+ #outdoor-theme-section .outdoor-preview { border-left:0; }
+ .outdoor-preview { border-right:0; }
+ .outdoor-template-preview { background:linear-gradient(90deg,#24352d 0 34%,#bad2c4 34% 69%,#f0bd62 69%);border:0; }
+ .outdoor-forest-preview { background:linear-gradient(90deg,#f1f5ec 0 34%,#dce9d7 34% 69%,#294d38 69%); }
+ .outdoor-dusk-preview { background:linear-gradient(90deg,#15181d 0 34%,#ffffff 34% 69%,#355c8a 69%);border:0; }
+ .outdoor-autumn-preview { background:linear-gradient(90deg,#181918 0 34%,#ffffff 34% 69%,#f3cd68 69%);border:0; }
+ .outdoor-earth-preview { background:linear-gradient(90deg,#ede3d3 0 34%,#d4c1a8 34% 69%,#513a2b 69%); }
+ .outdoor-dawn-preview { background:linear-gradient(90deg,#eaf6f3 0 34%,#cfe9e4 34% 69%,#176f6a 69%); }
+ .format-template-options { grid-template-columns:repeat(2,1fr); }
+ .hidden { display:none !important; }
+ [data-theme="dark"] #event-fields,
+ [data-theme="dark"] #event-fields label,
+ [data-theme="dark"] #event-fields .result-header h3,
+ [data-theme="dark"] #event-fields input { color:#fff; }
+ [data-theme="dark"] #event-fields .schedule-item,
+ [data-theme="dark"] #event-fields .schedule-item input,
+ [data-theme="dark"] #event-fields .schedule-item button { color:var(--text-secondary) !important; }
+ [data-theme="dark"] #article-content > h1,
+ [data-theme="dark"] #article-content > h2,
+ [data-theme="dark"] #article-content > h3,
+ [data-theme="dark"] #article-content > p { color:#fff !important; }
  .style-card span { display: block; font-weight: 600; font-size: 13px; color: var(--text-primary); }
  .style-card small { display: block; color: var(--text-muted); font-size: 11px; margin-top: 2px; }
  .code-input { background: var(--bg-input); color: var(--text-primary); padding: 14px; border-radius: 8px; font-family: monospace; font-size: 13px; min-height: 120px; white-space: pre-wrap; border: 1px solid var(--border); }
@@ -266,6 +289,19 @@
  </div>
  <button type="button" class="btn btn-sm" onclick="addScheduleItem()">+ 添加环节</button>
  </div>
+ <div style="margin-top:18px;">
+ <button type="button" class="btn btn-primary" id="event-highlights-generate-btn" onclick="generateEventHighlights()">生成活动亮点</button>
+ </div>
+ <div id="event-highlights-editor" class="result-box hidden" style="margin-top:18px;">
+ <div class="result-header"><h3>确认活动亮点</h3><small style="color:var(--text-muted);">可修改、删除或增加后再生成文章</small></div>
+ <div id="event-highlights-list"></div>
+ <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;">
+ <button type="button" class="btn btn-sm" onclick="addEventHighlight()">+ 增加亮点</button>
+ </div>
+ </div>
+ <div id="confirm-event-highlights-actions" class="hidden" style="margin-top:14px;">
+ <button type="button" class="btn btn-primary" id="confirm-event-highlights-btn" onclick="confirmEventHighlights()">确认亮点并生成文章</button>
+ </div>
  </div>
 
  <!-- 标题选择（活动发布用） -->
@@ -300,14 +336,27 @@
 <section id="format-panel" class="panel">
  <div class="panel-header"><div class="title-group"><h2>排版助手</h2><span class="en-sub">Format · Style</span></div><p>选择排版风格，一键生成 HTML</p></div>
  <div class="form-group"><label>输入文本</label><textarea id="format-input" rows="5" placeholder="请输入需要排版的文本…"></textarea></div>
- <div class="form-group"><label>选择风格</label>
+ <div class="form-group"><label>排版模板</label>
+ <div class="style-options format-template-options">
+ <label class="style-option"><input type="radio" name="format-template" value="general" checked onchange="updateFormatTemplateUI()" /><div class="style-card"><div class="style-preview general-template-preview"></div><span>通用排版</span><small>文章 · 观点 · 资讯</small></div></label>
+ <label class="style-option"><input type="radio" name="format-template" value="outdoor" onchange="updateFormatTemplateUI()" /><div class="style-card"><div class="style-preview outdoor-preview outdoor-template-preview"></div><span>户外纪实</span><small>活动 · 旅行 · 相册</small></div></label>
+ </div></div>
+ <div id="general-theme-section" class="form-group"><label>主题配色</label>
  <div class="style-options">
- <label class="style-option"><input type="radio" name="format-style" value="business" checked /><div class="style-card"><div class="style-preview business-preview"></div><span>商务简约</span><small>职场 · 报告</small></div></label>
- <label class="style-option"><input type="radio" name="format-style" value="geek" /><div class="style-card"><div class="style-preview geek-preview"></div><span>极客科技</span><small>技术 · 产品</small></div></label>
- <label class="style-option"><input type="radio" name="format-style" value="wenyi" /><div class="style-card"><div class="style-preview wenyi-preview"></div><span>文艺清新</span><small>人文 · 随笔</small></div></label>
- <label class="style-option"><input type="radio" name="format-style" value="magazine" /><div class="style-card"><div class="style-preview magazine-preview"></div><span>清新杂志</span><small>知识 · 品牌</small></div></label>
- <label class="style-option"><input type="radio" name="format-style" value="lifestyle" /><div class="style-card"><div class="style-preview lifestyle-preview"></div><span>暖色生活</span><small>生活 · 情感</small></div></label>
- <label class="style-option"><input type="radio" name="format-style" value="news" /><div class="style-card"><div class="style-preview news-preview"></div><span>醒目资讯</span><small>热点 · 快讯</small></div></label>
+ <label class="style-option"><input type="radio" name="format-theme-general" value="business" checked /><div class="style-card"><div class="style-preview business-preview"></div><span>商务蓝</span></div></label>
+ <label class="style-option"><input type="radio" name="format-theme-general" value="geek" /><div class="style-card"><div class="style-preview geek-preview"></div><span>科技蓝</span></div></label>
+ <label class="style-option"><input type="radio" name="format-theme-general" value="wenyi" /><div class="style-card"><div class="style-preview wenyi-preview"></div><span>文艺绿</span></div></label>
+ <label class="style-option"><input type="radio" name="format-theme-general" value="magazine" /><div class="style-card"><div class="style-preview magazine-preview"></div><span>杂志青</span></div></label>
+ <label class="style-option"><input type="radio" name="format-theme-general" value="lifestyle" /><div class="style-card"><div class="style-preview lifestyle-preview"></div><span>暖橙</span></div></label>
+ <label class="style-option"><input type="radio" name="format-theme-general" value="news" /><div class="style-card"><div class="style-preview news-preview"></div><span>资讯红</span></div></label>
+ </div></div>
+ <div id="outdoor-theme-section" class="form-group hidden"><label>户外主题</label>
+ <div class="style-options">
+ <label class="style-option"><input type="radio" name="format-theme-outdoor" value="forest" checked /><div class="style-card"><div class="style-preview outdoor-preview outdoor-forest-preview"></div><span>山野绿</span></div></label>
+ <label class="style-option"><input type="radio" name="format-theme-outdoor" value="dusk" /><div class="style-card"><div class="style-preview outdoor-preview outdoor-dusk-preview"></div><span>暮色蓝</span></div></label>
+ <label class="style-option"><input type="radio" name="format-theme-outdoor" value="autumn" /><div class="style-card"><div class="style-preview outdoor-preview outdoor-autumn-preview"></div><span>秋日黄</span></div></label>
+ <label class="style-option"><input type="radio" name="format-theme-outdoor" value="earth" /><div class="style-card"><div class="style-preview outdoor-preview outdoor-earth-preview"></div><span>森林棕</span></div></label>
+ <label class="style-option"><input type="radio" name="format-theme-outdoor" value="dawn" /><div class="style-card"><div class="style-preview outdoor-preview outdoor-dawn-preview"></div><span>清晨青</span></div></label>
  </div></div>
  <button class="btn btn-primary" onclick="formatArticle()">开始排版</button>
  <div id="format-result" class="result-box hidden" style="margin-top:20px;">
@@ -392,14 +441,7 @@
  </div>
  </div>
 
- <div id="image-loading" style="display:none;padding:20px 0;text-align:center;">
- <div class="khazix-loader">
- <span class="khazix-loader-dot"></span>
- <span class="khazix-loader-dot"></span>
- <span class="khazix-loader-dot"></span>
- </div>
- <p style="color:var(--text-muted);">AI 正在生图中...</p>
- </div>
+ <div id="image-loading" class="loading" style="display:none;">AI 正在生图中...</div>
  <div id="image-result" class="image-result" style="display:none;"><img id="generated-image" src="" alt="AI生成的图片" /><div class="image-actions"><button class="btn btn-sm btn-ghost" onclick="copyImageUrl()">复制链接</button><button class="btn btn-sm btn-ghost" onclick="downloadImage()">下载</button></div></div>
 </section>
 
@@ -470,6 +512,6 @@ const panels={trending:document.getElementById('trending-panel'),write:document.
 navItems.forEach(item=>{item.addEventListener('click',function(){const tab=this.dataset.tab;navItems.forEach(n=>n.classList.remove('active'));this.classList.add('active');Object.keys(panels).forEach(k=>panels[k].classList.toggle('active',k===tab));if(tab==='publish'&&window.loadMaterials)window.loadMaterials(true);})});
 </script>
 <script src="js/poster-renderer.js?v=202608181430"></script>
-<script src="js/app.js?v=202608171315"></script>
+<script src="js/app.js?v=202608221640"></script>
 </body>
 </html>

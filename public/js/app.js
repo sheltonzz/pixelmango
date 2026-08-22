@@ -372,7 +372,7 @@ function toggleArticleType() {
  if (topicGroup) topicGroup.style.display = 'block';
  if (eventFields) eventFields.style.display = 'block';
  if (khazixPanel) khazixPanel.style.display = 'none';
- if (generateBtn) generateBtn.style.display = 'inline-block';
+ if (generateBtn) generateBtn.style.display = 'none';
  } else if (type === 'opinion_khazix') {
  if (topicGroup) topicGroup.style.display = 'none';
  if (eventFields) eventFields.style.display = 'none';
@@ -387,7 +387,7 @@ function toggleArticleType() {
  if (generateBtn) generateBtn.style.display = 'inline-block';
  }
  if (generateBtn && type !== 'opinion_khazix') {
- generateBtn.textContent = type === 'topic_gen' ? '生成选题' : '生成文章';
+ generateBtn.textContent = type === 'topic_gen' ? '生成选题' : (type === 'event' ? '生成活动亮点' : '生成文章');
  }
 }
 
@@ -731,6 +731,7 @@ function saveDraft() {
  eventLocation: document.getElementById('event-location')?.value || '',
  eventPrice: document.getElementById('event-price')?.value || '',
  eventTarget: document.getElementById('event-target')?.value || '',
+ eventHighlights: getConfirmedEventHighlights(),
  schedule: getScheduleData(),
  output: document.getElementById('article-content')?.innerHTML || '',
  savedAt: new Date().toISOString()
@@ -784,6 +785,10 @@ function loadDraft() {
  }
  }
 
+ if (Array.isArray(draft.eventHighlights) && draft.eventHighlights.length) {
+ renderEventHighlights(draft.eventHighlights);
+ }
+
  if (draft.output && document.getElementById('article-content')) {
  document.getElementById('article-content').innerHTML = draft.output;
  const text = document.getElementById('article-content').innerText || '';
@@ -831,9 +836,119 @@ function setupAutoSave() {
  }, 5000);
  });
  }
+
+ const highlightsList = document.getElementById('event-highlights-list');
+ if (highlightsList) {
+ highlightsList.addEventListener('input', () => {
+ if (saveTimeout) clearTimeout(saveTimeout);
+ saveTimeout = setTimeout(saveDraft, 1000);
+ });
+ }
 }
 
 // ==================== AI写作 ====================
+
+function getEventFormInfo() {
+ const topic = document.getElementById('article-topic')?.value.trim() || '';
+ return {
+ topic,
+ title: topic,
+ time: document.getElementById('event-time')?.value.trim() || '',
+ location: document.getElementById('event-location')?.value.trim() || '',
+ price: document.getElementById('event-price')?.value.trim() || '免费',
+ target: document.getElementById('event-target')?.value.trim() || '',
+ schedule: getScheduleData()
+ };
+}
+
+function createEventHighlightRow(value = '') {
+ const row = document.createElement('div');
+ row.className = 'event-highlight-item';
+ row.style.cssText = 'display:grid;grid-template-columns:1fr auto;gap:10px;margin-bottom:10px;';
+ const input = document.createElement('input');
+ input.type = 'text'; input.className = 'event-highlight-title'; input.value = value;
+ input.placeholder = '输入一个活动亮点标题';
+ const remove = document.createElement('button');
+ remove.type = 'button'; remove.className = 'btn btn-sm'; remove.textContent = '删除';
+ remove.onclick = () => { row.remove(); saveDraft(); };
+ row.append(input, remove);
+ return row;
+}
+
+function renderEventHighlights(items) {
+ const list = document.getElementById('event-highlights-list');
+ const editor = document.getElementById('event-highlights-editor');
+ const actions = document.getElementById('confirm-event-highlights-actions');
+ if (!list || !editor) return;
+ list.innerHTML = '';
+ (items || []).forEach(item => list.appendChild(createEventHighlightRow(typeof item === 'string' ? item : item.title || '')));
+ editor.classList.remove('hidden');
+ if (actions) actions.classList.remove('hidden');
+}
+
+function addEventHighlight() {
+ const list = document.getElementById('event-highlights-list');
+ if (list) { list.appendChild(createEventHighlightRow('')); saveDraft(); }
+}
+
+function getConfirmedEventHighlights() {
+ const markers = ['①','②','③','④','⑤','⑥','⑦','⑧','⑨','⑩','⑪','⑫','⑬','⑭','⑮','⑯','⑰','⑱','⑲','⑳'];
+ return Array.from(document.querySelectorAll('.event-highlight-title'))
+ .map(input => input.value.trim().replace(/^[①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳]\s*/, ''))
+ .filter(Boolean)
+ .map((title, index) => `${markers[index] || `${index + 1}.`} ${title}`);
+}
+
+async function generateEventHighlights() {
+ const eventInfo = getEventFormInfo();
+ if (!eventInfo.topic) return alert('请输入文章主题');
+ if (!eventInfo.time || !eventInfo.location) return alert('请填写活动时间和活动地点');
+ const editor = document.getElementById('event-highlights-editor');
+ const list = document.getElementById('event-highlights-list');
+ const btn = document.getElementById('event-highlights-generate-btn');
+ if (editor) editor.classList.remove('hidden');
+ if (list) list.innerHTML = '<div class="loading">AI 正在生成活动亮点，请稍候...</div>';
+ if (btn) { btn.disabled = true; btn.textContent = '生成中...'; }
+ try {
+ const response = await apiFetch(API_BASE + '/ai/write', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ topic:eventInfo.topic, type:'event_highlights', eventInfo }) });
+ const data = await response.json();
+ if (!data.success) throw new Error(data.error || '生成亮点失败');
+ const highlights = Array.isArray(data.data?.highlights) ? data.data.highlights : [];
+ renderEventHighlights(highlights.length ? highlights : ['', '', '']);
+ saveDraft();
+ } catch (error) {
+ if (list) list.innerHTML = `<div class="message message-error">生成亮点失败：${escapeHtml(error.message)}</div>`;
+ } finally {
+ if (btn) { btn.disabled = false; btn.textContent = '重新生成活动亮点'; }
+ }
+
+}
+
+async function confirmEventHighlights() {
+ const highlights = getConfirmedEventHighlights();
+ if (highlights.length < 3) return alert('请至少保留3个活动亮点');
+ const eventInfo = { ...getEventFormInfo(), highlights };
+ const contentDiv = document.getElementById('article-content');
+ const resultBox = document.getElementById('article-result');
+ const wordCountSpan = document.getElementById('word-count');
+ const btn = document.getElementById('confirm-event-highlights-btn');
+ if (resultBox) resultBox.classList.remove('hidden');
+ if (contentDiv) contentDiv.innerHTML = '<div class="loading">AI 正在生成文章，请稍候...</div>';
+ if (btn) { btn.disabled = true; btn.textContent = '生成中...'; }
+ try {
+ const response = await apiFetch(API_BASE + '/ai/write', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ topic:eventInfo.topic, type:'event', eventInfo }) });
+ const data = await response.json();
+ if (!data.success) throw new Error(data.error || '生成文章失败');
+ if (contentDiv) contentDiv.innerHTML = data.data.content;
+ const count = (contentDiv?.innerText || '').replace(/\s/g, '').length;
+ if (wordCountSpan) wordCountSpan.textContent = `（${count}字）`;
+ currentEventInfo = eventInfo; saveDraft();
+ } catch (error) {
+ if (contentDiv) contentDiv.innerHTML = `<div class="message message-error">生成失败：${escapeHtml(error.message)}</div>`;
+ } finally {
+ if (btn) { btn.disabled = false; btn.textContent = '确认亮点并生成文章'; }
+ }
+}
 
 // 生成文章
 async function generateArticle() {
@@ -845,6 +960,11 @@ async function generateArticle() {
 
  if (!topic) {
  alert(type === 'topic_gen' ? '请输入选题方向' : '请输入文章主题');
+ return;
+ }
+
+ if (type === 'event') {
+ await generateEventHighlights();
  return;
  }
 
@@ -1320,13 +1440,26 @@ console.log('公众号运营助手已加载');
 let currentFormatHtml = '';
 let isFormatting = false;
 
+function updateFormatTemplateUI() {
+ const template=document.querySelector('input[name="format-template"]:checked')?.value||'general';
+ document.getElementById('general-theme-section')?.classList.toggle('hidden',template!=='general');
+ document.getElementById('outdoor-theme-section')?.classList.toggle('hidden',template!=='outdoor');
+}
+
+document.addEventListener('DOMContentLoaded',()=>{
+ updateFormatTemplateUI();
+});
+
 // 重新排版 - 清除输入和结果
 function resetFormat() {
  const input = document.getElementById('format-input');
  if (input) input.value = '';
 
- const businessRadio = document.querySelector('input[name="format-style"][value="business"]');
+ const templateRadio = document.querySelector('input[name="format-template"][value="general"]');
+ if (templateRadio) templateRadio.checked = true;
+ const businessRadio = document.querySelector('input[name="format-theme-general"][value="business"]');
  if (businessRadio) businessRadio.checked = true;
+ updateFormatTemplateUI();
 
  const resultBox = document.getElementById('format-result');
  if (resultBox) resultBox.classList.add('hidden');
@@ -1355,7 +1488,10 @@ function formatArticle() {
  if (isFormatting) return;
 
  const input = document.getElementById('format-input').value.trim();
- const style = document.querySelector('input[name="format-style"]:checked')?.value || 'business';
+ const template = document.querySelector('input[name="format-template"]:checked')?.value || 'general';
+ const themeName = template === 'outdoor' ? 'format-theme-outdoor' : 'format-theme-general';
+ const selectedTheme = document.querySelector(`input[name="${themeName}"]:checked`)?.value || (template === 'outdoor' ? 'forest' : 'business');
+ const style = template === 'outdoor' ? 'outdoor' : selectedTheme;
  const resultBox = document.getElementById('format-result');
  const outputDiv = document.getElementById('format-output');
  const previewContainer = document.getElementById('format-preview');
@@ -1374,7 +1510,12 @@ function formatArticle() {
  outputDiv.innerHTML = '<div class="loading">AI 排版中...</div>';
  }
  if (previewContainer) previewContainer.style.display = 'block';
- if (previewIframe) previewIframe.srcdoc = '<div style="padding:20px;text-align:center;color:#666;">AI 排版中...</div>';
+ if (previewIframe) previewIframe.srcdoc = `<!DOCTYPE html><html><head><style>
+ body{margin:0;background:#fff;font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei',sans-serif;}
+ .loading{text-align:center;padding:40px 20px;color:#64748b;font-size:14px;}
+ .loading::after{content:'';display:inline-block;width:18px;height:18px;margin-left:8px;vertical-align:middle;border:2px solid #d8dee8;border-top-color:#c9973f;border-radius:50%;animation:spin .8s linear infinite;}
+ @keyframes spin{to{transform:rotate(360deg)}}
+ </style></head><body><div class="loading">AI 排版中...</div></body></html>`;
 
  document.querySelectorAll('.tab-switch .format-tab-btn').forEach(btn => {
  btn.classList.remove('active');
@@ -1387,7 +1528,7 @@ function formatArticle() {
  apiFetch(API_BASE + '/format', {
  method: 'POST',
  headers: { 'Content-Type': 'application/json' },
- body: JSON.stringify({ text: input, style })
+ body: JSON.stringify({ text: input, style, template, theme: selectedTheme })
  })
  .then(res => {
  console.log('📥 响应状态:', res.status);
@@ -1408,7 +1549,7 @@ function formatArticle() {
  console.warn('后端排版失败，使用本地 fallback:', err.message);
  // ★ 使用本地 applyFormat 函数作为 fallback
  try {
- const localHtml = applyFormat(input, style);
+ const localHtml = applyFormat(input, selectedTheme, { template });
  currentFormatHtml = localHtml;
  if (outputDiv) outputDiv.textContent = localHtml;
  renderFormatPreview(localHtml);
@@ -1467,14 +1608,12 @@ function renderFormatPreview(html) {
 
 function getTemplateStyles() {
  return `
- h1 { font-size: 28px; font-weight: 700; color: #1a2a3a; padding-bottom: 16px; border-bottom: 3px solid #1a2a3a; margin-bottom: 28px; }
- h2 { font-size: 22px; font-weight: 600; color: #1a2a3a; margin-top: 32px; padding-left: 14px; border-left: 4px solid #1a2a3a; }
- h3 { font-size: 18px; font-weight: 600; color: #2d3748; margin-top: 24px; }
- p { font-size: 16px; line-height: 1.9; color: #2d3748; margin-bottom: 20px; }
- blockquote { margin: 24px 0; padding: 18px 24px; background: #f5f6f8; border-left: 4px solid #1a2a3a; color: #4a5568; font-style: italic; }
+ h1, h2, h3, p, blockquote, strong { font-family: inherit; }
+ h1, h2, h3, p, blockquote, strong { color: inherit; }
+ blockquote { margin: 24px 0; padding: 18px 24px; }
  ul, ol { padding-left: 28px; line-height: 1.9; margin-bottom: 20px; }
  li { margin-bottom: 6px; }
- strong { font-weight: 700; color: #1a2a3a; }
+ strong { font-weight: 700; }
  img { max-width: 100%; height: auto; }
  .format-wenyi h1 { font-family:serif;font-weight:400;letter-spacing:4px;text-align:center;border:none;color:#6b5b4f; }
  .format-wenyi h2 { font-family:serif;font-weight:400;text-align:center;border:none;border-bottom:1px solid #d4c4b0;color:#8b7355; }
@@ -1514,7 +1653,36 @@ function switchFormatTab(tab) {
 /**
  * ★ 改动 8：applyFormat 函数保留并增强，作为本地 fallback
  */
-function applyFormat(text, style) {
+function localGeneralTheme(style){
+ const themes={business:{primary:'#1A365D',accent:'#0066CC',body:'#334155',bg:'#FFFFFF',card:'#F3F6FA',border:'#CBD5E1'},geek:{primary:'#0D3B66',accent:'#2F80ED',body:'#263442',bg:'#F7FAFC',card:'#EAF2FF',border:'#8DBAF2'},wenyi:{primary:'#587464',accent:'#91A88E',body:'#505C55',bg:'#FBFAF6',card:'#EFF3EC',border:'#C7D2C3'},magazine:{primary:'#16324F',accent:'#49A6A1',body:'#334E68',bg:'#FFFFFF',card:'#EAF6F5',border:'#9FD1CE'},lifestyle:{primary:'#7A4C3C',accent:'#C46B45',body:'#5F514B',bg:'#FFFCF7',card:'#FFF1E2',border:'#E7C8A0'},news:{primary:'#151515',accent:'#E63946',body:'#262626',bg:'#FFFFFF',card:'#F5F5F5',border:'#E3A5AA'}};
+ return themes[style]||themes.business;
+}
+
+function applyGeneralFormatLocal(text,style){
+ const theme=localGeneralTheme(style),blocks=text.split(/\n\s*\n/).map(v=>v.trim()).filter(Boolean);let title='文章标题';
+ if(blocks[0]&&blocks[0].length<50&&!/[。！？]$/.test(blocks[0]))title=blocks.shift().replace(/^#+\s*/,'');
+ let html=`<section style="margin:0;padding:26px 20px 38px;background:${theme.bg};color:${theme.body};font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei',sans-serif;box-sizing:border-box;word-break:break-word;"><h1 style="margin:4px 0 26px;color:${theme.primary};font-size:27px;line-height:1.4;font-weight:800;text-align:center;letter-spacing:1px;">${escapeHtml(title)}</h1>`;
+ blocks.forEach((block,index)=>{const markdownImage=block.match(/^!\[([^\]]*)\]\(([^)]+)\)$/);if(markdownImage){html+=`<section style="margin:24px 0;text-align:center;"><img src="${escapeHtml(markdownImage[2])}" alt="${escapeHtml(markdownImage[1])}" style="display:block;width:100%;max-width:100%;height:auto;margin:0;border-radius:8px;" /></section>`;return;}const plain=block.replace(/^#{1,3}\s*/,'');if(/^#{1,3}\s+/.test(block)||(plain.length<30&&!/[。！？]$/.test(plain))){html+=`<h2 style="margin:30px 0 16px;padding-left:14px;color:${theme.primary};font-size:19px;line-height:1.5;font-weight:750;border-left:4px solid ${theme.accent};">${escapeHtml(plain)}</h2>`;}else if(index===0){html+=`<section style="margin:0 0 26px;padding:17px 20px;background:${theme.card};color:${theme.body};border:1px solid ${theme.border};border-radius:6px;box-sizing:border-box;"><p style="margin:0;font-size:16px;line-height:1.95;text-align:justify;">${escapeHtml(block).replace(/\n/g,'<br>')}</p></section>`;}else{html+=`<p style="margin:16px 0;color:${theme.body};font-size:16px;line-height:1.95;text-align:justify;letter-spacing:.3px;">${escapeHtml(block).replace(/\n/g,'<br>')}</p>`;}});return html+'</section>';
+}
+
+function applyOutdoorLocalTheme(html,style){
+ const themes={
+ forest:{colors:['#F1F5EC','#34483A','#78906E','#294D38','#C8843D','#DCE9D7','#243B2C','#F2DFC3','#4E3825'],pbg:'#F8FBF5',ptext:'#34483A',pborder:'#CBD9C5',titleDecoration:'❧',radius:'0',transform:'none',clip:'none',font:"KaiTi,'STKaiti','Microsoft YaHei',sans-serif"},
+ dusk:{colors:['#182337','#F1F5FB','#728CAD','#F4F8FF','#F0C66D','#38547C','#FFFFFF','#EEE0BF','#3B3327'],pbg:'#283E5E',ptext:'#F5F8FC',pborder:'#587AA3',titleDecoration:'',radius:'50%',transform:'none',clip:'none',font:"SimHei,'Microsoft YaHei','PingFang SC',sans-serif"},
+ autumn:{colors:['#181918','#CFD4D7','#C9A84D','#A9D5E5','#F3CD68','#B8C7CC','#172126','#D8CEB9','#242424'],pbg:'#332C1D',ptext:'#F3CD68',pborder:'#8F793D',titleDecoration:'✿',radius:'0',transform:'none',clip:'none',font:"-apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei',sans-serif"},
+ earth:{colors:['#EDE3D3','#493B31','#9A7958','#513A2B','#A9643B','#D4C1A8','#382C25','#C9D1B8','#35402E'],pbg:'#F6EFE5',ptext:'#493B31',pborder:'#CDB99F',titleDecoration:'⌁',radius:'0',transform:'rotate(45deg)',clip:'none',font:"'Songti SC',SimSun,'Microsoft YaHei',serif"},
+ dawn:{colors:['#EAF6F3','#294846','#62A49D','#176F6A','#E09555','#CFE9E4','#1E4945','#F6E0C9','#59402C'],pbg:'#F5FCFA',ptext:'#294846',pborder:'#B7DCD7',titleDecoration:'◌',radius:'0',transform:'none',clip:'polygon(50% 0,100% 100%,0 100%)',font:"'PingFang SC','Microsoft YaHei',sans-serif"}
+ };
+ const theme=themes[style]||themes.autumn,keys=['#181918','#cfd4d7','#c9a84d','#a9d5e5','#f3cd68','#b8c7cc','#172126','#d8ceb9','#242424'];
+ let result=keys.reduce((value,key,index)=>value.replaceAll(key,theme.colors[index]).replaceAll(key.toUpperCase(),theme.colors[index]),html).replaceAll('#e5bf5a',theme.colors[4]).replaceAll('#c8cdd1',theme.colors[1]).replaceAll('#cbd1d5',theme.colors[3]).replaceAll('#f8fbf5',theme.pbg).replaceAll('#cbd9c5',theme.pborder);
+ result=result.replaceAll('[[TITLE_DECOR]]',theme.titleDecoration).replaceAll('[[THEME_FONT]]',theme.font).replaceAll('[[PARAGRAPH_TEXT]]',theme.ptext).replace('border-radius:0;transform:none;clip-path:none;',`border-radius:${theme.radius};transform:${theme.transform};clip-path:${theme.clip};`).replace("font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei',sans-serif;",`font-family:${theme.font};`);
+ return result;
+}
+
+function applyFormat(text, style, options={}) {
+ if (options.template === 'outdoor') return applyOutdoorLocalTheme(applyOutdoorFormat(text),style);
+ return applyGeneralFormatLocal(text,style);
+ /* 旧版降级逻辑保留在下方，便于回滚。 */
  const paragraphs = text.split(/\n\n+/).filter(p => p.trim());
  const lines = text.split('\n').filter(l => l.trim());
 
@@ -1527,7 +1695,8 @@ function applyFormat(text, style) {
  '文艺': 'format-wenyi',
  'magazine': 'format-magazine',
  'lifestyle': 'format-lifestyle',
- 'news': 'format-news'
+ 'news': 'format-news',
+ 'outdoor': 'format-outdoor'
  }[style] || 'format-business';
 
  html += `<div class="${styleClass}">`;
@@ -1562,6 +1731,32 @@ function applyFormat(text, style) {
 
  html += '</div>';
  return html;
+}
+
+function applyOutdoorFormat(text) {
+ const blocks=text.split(/\n\s*\n/).map(v=>v.trim()).filter(Boolean);
+ if(!blocks.length)return '';
+ let title='户外纪实',start=0,imageIndex=0;
+ if(blocks[0].length<50&&!/[。！？]$/.test(blocks[0])){title=blocks[0].replace(/^#+\s*/,'');start=1;}
+ const outer='margin:0;padding:26px 16px 40px;background:#181918;color:#cfd4d7;border-left:none;border-right:1px solid #c9a84d;font-family:-apple-system,BlinkMacSystemFont,\'PingFang SC\',\'Microsoft YaHei\',sans-serif;box-sizing:border-box;';
+ let html=`<section style="${outer}"><section style="margin:4px 0 26px;text-align:center;"><span style="display:inline-block;margin-right:8px;color:#f3cd68;font-size:18px;line-height:1;">[[TITLE_DECOR]]</span><h1 style="display:inline;margin:0;color:#a9d5e5;font-family:[[THEME_FONT]];font-size:25px;line-height:1.45;font-weight:800;letter-spacing:1px;">${escapeHtml(title)}</h1><span style="display:inline-block;margin-left:8px;color:#f3cd68;font-size:18px;line-height:1;">[[TITLE_DECOR]]</span></section>`;
+ const content=blocks.slice(start);
+ content.forEach((block,index)=>{
+ const markdownImage=block.match(/^!\[([^\]]*)\]\(([^)]+)\)$/),htmlImage=block.match(/^<img\b[^>]*>$/i);
+ if(markdownImage||htmlImage){
+ const image=markdownImage?`<img src="${escapeHtml(markdownImage[2])}" alt="${escapeHtml(markdownImage[1])}" style="display:block;width:100%;max-width:100%;height:auto;margin:0;" />`:block.replace(/\sstyle=(['"]).*?\1/i,'').replace(/>$/, ' style="display:block;width:100%;max-width:100%;height:auto;margin:0;" />');
+ const rotation=imageIndex%3===1?'transform:rotate(2deg);':imageIndex%3===2?'transform:rotate(-2deg);':'';imageIndex++;
+ html+=`<section style="margin:22px 8px 30px;padding:2px;background:#fff;border:7px solid #fff;box-shadow:0 6px 16px rgba(0,0,0,.36);${rotation}box-sizing:border-box;">${image}</section>`;return;
+ }
+ const plain=block.replace(/^#{1,3}\s*/,'');
+ const isHeading=/^#{1,3}\s+/.test(block)||(plain.length<30&&!/[。！？]$/.test(plain));
+ if(isHeading){html+=`<section style="margin:34px 0 15px;"><section style="display:flex;align-items:center;"><span style="display:inline-block;width:20px;height:20px;margin-right:10px;background:#e5bf5a;border-radius:0;transform:none;clip-path:none;flex:none;"></span><span style="display:inline-block;"><strong style="display:block;color:#cbd1d5;font-family:[[THEME_FONT]];font-size:18px;line-height:1.4;font-weight:800;">${escapeHtml(plain)}</strong><span style="display:block;width:112px;max-width:100%;height:7px;margin-top:5px;background:#a9d5e5;"></span></span></section></section>`;return;}
+ const paragraph=escapeHtml(block).replace(/\n/g,'<br>');
+ if(index===0){html+=`<section style="margin:0 14px 30px;padding:18px 20px;background:#b8c7cc;color:#172126;box-shadow:0 5px 12px rgba(0,0,0,.22);box-sizing:border-box;"><p style="margin:0;font-family:[[THEME_FONT]];font-size:16px;line-height:2;text-align:justify;letter-spacing:.4px;">${paragraph}</p></section>`;}
+ else{html+=`<section style="margin:14px 0;padding:14px 16px;background:#f8fbf5;color:[[PARAGRAPH_TEXT]];border:1px solid #cbd9c5;box-sizing:border-box;"><p style="margin:0;font-family:[[THEME_FONT]];font-size:16px;line-height:2;text-align:justify;letter-spacing:.4px;">${paragraph}</p></section>`;}
+ });
+ if(imageIndex===0)html+=`<section style="margin:22px 8px 30px;padding:2px;background:#fff;border:7px solid #fff;box-shadow:0 6px 16px rgba(0,0,0,.24);box-sizing:border-box;"><section style="height:220px;display:flex;align-items:center;justify-content:center;background:#f8fbf5;color:#c8cdd1;border:1px solid #cbd9c5;box-sizing:border-box;">图片占位</section></section>`;
+ return html+'</section>';
 }
 
 function copyFormatResult() {
@@ -2119,6 +2314,8 @@ window.khazixRestart = khazixRestart;
 
 window.addScheduleItem = addScheduleItem;
 window.removeScheduleItem = removeScheduleItem;
+window.addEventHighlight = addEventHighlight;
+window.confirmEventHighlights = confirmEventHighlights;
 window.uploadCover = uploadCover;
 window.selectMaterial = selectMaterial;
 window.loadMaterials = loadMaterials;

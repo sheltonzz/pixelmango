@@ -1,0 +1,32 @@
+{
+  "forest": {
+    "name":"山野绿", "background":"#F1F5EC", "bodyText":"#34483A", "border":"#78906E", "title":"#294D38", "accent":"#C8843D", "secondary":"#8FAE84",
+    "summaryBackground":"#DCE9D7", "summaryText":"#243B2C", "summaryBorder":"#A6BE9D", "paragraphBackground":"#F8FBF5", "paragraphText":"#34483A", "paragraphBorder":"#CBD9C5",
+    "highlightBackground":"#F2DFC3", "highlightText":"#4E3825", "highlightBorder":"#D7B782", "titleDecoration":"❧",
+    "markerRadius":"0", "markerTransform":"none", "markerClipPath":"none", "fontFamily":"KaiTi,'STKaiti','Microsoft YaHei',sans-serif", "photoBorder":"#FFFFFF"
+  },
+  "dusk": {
+    "name":"暮色蓝", "background":"#182337", "bodyText":"#F1F5FB", "border":"#728CAD", "title":"#F4F8FF", "accent":"#F0C66D", "secondary":"#9DC3EA",
+    "summaryBackground":"#DCE8F7", "summaryText":"#17273D", "summaryBorder":"#91AED0", "paragraphBackground":"#263D5C", "paragraphText":"#FFFFFF", "paragraphBorder":"#6F91BA",
+    "highlightBackground":"#EEE0BF", "highlightText":"#3B3327", "highlightBorder":"#D2AE62", "titleDecoration":"",
+    "markerRadius":"50%", "markerTransform":"none", "markerClipPath":"none", "fontFamily":"SimHei,'Microsoft YaHei','PingFang SC',sans-serif", "photoBorder":"#FFFFFF"
+  },
+  "autumn": {
+    "name":"秋日黄", "background":"#181918", "bodyText":"#CFD4D7", "border":"#C9A84D", "title":"#A9D5E5", "accent":"#F3CD68", "secondary":"#A9D5E5",
+    "summaryBackground":"#E2D19B", "summaryText":"#2E281B", "summaryBorder":"#C9A84D", "paragraphBackground":"#4A3A18", "paragraphText":"#FFE082", "paragraphBorder":"#C9A84D",
+    "highlightBackground":"#D8CEB9", "highlightText":"#242424", "highlightBorder":"#B9A77D", "titleDecoration":"✿",
+    "markerRadius":"0", "markerTransform":"none", "markerClipPath":"none", "fontFamily":"-apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei',sans-serif", "photoBorder":"#FFFFFF"
+  },
+  "earth": {
+    "name":"森林棕", "background":"#EDE3D3", "bodyText":"#493B31", "border":"#9A7958", "title":"#513A2B", "accent":"#A9643B", "secondary":"#75866B",
+    "summaryBackground":"#D4C1A8", "summaryText":"#382C25", "summaryBorder":"#AE9272", "paragraphBackground":"#F6EFE5", "paragraphText":"#493B31", "paragraphBorder":"#CDB99F",
+    "highlightBackground":"#C9D1B8", "highlightText":"#35402E", "highlightBorder":"#8F9D7D", "titleDecoration":"⌁",
+    "markerRadius":"0", "markerTransform":"rotate(45deg)", "markerClipPath":"none", "fontFamily":"'Songti SC',SimSun,'Microsoft YaHei',serif", "photoBorder":"#FFFFFF"
+  },
+  "dawn": {
+    "name":"清晨青", "background":"#EAF6F3", "bodyText":"#294846", "border":"#62A49D", "title":"#176F6A", "accent":"#E09555", "secondary":"#73BBB4",
+    "summaryBackground":"#CFE9E4", "summaryText":"#1E4945", "summaryBorder":"#8BC7C0", "paragraphBackground":"#F5FCFA", "paragraphText":"#294846", "paragraphBorder":"#B7DCD7",
+    "highlightBackground":"#F6E0C9", "highlightText":"#59402C", "highlightBorder":"#DBAD7F", "titleDecoration":"◌",
+    "markerRadius":"0", "markerTransform":"none", "markerClipPath":"polygon(50% 0,100% 100%,0 100%)", "fontFamily":"'PingFang SC','Microsoft YaHei',sans-serif", "photoBorder":"#FFFFFF"
+  }
+}
