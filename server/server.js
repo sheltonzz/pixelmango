@@ -10,6 +10,8 @@ const app = express();
 const requestContext = new AsyncLocalStorage();
 const DATA_DIR = path.join(__dirname, 'data');
 const USER_DB_PATH = path.join(DATA_DIR, 'users.json');
+const CREATION_DB_PATH = path.join(DATA_DIR, 'creation-records.json');
+const CREATION_ASSET_DIR = path.join(__dirname, '../public/generated');
 const SESSION_TTL = 7 * 24 * 60 * 60 * 1000;
 const sessions = new Map();
 if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -29,6 +31,27 @@ app.use((req, res, next) => {
 
 function readUsers() { try { return JSON.parse(fs.readFileSync(USER_DB_PATH, 'utf8')); } catch { return { users: [] }; } }
 function writeUsers(db) { const tmp = USER_DB_PATH + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(db, null, 2)); fs.renameSync(tmp, USER_DB_PATH); }
+function readCreations() { try { return JSON.parse(fs.readFileSync(CREATION_DB_PATH, 'utf8')); } catch { return { latest: {}, favorites: [] }; } }
+function writeCreations(db) { const tmp = CREATION_DB_PATH + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(db, null, 2)); fs.renameSync(tmp, CREATION_DB_PATH); }
+function creationPayload(body = {}) {
+ const allowed = ['writing','trending','revise','format','image','poster'];
+ const type = allowed.includes(body.type) ? body.type : '';
+ if (!type) throw new Error('不支持的创作记录类型');
+ return { type, title: String(body.title || '未命名记录').trim().slice(0, 100), input: body.input || {}, options: body.options || {}, output: body.output || {} };
+}
+function persistCreationDataImage(record, userId) {
+ const value = record.output?.imageData || record.output?.imageUrl || '';
+ const match = typeof value === 'string' ? value.match(/^data:image\/(png|jpeg|jpg|webp);base64,([\s\S]+)$/i) : null;
+ if (!match) return record;
+ const ext = match[1].toLowerCase() === 'jpeg' ? 'jpg' : match[1].toLowerCase();
+ const dir = path.join(CREATION_ASSET_DIR, userId);
+ fs.mkdirSync(dir, { recursive: true });
+ const name = `${record.id}.${ext}`;
+ fs.writeFileSync(path.join(dir, name), Buffer.from(match[2], 'base64'));
+ record.output = { ...record.output, imageUrl: `/generated/${userId}/${name}` };
+ delete record.output.imageData;
+ return record;
+}
 function passwordHash(password, salt = crypto.randomBytes(16).toString('hex')) { return { salt, hash: crypto.scryptSync(password, salt, 64).toString('hex') }; }
 function verifyPassword(password, user) { const a = Buffer.from(passwordHash(password, user.passwordSalt).hash, 'hex'); const b = Buffer.from(user.passwordHash, 'hex'); return a.length === b.length && crypto.timingSafeEqual(a, b); }
 function encryptionKey() {
@@ -63,6 +86,65 @@ app.use('/api', (req, res, next) => { if (['/auth/register','/auth/login','/auth
 app.get('/api/auth/me', (req, res) => res.json({ success: true, user: { id: currentUser().id, username: currentUser().username } }));
 app.get('/api/settings', (req, res) => { const c = currentConfig(); res.json({ success: true, data: { text: { apiUrl:c.text?.apiUrl||'', model:c.text?.model||'', apiKeyConfigured:Boolean(c.text?.apiKey) }, image: { apiUrl:c.image?.apiUrl||'', model:c.image?.model||'', apiKeyConfigured:Boolean(c.image?.apiKey) }, wechatAppId:c.wechatAppId||'', wechatAppSecretConfigured:Boolean(c.wechatAppSecret), tavilyApiKeyConfigured:Boolean(c.tavilyApiKey) } }); });
 app.post('/api/settings', express.json(), (req, res) => { try { const o=currentConfig(), b=req.body||{}; updateCurrentConfig({ text:{...(o.text||{}),...(b.text||{}),apiKey:b.text?.apiKey||o.text?.apiKey||''}, image:{...(o.image||{}),...(b.image||{}),apiKey:b.image?.apiKey||o.image?.apiKey||''}, wechatAppId:b.wechatAppId??o.wechatAppId??'', wechatAppSecret:b.wechatAppSecret||o.wechatAppSecret||'', tavilyApiKey:b.tavilyApiKey||o.tavilyApiKey||'' }); res.json({success:true}); } catch(err) { res.status(400).json({success:false,error:err.message}); } });
+
+app.post('/api/creations/latest', express.json({ limit: '100mb' }), (req, res) => {
+ try {
+ const payload = creationPayload(req.body);
+ const db = readCreations();
+ if (!db.latest || typeof db.latest !== 'object') db.latest = {};
+ if (!Array.isArray(db.favorites)) db.favorites = [];
+ const userLatest = db.latest[currentUser().id] || {};
+ const existing = userLatest[payload.type];
+ userLatest[payload.type] = { ...payload, id: existing?.id || crypto.randomUUID(), userId: currentUser().id, updatedAt: new Date().toISOString() };
+ db.latest[currentUser().id] = userLatest;
+ writeCreations(db);
+ res.json({ success: true, data: userLatest[payload.type] });
+ } catch (err) { res.status(400).json({ success: false, error: err.message }); }
+});
+
+app.get('/api/creations/latest', (req, res) => {
+ const db = readCreations();
+ const latest = db.latest && typeof db.latest === 'object' ? db.latest[currentUser().id] || {} : {};
+ res.json({ success: true, data: { latest } });
+});
+
+app.post('/api/creations/favorite', express.json({ limit: '100mb' }), (req, res) => {
+ try {
+ const type = String(req.body?.type || '');
+ const db = readCreations();
+ if (!db.latest || typeof db.latest !== 'object') db.latest = {};
+ if (!Array.isArray(db.favorites)) db.favorites = [];
+ const latest = db.latest[currentUser().id]?.[type];
+ if (!latest) return res.status(404).json({ success: false, error: '没有可收藏的最新结果' });
+ let record = { ...latest, output: { ...(latest.output || {}) }, id: crypto.randomUUID(), favorite: true, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
+ record = persistCreationDataImage(record, currentUser().id);
+ db.favorites.unshift(record);
+ db.favorites = db.favorites.filter(item => item.userId !== currentUser().id).concat(db.favorites.filter(item => item.userId === currentUser().id).slice(0, 200));
+ writeCreations(db);
+ res.json({ success: true, data: record });
+ } catch (err) { res.status(400).json({ success: false, error: err.message }); }
+});
+
+app.get('/api/creations', (req, res) => {
+ const favorites = readCreations().favorites;
+ const records = (Array.isArray(favorites) ? favorites : []).filter(item => item.userId === currentUser().id).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+ res.json({ success: true, data: { records } });
+});
+
+app.delete('/api/creations/:id', (req, res) => {
+ const db = readCreations();
+ if (!Array.isArray(db.favorites)) db.favorites = [];
+ const index = db.favorites.findIndex(item => item.id === req.params.id && item.userId === currentUser().id);
+ if (index < 0) return res.status(404).json({ success: false, error: '记录不存在' });
+ const [record] = db.favorites.splice(index, 1);
+ const localUrl = record.output?.imageUrl;
+ if (typeof localUrl === 'string' && localUrl.startsWith(`/generated/${currentUser().id}/`)) {
+ const file = path.join(__dirname, '../public', localUrl.replace(/^\//, ''));
+ try { if (fs.existsSync(file)) fs.unlinkSync(file); } catch {}
+ }
+ writeCreations(db);
+ res.json({ success: true });
+});
 
 // ========== 启动服务 ==========
 const PORT = process.env.PORT || 3000;
@@ -133,6 +215,26 @@ function getTextConfig() {
 }
 function saveTextConfig(config) {
  updateCurrentConfig({ text: config });
+}
+
+function generateTopicHtml(data) {
+ const topics = Array.isArray(data?.topics) ? data.topics.slice(0, 4) : [];
+ if (topics.length < 3) throw new Error('模型返回的选题数量不足');
+ const list = value => (Array.isArray(value) ? value : []).filter(Boolean);
+ return `<section class="topic-generation" style="display:grid;gap:18px;">${topics.map((topic, index) => {
+ const advantages = list(topic.advantages).map(item => `<li style="margin:6px 0;">${formatEscape(item)}</li>`).join('');
+ const disadvantages = list(topic.disadvantages).map(item => `<li style="margin:6px 0;">${formatEscape(item)}</li>`).join('');
+ const outline = list(topic.outline).map((item, itemIndex) => `<li style="margin:7px 0;">${itemIndex + 1}. ${formatEscape(item)}</li>`).join('');
+ return `<article style="padding:20px;background:var(--bg-input);border:1px solid var(--border);border-radius:10px;color:var(--text-primary);">
+ <h2 style="margin:0 0 14px;font-size:20px;color:var(--text-primary);">选题${index + 1}：${formatEscape(topic.title || '未命名选题')}</h2>
+ <p style="margin:8px 0;line-height:1.8;"><strong>核心角度：</strong>${formatEscape(topic.coreAngle || '')}</p>
+ <div style="display:flex;gap:8px;flex-wrap:wrap;margin:12px 0;"><span class="tag">工作量：${formatEscape(topic.workload || '')}</span><span class="tag">真实测试：${formatEscape(topic.needsRealTest || '')}</span><span class="tag">预计字数：${formatEscape(topic.estimatedWords || '')}</span></div>
+ <h3 style="margin:16px 0 8px;font-size:16px;">大纲</h3><ol style="margin:0;padding-left:20px;line-height:1.8;">${outline}</ol>
+ <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:16px;">
+ <section style="padding:12px;background:rgba(101,193,140,.10);border-radius:8px;"><strong>优势</strong><ul style="margin:8px 0 0;padding-left:20px;">${advantages}</ul></section>
+ <section style="padding:12px;background:rgba(224,116,106,.10);border-radius:8px;"><strong>劣势</strong><ul style="margin:8px 0 0;padding-left:20px;">${disadvantages}</ul></section>
+ </div></article>`;
+ }).join('')}</section>`;
 }
 
 // 活动通知 JSON 转 HTML
@@ -591,7 +693,7 @@ app.post('/api/ai/write', async (req, res) => {
  console.error('读取选题生成 prompt 文件失败:', e);
  return res.send(JSON.stringify({ success: false, error: '选题生成模板读取失败' }));
  }
- prompt = `${promptTemplate}\n\n## 本次用户提供的主题或 brief\n${topic}\n\n请严格按照以上要求，直接生成 3-4 个明显不同的公众号选题方向。使用模板规定的 Markdown 格式输出，不要先写文章，也不要替用户做选择。`;
+ prompt = `${promptTemplate}\n\n## 本次用户提供的主题或 brief\n${topic}\n\n请严格按照以上要求生成 3-4 个明显不同的公众号选题方向，只返回模板规定的合法 JSON，不要 Markdown，不要先写文章，也不要替用户做选择。`;
  } else if (type === 'event_highlights' && eventInfo) {
  const promptFile = path.join(__dirname, '../skills/event-notice/highlights-prompt.md');
  let promptTemplate = '';
@@ -666,6 +768,19 @@ app.post('/api/ai/write', async (req, res) => {
  if (result.choices && result.choices[0] && result.choices[0].message) {
  console.log('AI生成成功');
  const content = result.choices[0].message.content;
+
+ if (type === 'topic_gen') {
+ try {
+ const jsonMatch = content.match(/\{[\s\S]*\}/);
+ if (!jsonMatch) throw new Error('模型未返回 JSON');
+ const topicData = JSON.parse(jsonMatch[0]);
+ const html = generateTopicHtml(topicData);
+ return res.send(JSON.stringify({ success: true, data: { content: html, topics: topicData.topics } }));
+ } catch (e) {
+ console.error('解析选题 JSON 失败:', e);
+ return res.send(JSON.stringify({ success: false, error: '选题结果格式不正确，请重新生成' }));
+ }
+ }
 
  if (type === 'event_highlights') {
  try {

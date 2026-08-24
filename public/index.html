@@ -23,19 +23,19 @@
  body { font-family: -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,'PingFang SC','Microsoft YaHei',sans-serif; background: var(--bg-body); color: var(--text-primary); line-height: 1.7; display: flex; min-height: 100vh; transition: background 0.3s,color 0.3s; }
  ::-webkit-scrollbar { width: 5px; }
  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 10px; }
- .sidebar { width: 200px; min-width: 200px; height: 100vh; background: var(--sidebar-bg); backdrop-filter: blur(12px); border-right: 1px solid var(--border); display: flex; flex-direction: column; position: sticky; top: 0; z-index: 100; padding: 20px; transition: background 0.3s; }
+ .sidebar { width: 200px; min-width: 200px; height: 100vh; height: 100dvh; background: var(--sidebar-bg); backdrop-filter: blur(12px); border-right: 1px solid var(--border); display: flex; flex-direction: column; position: sticky; top: 0; z-index: 100; padding: 20px; overflow: hidden; transition: background 0.3s; }
  .sidebar-brand { display: flex; align-items: center; gap: 12px; padding-bottom: 20px; border-bottom: 1px solid var(--border); margin-bottom: 20px; }
  .brand-icon { width: 40px; height: 40px; background: var(--gold-gradient); border-radius: 8px; display: flex; align-items: center; justify-content: center; }
  .brand-icon svg { width: 22px; height: 22px; stroke: #0a0f1a; fill: none; stroke-width: 2.5; }
  .brand-text h2 { font-size: 18px; font-weight: 800; color: var(--text-primary); }
  .brand-text .sub { font-size: 10px; color: var(--gold); letter-spacing: 1px; text-transform: uppercase; }
- .sidebar-nav { flex: 1; display: flex; flex-direction: column; gap: 4px; }
+ .sidebar-nav { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 4px; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; }
  .nav-item { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 8px; cursor: pointer; font-size: 14px; font-weight: 500; color: var(--text-secondary); transition: all 0.2s; border-left: 3px solid transparent; }
  .nav-item svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 2; }
  .nav-item:hover { background: var(--bg-card-hover); color: var(--text-primary); }
  .nav-item.active { background: var(--gold-dim); color: var(--text-primary); border-left-color: var(--gold); }
  .nav-item.active svg { stroke: var(--gold); }
- .sidebar-footer { margin-top: auto; padding-top: 16px; border-top: 1px solid var(--border); }
+ .sidebar-footer { flex: 0 0 auto; margin-top: auto; padding-top: 16px; border-top: 1px solid var(--border); background: var(--sidebar-bg); }
  .theme-toggle { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; background: var(--bg-input); border-radius: 8px; border: 1px solid var(--border); cursor: pointer; }
  .theme-toggle .label { font-size: 12px; color: var(--text-secondary); }
  .toggle-track { width: 40px; height: 22px; background: var(--border); border-radius: 999px; display: flex; align-items: center; padding: 2px; }
@@ -118,6 +118,12 @@
  .code-output { background: var(--bg-input); color: var(--text-primary); padding: 14px; border-radius: 8px; font-family: monospace; font-size: 13px; max-height: 350px; overflow-y: auto; white-space: pre-wrap; border: 1px solid var(--border); }
  .image-result { margin-top: 16px; padding: 16px; background: var(--bg-input); border-radius: 8px; border: 1px solid var(--border); }
  .image-result img { max-width: 100%; border-radius: 6px; }
+ .creation-list { display:grid;gap:12px; }
+ .creation-card { padding:16px;background:var(--bg-input);border:1px solid var(--border);border-radius:9px; }
+ .creation-card-head { display:flex;justify-content:space-between;gap:12px;align-items:flex-start; }
+ .creation-card h3 { font-size:15px;color:var(--text-primary);margin:0 0 4px; }
+ .creation-card-meta { font-size:11px;color:var(--text-muted); }
+ .creation-card-actions { display:flex;gap:8px;flex-wrap:wrap;margin-top:12px; }
  .image-actions { margin-top: 12px; display: flex; gap: 10px; }
  .settings-group { background: var(--bg-input); padding: 16px 20px; border-radius: 8px; border: 1px solid var(--border); margin-bottom: 16px; }
  .settings-group h3 { font-size: 14px; font-weight: 700; margin-bottom: 12px; color: var(--text-primary); }
@@ -198,6 +204,7 @@
  <div class="nav-item" data-tab="revise"><svg viewBox="0 0 24 24"><path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg><span>风格改写</span></div>
  <div class="nav-item" data-tab="format"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/></svg><span>排版助手</span></div>
  <div class="nav-item" data-tab="image"><svg viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="20" rx="2"/><circle cx="8.5" cy="8.5" r="2.5"/><path d="M21 15l-5-5L5 21"/></svg><span>AI生图</span></div>
+ <div class="nav-item" data-tab="creations"><svg viewBox="0 0 24 24"><path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3l-5.6 2.9 1.1-6.2L3 9.6l6.2-.9L12 3z"/></svg><span>创作记录</span></div>
  <div class="nav-item" data-tab="publish"><svg viewBox="0 0 24 24"><path d="M12 2v12"/><path d="M16 6l-4-4-4 4"/><path d="M22 16v4a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-4"/></svg><span>发布公众号</span></div>
  <div class="nav-item" data-tab="settings"><svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1.08-1.5 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6h.08A1.65 1.65 0 0 0 10 3.09V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.12.6.65 1.03 1.27 1H21a2 2 0 1 1 0 4h-.09A1.65 1.65 0 0 0 19.4 15z"/></svg><span>设置</span></div>
  </nav>
@@ -215,7 +222,7 @@
  <div class="form-group"><label>搜索关键词</label><input type="text" id="trending-keyword" placeholder="输入关注的领域…"></div>
  <div class="form-group"><label>时间范围</label><select id="trending-time"><option value="day">24小时内</option><option value="week" selected>一周内</option><option value="month">一月内</option></select></div>
  <button class="btn btn-primary" onclick="searchTrending()">搜索热点</button>
- <div id="trending-result" class="result-box hidden"><div class="trending-toolbar"><div><h3>热点榜单</h3><small style="color:var(--text-muted)">按相关度实时整理</small></div><span class="tag" id="result-count">0 条</span></div><div id="trending-content" class="result-content"></div></div>
+ <div id="trending-result" class="result-box hidden"><div class="trending-toolbar"><div><h3>热点榜单</h3><small style="color:var(--text-muted)">按相关度实时整理</small></div><div style="display:flex;gap:8px;align-items:center"><span class="tag" id="result-count">0 条</span><button class="btn btn-sm btn-ghost" onclick="favoriteLatestCreation('trending')">收藏</button></div></div><div id="trending-content" class="result-content"></div></div>
 </section>
 
 <section id="write-panel" class="panel">
@@ -248,6 +255,7 @@
  <div id="khazix-result" style="display: none;">
  <div id="khazix-article" class="result-box" style="background:var(--bg-input);color:var(--text-primary);max-height:400px;overflow-y:auto;margin-bottom:15px;"></div>
  <div style="display:flex;gap:10px;flex-wrap:wrap;">
+ <button class="btn btn-sm btn-primary" onclick="favoriteLatestCreation('writing')">收藏</button>
  <button class="btn btn-sm btn-primary" onclick="copyKhazixArticle()">复制</button>
  <button class="btn btn-sm btn-primary" onclick="khazixReview()">跑质检</button>
  <button class="btn btn-sm btn-primary" onclick="khazixRestart()">重新开始</button>
@@ -311,25 +319,18 @@
  </div>
 
  <button class="btn btn-primary" id="generate-btn" onclick="generateArticle()" style="display:inline-block;">生成文章</button>
- <div id="article-result" class="result-box hidden"><div class="result-header"><h3>生成结果 <span id="word-count" style="font-size:12px;font-weight:normal;color:var(--text-muted);"></span></h3><button class="btn btn-sm btn-ghost" onclick="copyArticle()">复制</button></div><div id="article-content" class="result-content"></div></div>
+ <div id="article-result" class="result-box hidden"><div class="result-header"><h3>生成结果 <span id="word-count" style="font-size:12px;font-weight:normal;color:var(--text-muted);"></span></h3><div style="display:flex;gap:8px"><button class="btn btn-sm btn-ghost" onclick="favoriteLatestCreation('writing')">收藏</button><button class="btn btn-sm btn-ghost" onclick="copyArticle()">复制</button></div></div><div id="article-content" class="result-content"></div></div>
 </section>
 
 <section id="revise-panel" class="panel">
  <div class="panel-header"><div class="title-group"><h2>风格改写</h2><span class="en-sub">Revise · Humanize</span></div><p>降低 AI 味，让文章更有人味</p></div>
- <div class="form-group"><label>改写风格</label><select id="revise-style"><option value="humanize">通用改写</option><option value="plain">白话改写</option></select></div>
+ <div class="form-group"><label>改写风格</label><select id="revise-style" onchange="toggleReviseStyle()"><option value="humanize">通用改写</option><option value="plain">白话改写</option></select><small id="revise-style-desc" style="display:block;margin-top:6px;color:var(--text-muted)">减少 AI 痕迹，让表达更自然。</small></div>
  <div class="form-group"><label>原文内容</label><textarea id="revise-input" rows="5" placeholder="粘贴需要改写的文章…" style="max-height:300px;overflow-y:auto;"></textarea></div>
  <button class="btn btn-primary" onclick="reviseArticle()">开始改写</button>
  
  <div id="revise-result" class="result-box hidden">
- <div class="result-header"><h3>改写结果</h3><button class="btn btn-sm btn-ghost" onclick="copyReviseResult()">复制</button></div>
- <div style="margin-bottom:16px;">
- <div style="font-size:12px;color:var(--text-muted);margin-bottom:4px;">原文</div>
- <div id="revise-original" class="result-content" style="background:var(--bg-body);padding:12px;border-radius:6px;font-size:13px;"></div>
- </div>
- <div>
- <div style="font-size:12px;color:var(--text-muted);margin-bottom:4px;">改写后</div>
+ <div class="result-header"><h3>改写结果</h3><div style="display:flex;gap:8px"><button class="btn btn-sm btn-ghost" onclick="favoriteLatestCreation('revise')">收藏</button><button class="btn btn-sm btn-ghost" onclick="copyReviseResult()">复制</button></div></div>
  <div id="revise-output" class="result-content"></div>
- </div>
 </div>
 </section>
 
@@ -347,7 +348,7 @@
  <label class="style-option"><input type="radio" name="format-theme-general" value="geek" /><div class="style-card"><div class="style-preview geek-preview"></div><span>科技蓝</span></div></label>
  <label class="style-option"><input type="radio" name="format-theme-general" value="wenyi" /><div class="style-card"><div class="style-preview wenyi-preview"></div><span>文艺绿</span></div></label>
  <label class="style-option"><input type="radio" name="format-theme-general" value="magazine" /><div class="style-card"><div class="style-preview magazine-preview"></div><span>杂志青</span></div></label>
- <label class="style-option"><input type="radio" name="format-theme-general" value="lifestyle" /><div class="style-card"><div class="style-preview lifestyle-preview"></div><span>暖橙</span></div></label>
+ <label class="style-option"><input type="radio" name="format-theme-general" value="lifestyle" /><div class="style-card"><div class="style-preview lifestyle-preview"></div><span>温暖橙</span></div></label>
  <label class="style-option"><input type="radio" name="format-theme-general" value="news" /><div class="style-card"><div class="style-preview news-preview"></div><span>资讯红</span></div></label>
  </div></div>
  <div id="outdoor-theme-section" class="form-group hidden"><label>户外主题</label>
@@ -366,7 +367,7 @@
  <button type="button" class="format-tab-btn active" data-tab="preview" onclick="switchFormatTab('preview')">预览</button>
  <button type="button" class="format-tab-btn" data-tab="code" onclick="switchFormatTab('code')">代码</button>
  </div>
- <button class="btn btn-sm btn-ghost" onclick="copyFormatResult()">复制代码</button>
+ <div style="display:flex;gap:8px"><button class="btn btn-sm btn-ghost" onclick="favoriteLatestCreation('format')">收藏</button><button class="btn btn-sm btn-ghost" onclick="copyFormatResult()">复制代码</button></div>
  </div>
  <div id="format-preview" class="preview-container">
  <iframe id="format-preview-iframe" style="width:100%;height:400px;border:none;display:block;background:#fff;"></iframe>
@@ -410,7 +411,7 @@
  </div>
 
  <div id="poster-result" class="result-box hidden">
- <div class="result-header"><h3>海报预览</h3><span style="font-size:12px;color:var(--text-muted)">可下载 PNG 或可编辑 HTML</span></div>
+ <div class="result-header"><h3>海报预览</h3><div style="display:flex;gap:8px;align-items:center"><span style="font-size:12px;color:var(--text-muted)">可下载 PNG 或可编辑 HTML</span><button class="btn btn-sm btn-ghost" onclick="favoriteLatestCreation('poster')">收藏</button></div></div>
  <canvas id="poster-canvas" style="display:block;width:min(100%,480px);height:auto;margin:0 auto;border-radius:10px;background:#111"></canvas>
  <div class="image-actions"><button class="btn btn-sm btn-primary" onclick="downloadPoster()">下载 PNG</button><button class="btn btn-sm btn-ghost" onclick="downloadPosterHtml()">下载可编辑 HTML</button><button class="btn btn-sm btn-ghost" onclick="generateFinalPoster()">重新生成背景</button></div>
  </div>
@@ -442,7 +443,13 @@
  </div>
 
  <div id="image-loading" class="loading" style="display:none;">AI 正在生图中...</div>
- <div id="image-result" class="image-result" style="display:none;"><img id="generated-image" src="" alt="AI生成的图片" /><div class="image-actions"><button class="btn btn-sm btn-ghost" onclick="copyImageUrl()">复制链接</button><button class="btn btn-sm btn-ghost" onclick="downloadImage()">下载</button></div></div>
+ <div id="image-result" class="image-result" style="display:none;"><img id="generated-image" src="" alt="AI生成的图片" /><div class="image-actions"><button class="btn btn-sm btn-ghost" onclick="favoriteLatestCreation('image')">收藏</button><button class="btn btn-sm btn-ghost" onclick="copyImageUrl()">复制链接</button><button class="btn btn-sm btn-ghost" onclick="downloadImage()">下载</button></div></div>
+</section>
+
+<section id="creations-panel" class="panel">
+ <div class="panel-header"><div class="title-group"><h2>创作记录</h2><span class="en-sub">Saved · Works</span></div><p>这里只显示你主动收藏的结果</p></div>
+ <div style="display:flex;justify-content:flex-end;margin-bottom:14px"><button class="btn btn-sm" onclick="loadCreationRecords()">刷新记录</button></div>
+ <div id="creation-records" class="creation-list"><div class="message">暂无收藏记录</div></div>
 </section>
 
 <section id="publish-panel" class="panel">
@@ -508,10 +515,10 @@ document.getElementById('themeToggle').addEventListener('click', toggleTheme);
 
 // 导航
 const navItems=document.querySelectorAll('.nav-item');
-const panels={trending:document.getElementById('trending-panel'),write:document.getElementById('write-panel'),revise:document.getElementById('revise-panel'),format:document.getElementById('format-panel'),image:document.getElementById('image-panel'),publish:document.getElementById('publish-panel'),settings:document.getElementById('settings-panel')};
-navItems.forEach(item=>{item.addEventListener('click',function(){const tab=this.dataset.tab;navItems.forEach(n=>n.classList.remove('active'));this.classList.add('active');Object.keys(panels).forEach(k=>panels[k].classList.toggle('active',k===tab));if(tab==='publish'&&window.loadMaterials)window.loadMaterials(true);})});
+const panels={trending:document.getElementById('trending-panel'),write:document.getElementById('write-panel'),revise:document.getElementById('revise-panel'),format:document.getElementById('format-panel'),image:document.getElementById('image-panel'),creations:document.getElementById('creations-panel'),publish:document.getElementById('publish-panel'),settings:document.getElementById('settings-panel')};
+navItems.forEach(item=>{item.addEventListener('click',function(){const tab=this.dataset.tab;navItems.forEach(n=>n.classList.remove('active'));this.classList.add('active');Object.keys(panels).forEach(k=>panels[k].classList.toggle('active',k===tab));if(tab==='publish'&&window.loadMaterials)window.loadMaterials(true);if(tab==='creations'&&window.loadCreationRecords)window.loadCreationRecords();})});
 </script>
 <script src="js/poster-renderer.js?v=202608181430"></script>
-<script src="js/app.js?v=202608221640"></script>
+<script src="js/app.js?v=202608241720"></script>
 </body>
 </html>

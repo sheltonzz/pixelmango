@@ -9,3 +9,4 @@ server/data/master.key
 public/*.backup
 public/*.backup*
 public/index_new.html
+public/generated/
