@@ -1535,7 +1535,7 @@ async function publishToWechat() {
  resultBox.innerHTML = '<div class="message message-success">' +
  '✅ 发布成功！<br>' +
  '草稿ID：' + data.data.media_id + '<br>' +
- '<a href="https://mp.weixin.qq.com/cgi-bin/draft/show?action=preview&media_id=' + data.data.media_id + '" target="_blank">预览文章</a>' +
+ '<a href="' + API_BASE + '/wechat/draft/' + encodeURIComponent(data.data.media_id) + '/preview" target="_blank" rel="noopener">预览文章</a>' +
  '</div>';
  }
  } else {

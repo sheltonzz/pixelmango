@@ -1322,10 +1322,16 @@ app.get('/api/wechat/material/:mediaId', async (req, res) => {
   const token = await getAccessToken(req.authUser);
   const response = await fetch(`https://api.weixin.qq.com/cgi-bin/material/get_material?access_token=${token}`, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ media_id:mediaId }) });
   const contentType = response.headers.get('content-type') || 'application/octet-stream';
-  const buffer = await response.buffer();
-  if (contentType.includes('application/json') || (buffer[0] === 0x7b && buffer[1] === 0x22)) {
+  const buffer = Buffer.from(await response.arrayBuffer());
+  const leadingText = buffer.subarray(0, 64).toString('utf8').trimStart();
+  if (contentType.includes('application/json') || leadingText.startsWith('{')) {
    let error; try { error = JSON.parse(buffer.toString('utf8')); } catch { error = {}; }
+   console.error('获取微信素材失败:', { mediaId, status:response.status, errcode:error.errcode, error:error.errmsg || '微信返回了错误响应' });
    return res.status(400).json({ success:false, error:error.errmsg || '获取微信素材失败', errcode:error.errcode });
+  }
+  if (!response.ok) {
+   console.error('获取微信素材失败:', { mediaId, status:response.status, contentType });
+   return res.status(502).json({ success:false, error:`微信素材接口返回 HTTP ${response.status}` });
   }
   let imageType = contentType;
   if (imageType === 'application/octet-stream' || !imageType.startsWith('image/')) {
@@ -1334,10 +1340,18 @@ app.get('/api/wechat/material/:mediaId', async (req, res) => {
    else if (buffer.slice(0, 6).toString('ascii').startsWith('GIF')) imageType = 'image/gif';
    else if (buffer.slice(0, 4).toString('ascii') === 'RIFF' && buffer.slice(8, 12).toString('ascii') === 'WEBP') imageType = 'image/webp';
   }
+  if (!imageType.startsWith('image/')) {
+   console.error('微信素材不是有效图片:', { mediaId, status:response.status, contentType, bytes:buffer.length });
+   return res.status(502).json({ success:false, error:'微信返回的素材不是有效图片' });
+  }
   res.setHeader('Content-Type', imageType);
+  res.setHeader('Content-Length', buffer.length);
   res.setHeader('Cache-Control', 'private, max-age=300');
   res.send(buffer);
- } catch (err) { res.status(500).json({ success:false, error:err.message }); }
+ } catch (err) {
+  console.error('代理微信素材异常:', req.params.mediaId, err);
+  res.status(500).json({ success:false, error:err.message });
+ }
 });
 
 app.post('/api/wechat/upload', upload.single('media'), async (req, res) => {
@@ -1447,6 +1461,42 @@ app.get('/api/wechat/diagnose', async (req, res) => {
 });
 
 // ========== 公众号草稿箱 ==========
+function escapePreviewHtml(value = '') {
+ return String(value).replace(/[&<>"']/g, char => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[char]);
+}
+
+function sanitizeDraftPreviewHtml(value = '') {
+ return String(value)
+  .replace(/<(script|style|iframe|object|embed|form|input|button|textarea|select|meta|link)\b[\s\S]*?<\/\1\s*>/gi, '')
+  .replace(/<(script|style|iframe|object|embed|form|input|button|textarea|select|meta|link)\b[^>]*\/?\s*>/gi, '')
+  .replace(/\s+on[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+  .replace(/\s+(href|src)\s*=\s*(["'])\s*javascript:[\s\S]*?\2/gi, '');
+}
+
+app.get('/api/wechat/draft/:mediaId/preview', async (req, res) => {
+ const mediaId = String(req.params.mediaId || '');
+ if (!/^[A-Za-z0-9_-]{10,256}$/.test(mediaId)) return res.status(400).type('html').send('<h1>无效的草稿 ID</h1>');
+ try {
+  const token = await getAccessToken(req.authUser);
+  const response = await fetch(`https://api.weixin.qq.com/cgi-bin/draft/get?access_token=${token}`, {
+   method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ media_id:mediaId })
+  });
+  const wxData = await response.json();
+  if (wxData.errcode) throw new Error(`${wxData.errmsg || '获取草稿失败'} (${wxData.errcode})`);
+  const article = (wxData.news_item || wxData.articles || [])[0];
+  if (!article) throw new Error('微信未返回草稿文章内容');
+  const title = escapePreviewHtml(article.title || '公众号草稿预览');
+  const author = escapePreviewHtml(article.author || '');
+  const content = sanitizeDraftPreviewHtml(article.content || '').replace(/http:\/\/mmbiz\.qpic\.cn/gi, 'https://mmbiz.qpic.cn');
+  res.setHeader('Content-Security-Policy', "default-src 'none'; img-src https: http: data:; style-src 'unsafe-inline'; font-src data: https:; base-uri 'none'; form-action 'none'");
+  res.setHeader('Cache-Control', 'no-store');
+  res.type('html').send(`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><style>*{box-sizing:border-box}body{margin:0;background:#f3f4f6;color:#1f2937;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}.page{width:min(760px,100%);min-height:100vh;margin:0 auto;padding:36px 28px 60px;background:#fff}.badge{display:inline-block;margin-bottom:14px;padding:5px 10px;border-radius:999px;background:#eef2ff;color:#3157a4;font-size:12px}.title{margin:0 0 10px;font-size:30px;line-height:1.35}.meta{margin-bottom:22px;color:#8491a3;font-size:13px}.content{font-size:16px;line-height:1.9;overflow-wrap:anywhere}.content img{max-width:100%!important;height:auto!important}.content p{max-width:100%}@media(max-width:640px){.page{padding:24px 18px 48px}.title{font-size:25px}}</style></head><body><main class="page"><span class="badge">公众号草稿预览</span><h1 class="title">${title}</h1>${author ? `<div class="meta">作者：${author}</div>` : ''}<article class="content">${content}</article></main></body></html>`);
+ } catch (err) {
+  console.error('预览公众号草稿失败:', mediaId, err);
+  res.status(502).type('html').send(`<!doctype html><meta charset="utf-8"><title>预览失败</title><div style="max-width:680px;margin:60px auto;padding:24px;font-family:sans-serif"><h1>草稿预览失败</h1><p>${escapePreviewHtml(err.message)}</p><p>请确认微信连接、IP 白名单和草稿是否仍然存在。</p></div>`);
+ }
+});
+
 app.post('/api/wechat/create-draft', async (req, res) => {
  console.log('=== 创建草稿箱 ===');
  try {
