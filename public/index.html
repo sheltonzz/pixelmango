@@ -157,7 +157,7 @@
  .trending-card-summary { font-size: 12px; color: var(--text-secondary); line-height: 1.5; }
  .trending-toolbar { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:10px; }
  .trending-card-list { display:flex;flex-direction:column;gap:0;border:1px solid var(--border);border-radius:12px;overflow:hidden;background:var(--bg-card); }
- .trending-card { display:grid;grid-template-columns:38px minmax(0,1fr) 72px;align-items:center;gap:10px;padding:5px 14px;border:0;border-bottom:1px solid var(--border);border-radius:0;background:transparent;min-height:36px; }
+ .trending-card { display:grid;grid-template-columns:38px minmax(0,1fr) 88px 150px;align-items:center;gap:10px;padding:7px 14px;border:0;border-bottom:1px solid var(--border);border-radius:0;background:transparent;min-height:50px; }
  .trending-card:last-child { border-bottom:0; }
  .trending-card:hover { background:var(--bg-card-hover);border-color:var(--border); }
  .trending-card-rank { width:auto;height:auto;border-radius:0;background:none!important;font-size:15px;font-family:Consolas,monospace;color:var(--text-muted);justify-content:flex-start; }
@@ -170,10 +170,53 @@
  .trending-card-time::before { content:'·';margin-right:8px;color:var(--text-muted); }
  .trending-card-score { display:flex;flex-direction:column;align-items:flex-end;color:var(--text-primary);font-size:19px;font-weight:800;line-height:1; }
  .trending-card-score small { color:var(--text-muted);font-size:11px;font-weight:400;margin-top:1px; }
+ .trending-mode-tabs { display:flex;gap:30px;border-bottom:1px solid var(--border);margin-bottom:22px; }
+ .trending-mode-btn { position:relative;border:0;background:transparent;color:var(--text-secondary);padding:4px 2px 12px;font-size:13px;font-weight:600;cursor:pointer; }
+ .trending-mode-btn::after { content:'';position:absolute;left:50%;right:50%;bottom:-1px;height:3px;border-radius:3px 3px 0 0;background:var(--gold);transition:left .2s ease,right .2s ease; }
+ .trending-mode-btn:hover { color:var(--text-primary); }
+ .trending-mode-btn.active { color:var(--gold);font-weight:800; }
+ .trending-mode-btn.active::after { left:0;right:0; }
+ .trending-filters { display:grid;grid-template-columns:minmax(0,1fr) 160px;gap:12px;align-items:end; }
+ .trending-source-filter { display:flex;gap:8px;flex-wrap:wrap; }
+ .trending-source-filter label { display:inline-flex;align-items:center;gap:6px;padding:8px 11px;border:1px solid var(--border);border-radius:8px;background:var(--bg-input);font-size:13px;cursor:pointer; }
+ .trending-source-filter input { width:auto;accent-color:var(--gold); }
+ .trending-card-actions { display:flex;gap:6px;justify-content:flex-end; }
+ .trending-card-actions .btn { padding:6px 9px;font-size:11px;white-space:nowrap; }
+ .trending-result-note { color:var(--text-muted);font-size:12px; }
+ .trending-result-count { color:var(--text-muted);font-size:12px;font-weight:500;letter-spacing:.01em;white-space:nowrap; }
+ .trending-card-summary { display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;margin-top:5px;font-size:13px;color:var(--text-secondary);line-height:1.5; }
+ .trending-card-summary.expanded { display:block;-webkit-line-clamp:unset;overflow:visible; }
+ .trending-summary-toggle { border:0;background:transparent;color:var(--gold);padding:3px 0 0;font-size:12px;cursor:pointer; }
+ .insight-progress { padding:22px;border:1px solid var(--border);border-radius:12px;background:var(--bg-input); }
+ .insight-progress-head { display:flex;justify-content:space-between;gap:12px;margin-bottom:12px;color:var(--text-primary);font-weight:700; }
+ .insight-progress-status.loading { padding:0;text-align:left;color:var(--text-primary); }
+ .insight-progress-status.loading::after { display:none!important;content:none!important; }
+ .insight-progress-status.loading { animation:insightTextPulse 1.15s ease-in-out infinite; }
+ @keyframes insightTextPulse { 0%,100%{opacity:1} 50%{opacity:.35} }
+ .insight-progress-track { height:7px;border-radius:999px;background:var(--border);overflow:hidden; }
+ .insight-progress-bar { height:100%;width:0;background:var(--gold);border-radius:inherit;transition:width .35s ease; }
+ .insight-progress-detail { margin-top:10px;color:var(--text-muted);font-size:12px; }
+ .insight-overview { padding:14px 16px;margin-bottom:12px;border:1px solid var(--border);border-radius:10px;background:var(--bg-input);color:var(--text-secondary);line-height:1.7; }
+ .insight-topic-list { display:grid;gap:12px; }
+ .insight-topic { border:1px solid var(--border);border-radius:12px;background:var(--bg-card);padding:16px; }
+ .insight-topic-head { display:flex;align-items:flex-start;gap:11px;margin-bottom:10px; }
+ .insight-topic-index { width:30px;height:30px;display:flex;align-items:center;justify-content:center;border-radius:8px;background:var(--gold-dim);color:var(--gold);font-weight:800;flex:none; }
+ .insight-topic h4 { margin:0;font-size:17px;color:var(--text-primary); }
+ .insight-level { margin-left:auto;font-size:11px;padding:4px 7px;border-radius:999px;background:var(--bg-input);color:var(--text-secondary); }
+ .insight-topic p { color:var(--text-secondary);line-height:1.7;margin:8px 0; }
+ .insight-facts { margin:8px 0 10px;padding-left:20px;color:var(--text-secondary);line-height:1.7; }
+ .insight-sources { display:flex;gap:7px;flex-wrap:wrap;margin-top:10px; }
+ .insight-coverage { display:flex;gap:6px;flex-wrap:wrap;margin:10px 0; }
+ .insight-coverage span { padding:3px 7px;border-radius:999px;border:1px solid var(--border);font-size:11px;color:var(--text-muted); }
+ .insight-coverage span.covered { color:var(--gold);border-color:var(--gold);background:var(--gold-dim); }
+ .insight-source { display:inline-flex;align-items:center;justify-content:space-between;gap:8px;color:var(--gold);font-size:12px;text-decoration:none;padding:4px 7px;border:1px solid var(--border);border-radius:6px; }
+ .insight-source-category { margin-left:7px;padding:2px 5px;border-radius:4px;background:var(--gold-dim);color:var(--gold);font-size:10px;white-space:nowrap; }
+ .insight-warning { color:#d08b35;font-size:12px;margin-top:8px; }
+ .insight-recommendation { margin-top:14px;padding:14px 16px;border-left:3px solid var(--gold);background:var(--gold-dim);color:var(--text-secondary);line-height:1.7; }
  .khazix-message { margin-bottom:12px; padding:12px 14px; border-radius:10px; color:var(--text-primary); line-height:1.7; }
  .khazix-message.user { background:var(--gold-dim); border:1px solid rgba(212,163,87,.25); }
  .khazix-message.ai { background:var(--bg-card-hover); border:1px solid var(--border); }
- @media (max-width:768px) { .trending-card { grid-template-columns:28px minmax(0,1fr) 52px;padding:5px 8px;gap:6px;min-height:34px}.trending-card-score{font-size:16px}.trending-card-title{font-size:15px}.trending-card-meta{font-size:12px}.trending-card-time{display:none} }
+ @media (max-width:768px) { .trending-filters{grid-template-columns:1fr}.trending-card { grid-template-columns:28px minmax(0,1fr) 58px;padding:7px 8px;gap:6px;min-height:42px}.trending-card-score{font-size:16px}.trending-card-title{font-size:15px}.trending-card-meta{font-size:12px}.trending-card-time{display:none}.trending-card-actions{grid-column:2/4;justify-content:flex-start} }
  /* 素材库网格 */
  .material-toolbar { display:flex;align-items:center;justify-content:space-between;gap:12px;margin:10px 0 12px;padding:10px 12px;background:var(--bg-input);border:1px solid var(--border);border-radius:9px; }
  .material-toolbar-copy { display:flex;flex-direction:column;line-height:1.3; }
@@ -218,17 +261,29 @@
 <div class="container">
 
 <section id="trending-panel" class="panel active">
- <div class="panel-header"><div class="title-group"><h2>热点追踪</h2><span class="en-sub">Hot · Trending</span></div><p>实时获取各平台热门话题</p></div>
- <div class="form-group"><label>搜索关键词</label><input type="text" id="trending-keyword" placeholder="输入关注的领域…"></div>
- <div class="form-group"><label>时间范围</label><select id="trending-time"><option value="day">24小时内</option><option value="week" selected>一周内</option><option value="month">一月内</option></select></div>
- <button class="btn btn-primary" onclick="searchTrending()">搜索热点</button>
- <div id="trending-result" class="result-box hidden"><div class="trending-toolbar"><div><h3>热点榜单</h3><small style="color:var(--text-muted)">按相关度实时整理</small></div><div style="display:flex;gap:8px;align-items:center"><span class="tag" id="result-count">0 条</span><button class="btn btn-sm btn-ghost" onclick="favoriteLatestCreation('trending')">收藏</button></div></div><div id="trending-content" class="result-content"></div></div>
+ <div class="panel-header"><div class="title-group"><h2>热点追踪</h2><span class="en-sub">Hot · Trending</span></div><p>搜索实时资讯，整理可创作的热点方向</p></div>
+ <div class="trending-mode-tabs"><button id="trending-search-tab" class="trending-mode-btn active" onclick="setTrendingMode('search')">关键词搜索</button><button id="trending-insight-tab" class="trending-mode-btn" onclick="setTrendingMode('insight')">AI 热点洞察</button></div>
+ <div id="trending-search-controls">
+  <div class="form-group"><label>搜索关键词</label><input type="text" id="trending-keyword" placeholder="输入关注的领域…"></div>
+  <div class="trending-filters"><div class="form-group"><label>时间范围</label><select id="trending-time"><option value="day">24小时内</option><option value="week" selected>一周内</option><option value="month">一月内</option></select></div><div class="form-group"><label>返回条数</label><select id="trending-search-limit"><option value="10" selected>10 条</option><option value="20">20 条</option><option value="30">30 条</option></select></div></div>
+  <div class="form-group"><label>内容来源（可多选）</label><div class="trending-source-filter" data-source-group="search"><label><input type="checkbox" value="all" checked>全部</label><label><input type="checkbox" value="authoritative">权威媒体</label><label><input type="checkbox" value="industry">行业报道</label><label><input type="checkbox" value="social">社交社区</label><label><input type="checkbox" value="international">海外媒体</label><label><input type="checkbox" value="research">研究资料</label></div></div>
+  <button class="btn btn-primary" onclick="searchTrending()">搜索热点</button>
+ </div>
+ <div id="trending-insight-controls" class="hidden">
+  <div class="form-group"><label>想了解的热点问题</label><textarea id="trending-insight-question" rows="3" placeholder="例如：这两天中老年退休人士比较关注哪些热门话题？"></textarea></div>
+  <div class="trending-filters"><div class="form-group"><label>时间范围</label><select id="trending-insight-time"><option value="day">24小时内</option><option value="week" selected>一周内</option><option value="month">一月内</option></select></div><div class="form-group"><label>话题方向</label><select id="trending-insight-count"><option value="3">3 个</option><option value="5" selected>5 个</option><option value="8">8 个</option></select></div></div>
+  <div class="form-group"><label>分析模式</label><select id="trending-insight-depth"><option value="quick" selected>快速模式（3次搜索，最多18条资料）</option><option value="deep">深度模式（最多5次搜索，最多35条资料）</option></select></div>
+  <div class="form-group"><label>内容来源（可多选）</label><div class="trending-source-filter" data-source-group="insight"><label><input type="checkbox" value="all" checked>全部</label><label><input type="checkbox" value="authoritative">权威媒体</label><label><input type="checkbox" value="industry">行业报道</label><label><input type="checkbox" value="social">社交社区</label><label><input type="checkbox" value="international">海外媒体</label><label><input type="checkbox" value="research">研究资料</label></div></div>
+  <button id="generate-insight-btn" class="btn btn-primary" onclick="generateTrendingInsight()">生成热点洞察</button>
+ </div>
+ <div id="trending-result" class="result-box hidden"><div class="trending-toolbar"><div><h3 id="trending-result-title">热点搜索结果</h3><small id="trending-result-note" class="trending-result-note">按匹配度实时整理</small></div><div style="display:flex;gap:10px;align-items:center"><span class="trending-result-count" id="result-count">0 条</span><button class="btn btn-sm btn-ghost" onclick="favoriteCurrentTrending()">收藏</button></div></div><div id="trending-content" class="result-content"></div></div>
 </section>
 
 <section id="write-panel" class="panel">
  <div class="panel-header"><div class="title-group"><h2>AI 写作</h2><span class="en-sub">Write · Generate</span></div><p>输入主题，AI 为你生成文章</p></div>
  <div class="form-group"><label>文章类型</label><select id="article-type" onchange="toggleArticleType()"><option value="topic_gen">选题生成</option><option value="opinion">通用模板</option><option value="opinion_khazix">观点评论</option><option value="event">活动发布</option></select></div>
  <div class="form-group" id="article-topic-group"><label id="article-topic-label">文章主题</label><input type="text" id="article-topic" placeholder="例如：AI 技术发展趋势"></div>
+ <div class="form-group" id="article-reference-group"><label>参考资料 <span style="color:var(--text-muted);font-weight:400">（选填）</span></label><textarea id="article-reference" rows="4" placeholder="可粘贴摘要、事实、数据和来源链接，AI 将以此作为写作参考"></textarea></div>
 
  <!-- 卡兹克风格写作面板 -->
  <div id="khazix-panel" class="form-group" style="display:none; margin-top: 20px; border: 1px solid var(--border); border-radius: 12px; padding: 20px; background: var(--bg-card); box-shadow: var(--shadow-sm);">
@@ -268,14 +323,15 @@
  <div id="event-fields" class="form-group" style="display:none;">
  <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
  <div>
- <label>活动时间</label>
- <input type="text" id="event-time" placeholder="例如：2024年5月20日 14:00">
+ <label>开始日期时间</label>
+ <input type="datetime-local" id="event-start-time">
  </div>
  <div>
- <label>活动地点</label>
- <input type="text" id="event-location" placeholder="例如：北京市朝阳区某某公园">
+ <label>结束日期时间</label>
+ <input type="datetime-local" id="event-end-time">
  </div>
  </div>
+ <div style="margin-top:10px;"><label>活动地点</label><input type="text" id="event-location" placeholder="例如：北京市朝阳区某某公园"></div>
  <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px;">
  <div>
  <label>活动价格</label>
@@ -285,17 +341,6 @@
  <label>面向人群</label>
  <input type="text" id="event-target" placeholder="例如：职场人士、大学生">
  </div>
- </div>
- <div style="margin-top:15px;">
- <label>活动流程（可选）</label>
- <div id="schedule-container">
- <div class="schedule-item" style="display:grid;grid-template-columns:1fr 1fr auto;gap:10px;margin-bottom:10px;">
- <input type="text" class="schedule-time" placeholder="时间，如 14:00-14:30" style="background:var(--bg-input);border:1px solid var(--border);border-radius:6px;padding:8px;color:var(--text-primary);">
- <input type="text" class="schedule-content" placeholder="环节内容，如 签到" style="background:var(--bg-input);border:1px solid var(--border);border-radius:6px;padding:8px;color:var(--text-primary);">
- <button type="button" class="btn btn-sm" onclick="removeScheduleItem(this)" style="background:var(--bg-input);color:var(--text-secondary);">✕</button>
- </div>
- </div>
- <button type="button" class="btn btn-sm" onclick="addScheduleItem()">+ 添加环节</button>
  </div>
  <div style="margin-top:18px;">
  <button type="button" class="btn btn-primary" id="event-highlights-generate-btn" onclick="generateEventHighlights()">生成活动亮点</button>
@@ -329,7 +374,7 @@
  <button class="btn btn-primary" onclick="reviseArticle()">开始改写</button>
  
  <div id="revise-result" class="result-box hidden">
- <div class="result-header"><h3>改写结果</h3><div style="display:flex;gap:8px"><button class="btn btn-sm btn-ghost" onclick="favoriteLatestCreation('revise')">收藏</button><button class="btn btn-sm btn-ghost" onclick="copyReviseResult()">复制</button></div></div>
+ <div class="result-header"><h3>改写结果</h3><div style="display:flex;gap:8px"><button class="btn btn-sm btn-primary" onclick="useReviseForFormat()">用作排版</button><button class="btn btn-sm btn-ghost" onclick="favoriteLatestCreation('revise')">收藏</button><button class="btn btn-sm btn-ghost" onclick="copyReviseResult()">复制</button></div></div>
  <div id="revise-output" class="result-content"></div>
 </div>
 </section>
@@ -425,17 +470,17 @@
  </div>
  <div class="form-group">
  <label>生成风格</label>
- <select id="image-style" onchange="resetPromptSelection()" style="width:100%;padding:8px;background:var(--bg-input);border:1px solid var(--border);border-radius:6px;color:var(--text-primary);">
+ <select id="image-style" style="width:100%;padding:8px;background:var(--bg-input);border:1px solid var(--border);border-radius:6px;color:var(--text-primary);">
  <option value="">请先选择生成风格</option>
  </select>
  </div>
  <div style="display:flex;gap:10px;">
  <button class="btn btn-primary" onclick="generatePrompts()">生成提示词</button>
- <button class="btn btn-ghost" onclick="resetImageGeneration()">重新生成</button>
+ <button class="btn btn-ghost" onclick="generatePrompts()">重新生成提示词</button>
  </div>
  <div id="prompt-selection" style="display:none;margin-top:20px;">
  <div class="form-group">
- <label>选择提示词</label>
+ <label>选择并编辑提示词</label>
  <div id="prompt-options"></div>
  </div>
  <button class="btn btn-primary" onclick="generateImageWithStyle()">生成图片</button>
@@ -464,6 +509,7 @@
  <div class="material-toolbar"><div class="material-toolbar-copy"><strong>公众号素材库</strong><small>选择一张永久图片作为封面</small></div><button type="button" class="btn btn-sm" onclick="loadMaterials(true)">↻ 刷新</button></div>
  </div>
  <div id="material-list" class="material-grid"></div>
+ <div id="material-load-more-wrap" style="display:none;text-align:center;margin:12px 0"><button id="material-load-more-btn" type="button" class="btn btn-sm btn-ghost" onclick="loadMoreMaterials()">加载更多</button><div id="material-page-info" style="margin-top:6px;color:var(--text-muted);font-size:12px"></div></div>
  <div id="selected-cover" class="selected-cover" style="display:none;">
  <img id="selected-cover-img" src="" alt="选中的封面">
  <p>已选择封面</p>
@@ -519,6 +565,6 @@ const panels={trending:document.getElementById('trending-panel'),write:document.
 navItems.forEach(item=>{item.addEventListener('click',function(){const tab=this.dataset.tab;navItems.forEach(n=>n.classList.remove('active'));this.classList.add('active');Object.keys(panels).forEach(k=>panels[k].classList.toggle('active',k===tab));if(tab==='publish'&&window.loadMaterials)window.loadMaterials(true);if(tab==='creations'&&window.loadCreationRecords)window.loadCreationRecords();})});
 </script>
 <script src="js/poster-renderer.js?v=202608181430"></script>
-<script src="js/app.js?v=202608251150"></script>
+<script src="js/app.js?v=202608270035"></script>
 </body>
 </html>

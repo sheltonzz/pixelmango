@@ -1,0 +1,49 @@
+{
+  "authoritative": {
+    "label": "权威媒体",
+    "domains": [
+      "gov.cn", "people.com.cn", "news.cn", "cctv.com", "cnr.cn",
+      "china.com.cn", "chinanews.com.cn", "gmw.cn", "ce.cn", "legaldaily.com.cn",
+      "stats.gov.cn", "data.stats.gov.cn", "miit.gov.cn", "ndrc.gov.cn", "mofcom.gov.cn",
+      "pbc.gov.cn", "nhc.gov.cn", "moe.gov.cn", "samr.gov.cn", "cac.gov.cn",
+      "chinadaily.com.cn", "thepaper.cn", "bjnews.com.cn", "nfnews.com", "infzm.com",
+      "chinanewsweek.com", "xinhuanet.com", "guancha.cn"
+    ]
+  },
+  "industry": {
+    "label": "行业报道",
+    "domains": [
+      "36kr.com", "huxiu.com", "geekpark.net", "ithome.com", "pingwest.com",
+      "jiemian.com", "caixin.com", "yicai.com", "cls.cn", "stcn.com",
+      "donews.com", "leiphone.com", "infoq.cn", "csdn.net", "jiqizhixin.com",
+      "qbitai.com", "tmtpost.com", "latepost.com", "aibase.com", "oschina.net",
+      "equalocean.com", "cs.com.cn", "zqrb.cn", "cnstock.com", "21jingji.com",
+      "eeo.com.cn", "cb.com.cn", "chinaventure.com.cn", "cyzone.cn"
+    ]
+  },
+  "social": {
+    "label": "社交社区",
+    "domains": [
+      "weibo.com", "s.weibo.com", "zhihu.com", "bilibili.com", "douban.com",
+      "xiaohongshu.com", "toutiao.com", "mp.weixin.qq.com", "v2ex.com", "juejin.cn",
+      "segmentfault.com", "reddit.com", "x.com", "linkedin.com"
+    ]
+  },
+  "international": {
+    "label": "海外媒体",
+    "domains": [
+      "reuters.com", "apnews.com", "bbc.com", "cnn.com", "nytimes.com",
+      "theguardian.com", "bloomberg.com", "ft.com", "wsj.com", "cnbc.com",
+      "techcrunch.com", "theverge.com", "wired.com", "technologyreview.com",
+      "arstechnica.com", "restofworld.org", "asia.nikkei.com", "axios.com",
+      "politico.com", "venturebeat.com", "forbes.com", "fortune.com", "businessinsider.com"
+    ]
+  },
+  "research": {
+    "label": "研究资料",
+    "domains": [
+      "arxiv.org", "nature.com", "science.org", "acm.org", "ieee.org",
+      "paperswithcode.com", "huggingface.co"
+    ]
+  }
+}

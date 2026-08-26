@@ -61,13 +61,13 @@ function restorePosterCanvas(record) {
  document.getElementById('poster-result')?.classList.remove('hidden');
 }
 async function restoreLatestCreations(latest) {
- const trending=latest.trending;
- if (trending) {
- document.getElementById('trending-keyword').value=trending.input?.keyword||'';
- document.getElementById('trending-time').value=trending.options?.timeRange||'week';
- document.getElementById('trending-result')?.classList.remove('hidden');
- renderTrendingList(trending.output?.results||[],trending.output?.method);
- }
+ const legacyTrending=latest.trending;
+ const trendingSearch=latest.trending_search || (legacyTrending?.options?.mode !== 'insight' ? legacyTrending : null);
+ const trendingInsight=latest.trending_insight || (legacyTrending?.options?.mode === 'insight' ? legacyTrending : null);
+ if (trendingSearch) restoreTrendingSearchRecord(trendingSearch, false);
+ if (trendingInsight) restoreTrendingInsightRecord(trendingInsight, false);
+ const newestTrending=[trendingSearch,trendingInsight].filter(Boolean).sort((a,b)=>new Date(b.updatedAt||0)-new Date(a.updatedAt||0))[0];
+ if (newestTrending) setTrendingMode(newestTrending.options?.mode === 'insight' ? 'insight' : 'search');
  const revise=latest.revise;
  if (revise) {
  document.getElementById('revise-input').value=revise.input?.content||'';
@@ -119,7 +119,7 @@ async function favoriteLatestCreation(type) {
  alert('已添加到创作记录');
  } catch (error) { alert('收藏失败：' + error.message); }
 }
-function creationTypeName(type) { return ({ writing:'AI写作', trending:'热点追踪', revise:'风格改写', format:'排版助手', image:'AI生图', poster:'AI海报' })[type] || type; }
+function creationTypeName(type) { return ({ writing:'AI写作', trending:'热点追踪', trending_search:'关键词搜索', trending_insight:'AI热点洞察', revise:'风格改写', format:'排版助手', image:'AI生图', poster:'AI海报' })[type] || type; }
 async function loadCreationRecords() {
  const container = document.getElementById('creation-records');
  if (!container) return;
@@ -143,9 +143,11 @@ function restoreCreationRecord(id) {
  if (record.type === 'writing') {
  openPanel('write');
  document.getElementById('article-topic').value = record.input?.topic || '';
+ document.getElementById('article-reference').value = record.input?.reference || '';
  document.getElementById('article-type').value = record.options?.articleType || 'opinion'; toggleArticleType();
  if (record.options?.articleType === 'event') {
- document.getElementById('event-time').value = record.input?.time || '';
+ document.getElementById('event-start-time').value = record.input?.startTime || '';
+ document.getElementById('event-end-time').value = record.input?.endTime || '';
  document.getElementById('event-location').value = record.input?.location || '';
  document.getElementById('event-price').value = record.input?.price || '';
  document.getElementById('event-target').value = record.input?.target || '';
@@ -153,8 +155,11 @@ function restoreCreationRecord(id) {
  }
  document.getElementById('article-content').innerHTML = record.output?.html || '';
  document.getElementById('article-result').classList.remove('hidden');
- } else if (record.type === 'trending') {
- openPanel('trending'); document.getElementById('trending-keyword').value = record.input?.keyword || ''; document.getElementById('trending-time').value = record.options?.timeRange || 'week'; document.getElementById('trending-result').classList.remove('hidden'); renderTrendingList(record.output?.results || [], record.output?.method);
+ } else if (['trending','trending_search','trending_insight'].includes(record.type)) {
+ openPanel('trending');
+ const mode=record.type==='trending_insight'||record.options?.mode==='insight'?'insight':'search';
+ if(mode==='insight')restoreTrendingInsightRecord(record,false);else restoreTrendingSearchRecord(record,false);
+ setTrendingMode(mode);
  } else if (record.type === 'revise') {
  openPanel('revise'); document.getElementById('revise-input').value = record.input?.content || ''; document.getElementById('revise-style').value = record.options?.style || 'humanize'; toggleReviseStyle(); document.getElementById('revise-output').innerHTML = record.output?.content || ''; document.getElementById('revise-result').classList.remove('hidden');
  } else if (record.type === 'format') {
@@ -185,9 +190,18 @@ async function deleteCreationRecord(id) {
 // 已移除，改为在 DOMContentLoaded 中统一处理
 
 let selectedMaterial = null;
+let materialOffset = 0;
+let materialTotal = 0;
+let materialLoading = false;
+const MATERIAL_PAGE_SIZE = 20;
 let currentSelectedTitle = null;
 let currentEventInfo = null;
 let khazixSessionId = null;
+let currentTrendingMode = 'search';
+let currentTrendingResults = [];
+let currentTrendingInsight = null;
+let hasTrendingSearchResult = false;
+let hasTrendingInsightResult = false;
 
 // 设置管理（保存到 localStorage + 后端）
 const SETTINGS_KEY = 'wechat_assistant_settings';
@@ -496,6 +510,7 @@ function toggleArticleType() {
  const khazixPanel = document.getElementById('khazix-panel');
  const generateBtn = document.getElementById('generate-btn');
  const topicGroup = document.getElementById('article-topic-group');
+ const referenceGroup = document.getElementById('article-reference-group');
  const articleResult = document.getElementById('article-result');
  const titleSelection = document.getElementById('title-selection');
  const topicLabel = document.getElementById('article-topic-label');
@@ -513,6 +528,7 @@ function toggleArticleType() {
  if (generateBtn) generateBtn.style.display = 'none';
  } else if (type === 'opinion_khazix') {
  if (topicGroup) topicGroup.style.display = 'none';
+ if (referenceGroup) referenceGroup.style.display = 'none';
  if (eventFields) eventFields.style.display = 'none';
  if (khazixPanel) khazixPanel.style.display = 'block';
  if (generateBtn) generateBtn.style.display = 'none';
@@ -520,6 +536,7 @@ function toggleArticleType() {
  if (titleSelection) titleSelection.classList.add('hidden');
  } else {
  if (topicGroup) topicGroup.style.display = 'block';
+ if (referenceGroup) referenceGroup.style.display = 'block';
  if (eventFields) eventFields.style.display = 'none';
  if (khazixPanel) khazixPanel.style.display = 'none';
  if (generateBtn) generateBtn.style.display = 'inline-block';
@@ -527,6 +544,7 @@ function toggleArticleType() {
  if (generateBtn && type !== 'opinion_khazix') {
  generateBtn.textContent = type === 'topic_gen' ? '生成选题' : (type === 'event' ? '生成活动亮点' : '生成文章');
  }
+ if (type === 'event' && referenceGroup) referenceGroup.style.display = 'block';
 }
 
 // ★ 改动 5：移除 window.onload，改为在 DOMContentLoaded 中统一初始化
@@ -719,16 +737,26 @@ function khazixRestart() {
 // ==================== 素材库 ====================
 
 // 加载素材库
-async function loadMaterials(force = false) {
+async function loadMaterials(force = false, append = false) {
  const container = document.getElementById('material-list');
  if (!container) return;
+ if (materialLoading) return;
+ materialLoading = true;
+ const loadMoreButton = document.getElementById('material-load-more-btn');
+ if (loadMoreButton) { loadMoreButton.disabled = true; loadMoreButton.textContent = '加载中…'; }
 
- container.innerHTML = '<div class="loading">加载素材库...</div>';
+ if (!append) {
+  materialOffset = 0;
+  materialTotal = 0;
+  container.innerHTML = '<div class="loading">加载素材库...</div>';
+ }
 
  try {
- const response = await apiFetch(API_BASE + '/wechat/materials' + (force ? '?t=' + Date.now() : ''), { cache: 'no-store' });
+ const params = new URLSearchParams({ offset:String(materialOffset), count:String(MATERIAL_PAGE_SIZE) });
+ if (force) params.set('t', String(Date.now()));
+ const response = await apiFetch(API_BASE + '/wechat/materials?' + params.toString(), { cache: 'no-store' });
  if (!response.ok) {
- container.innerHTML = '<div class="message message-error">加载失败：服务器错误 ' + response.status + '</div>';
+ if (!append) container.innerHTML = '<div class="message message-error">加载失败：服务器错误 ' + response.status + '</div>';
  return;
  }
  const data = await response.json();
@@ -741,13 +769,29 @@ async function loadMaterials(force = false) {
  '<img src="' + proxyUrl + '" alt="' + escapeHtml(img.name) + '" loading="lazy">' +
  '<span>' + escapeHtml(img.name) + '</span></div>';
  });
- container.innerHTML = html;
+ if (append) container.insertAdjacentHTML('beforeend', html);
+ else container.innerHTML = html;
+ materialOffset += data.data.images.length;
+ materialTotal = Number(data.data.total_count) || materialOffset;
  } else {
- container.innerHTML = '<div class="message">素材库为空，请先在公众号后台上传图片</div>';
+ if (!append) container.innerHTML = '<div class="message">素材库为空，请先在公众号后台上传图片</div>';
+ materialTotal = Number(data.data?.total_count) || materialOffset;
  }
  } catch (err) {
- container.innerHTML = '<div class="message message-error">加载失败：' + err.message + '</div>';
+ if (!append) container.innerHTML = '<div class="message message-error">加载失败：' + err.message + '</div>';
+ } finally {
+ materialLoading = false;
+ const wrap = document.getElementById('material-load-more-wrap');
+ const pageInfo = document.getElementById('material-page-info');
+ const hasMore = materialOffset < materialTotal;
+ if (wrap) wrap.style.display = materialTotal > 0 ? 'block' : 'none';
+ if (loadMoreButton) { loadMoreButton.disabled = !hasMore; loadMoreButton.textContent = hasMore ? '加载更多' : '已加载全部'; }
+ if (pageInfo) pageInfo.textContent = materialTotal > 0 ? `已显示 ${materialOffset} / ${materialTotal} 张` : '';
  }
+}
+
+function loadMoreMaterials() {
+ return loadMaterials(false, true);
 }
 
 // 选择封面图
@@ -865,13 +909,14 @@ let saveTimeout = null;
 function saveDraft() {
  const draft = {
  topic: document.getElementById('article-topic')?.value || '',
+ reference: document.getElementById('article-reference')?.value || '',
  type: document.getElementById('article-type')?.value || 'opinion',
- eventTime: document.getElementById('event-time')?.value || '',
+ eventStartTime: document.getElementById('event-start-time')?.value || '',
+ eventEndTime: document.getElementById('event-end-time')?.value || '',
  eventLocation: document.getElementById('event-location')?.value || '',
  eventPrice: document.getElementById('event-price')?.value || '',
  eventTarget: document.getElementById('event-target')?.value || '',
  eventHighlights: getConfirmedEventHighlights(),
- schedule: getScheduleData(),
  output: document.getElementById('article-content')?.innerHTML || '',
  savedAt: new Date().toISOString()
  };
@@ -889,13 +934,13 @@ function loadDraft() {
  if (document.getElementById('article-topic')) {
  document.getElementById('article-topic').value = draft.topic || '';
  }
+ if (document.getElementById('article-reference')) document.getElementById('article-reference').value = draft.reference || '';
  if (document.getElementById('article-type')) {
  document.getElementById('article-type').value = draft.type || 'opinion';
  toggleArticleType();
  }
- if (document.getElementById('event-time')) {
- document.getElementById('event-time').value = draft.eventTime || '';
- }
+ if (document.getElementById('event-start-time')) document.getElementById('event-start-time').value = draft.eventStartTime || '';
+ if (document.getElementById('event-end-time')) document.getElementById('event-end-time').value = draft.eventEndTime || '';
  if (document.getElementById('event-location')) {
  document.getElementById('event-location').value = draft.eventLocation || '';
  }
@@ -952,7 +997,7 @@ function clearDraft() {
 
 // 输入监听 - 防抖保存
 function setupAutoSave() {
- const inputs = ['article-topic', 'article-type', 'event-time', 'event-location', 'event-price', 'event-target'];
+ const inputs = ['article-topic', 'article-reference', 'article-type', 'event-start-time', 'event-end-time', 'event-location', 'event-price', 'event-target'];
 
  inputs.forEach(id => {
  const el = document.getElementById(id);
@@ -989,14 +1034,19 @@ function setupAutoSave() {
 
 function getEventFormInfo() {
  const topic = document.getElementById('article-topic')?.value.trim() || '';
+ const startTime = document.getElementById('event-start-time')?.value || '';
+ const endTime = document.getElementById('event-end-time')?.value || '';
+ const formatDateTime = value => value ? new Date(value).toLocaleString('zh-CN',{year:'numeric',month:'long',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false}) : '';
  return {
  topic,
  title: topic,
- time: document.getElementById('event-time')?.value.trim() || '',
+ startTime,
+ endTime,
+ time: startTime && endTime ? `${formatDateTime(startTime)}至${formatDateTime(endTime)}` : '',
  location: document.getElementById('event-location')?.value.trim() || '',
  price: document.getElementById('event-price')?.value.trim() || '免费',
  target: document.getElementById('event-target')?.value.trim() || '',
- schedule: getScheduleData()
+ schedule: []
  };
 }
 
@@ -1040,8 +1090,10 @@ function getConfirmedEventHighlights() {
 
 async function generateEventHighlights() {
  const eventInfo = getEventFormInfo();
+ const reference = document.getElementById('article-reference')?.value.trim() || '';
  if (!eventInfo.topic) return alert('请输入文章主题');
- if (!eventInfo.time || !eventInfo.location) return alert('请填写活动时间和活动地点');
+ if (!eventInfo.startTime || !eventInfo.endTime || !eventInfo.location) return alert('请选择活动开始、结束日期时间并填写活动地点');
+ if (new Date(eventInfo.endTime) <= new Date(eventInfo.startTime)) return alert('结束日期时间必须晚于开始日期时间');
  const editor = document.getElementById('event-highlights-editor');
  const list = document.getElementById('event-highlights-list');
  const btn = document.getElementById('event-highlights-generate-btn');
@@ -1049,7 +1101,7 @@ async function generateEventHighlights() {
  if (list) list.innerHTML = '<div class="loading">AI 正在生成活动亮点，请稍候...</div>';
  if (btn) { btn.disabled = true; btn.textContent = '生成中...'; }
  try {
- const response = await apiFetch(API_BASE + '/ai/write', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ topic:eventInfo.topic, type:'event_highlights', eventInfo }) });
+ const response = await apiFetch(API_BASE + '/ai/write', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ topic:eventInfo.topic, type:'event_highlights', eventInfo, reference }) });
  const data = await response.json();
  if (!data.success) throw new Error(data.error || '生成亮点失败');
  const highlights = Array.isArray(data.data?.highlights) ? data.data.highlights : [];
@@ -1067,6 +1119,7 @@ async function confirmEventHighlights() {
  const highlights = getConfirmedEventHighlights();
  if (highlights.length < 3) return alert('请至少保留3个活动亮点');
  const eventInfo = { ...getEventFormInfo(), highlights };
+ const reference = document.getElementById('article-reference')?.value.trim() || '';
  const contentDiv = document.getElementById('article-content');
  const resultBox = document.getElementById('article-result');
  const wordCountSpan = document.getElementById('word-count');
@@ -1075,14 +1128,14 @@ async function confirmEventHighlights() {
  if (contentDiv) contentDiv.innerHTML = '<div class="loading">AI 正在生成文章，请稍候...</div>';
  if (btn) { btn.disabled = true; btn.textContent = '生成中...'; }
  try {
- const response = await apiFetch(API_BASE + '/ai/write', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ topic:eventInfo.topic, type:'event', eventInfo }) });
+ const response = await apiFetch(API_BASE + '/ai/write', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ topic:eventInfo.topic, type:'event', eventInfo, reference }) });
  const data = await response.json();
  if (!data.success) throw new Error(data.error || '生成文章失败');
  if (contentDiv) contentDiv.innerHTML = data.data.content;
  const count = (contentDiv?.innerText || '').replace(/\s/g, '').length;
  if (wordCountSpan) wordCountSpan.textContent = `（${count}字）`;
  currentEventInfo = eventInfo; saveDraft();
- await saveLatestCreation('writing', eventInfo.topic || '活动发布', eventInfo, { articleType:'event' }, { html:data.data.content });
+ await saveLatestCreation('writing', eventInfo.topic || '活动发布', { ...eventInfo, reference }, { articleType:'event' }, { html:data.data.content });
  } catch (error) {
  if (contentDiv) contentDiv.innerHTML = `<div class="message message-error">生成失败：${escapeHtml(error.message)}</div>`;
  } finally {
@@ -1095,6 +1148,7 @@ async function generateArticle() {
  console.log('🟢 generateArticle 被调用（真实API版）');
  try {
  const topic = document.getElementById('article-topic')?.value.trim();
+ const reference = document.getElementById('article-reference')?.value.trim() || '';
  const type = document.getElementById('article-type')?.value || 'opinion';
  console.log('📝 主题:', topic, '类型:', type);
 
@@ -1127,11 +1181,12 @@ async function generateArticle() {
  // 获取活动信息（仅当类型为 event 时）
  let eventInfo = null;
  if (type === 'event') {
- const eventTime = document.getElementById('event-time')?.value.trim();
+ const eventInfoFromForm = getEventFormInfo();
+ const eventTime = eventInfoFromForm.time;
  const eventLocation = document.getElementById('event-location')?.value.trim();
  const eventPrice = document.getElementById('event-price')?.value.trim();
  const eventTarget = document.getElementById('event-target')?.value.trim();
- const schedule = getScheduleData();
+ const schedule = [];
 
  if (!eventTime || !eventLocation) {
  alert('请填写活动时间和活动地点');
@@ -1163,7 +1218,7 @@ async function generateArticle() {
  const response = await apiFetch(API_BASE + '/ai/write', {
  method: 'POST',
  headers: { 'Content-Type': 'application/json' },
- body: JSON.stringify({ topic, type, eventInfo })
+ body: JSON.stringify({ topic, type, eventInfo, reference })
  });
  console.log('📥 响应状态码:', response.status);
 
@@ -1176,7 +1231,7 @@ async function generateArticle() {
  const count = text.replace(/\s/g, '').length;
  if (wordCountSpan) wordCountSpan.textContent = `（${count}字）`;
  saveDraft();
- await saveLatestCreation('writing', topic || (type === 'topic_gen' ? '选题生成' : 'AI写作'), { topic }, { articleType:type }, { html:data.data.content, topics:data.data.topics || [] });
+ await saveLatestCreation('writing', topic || (type === 'topic_gen' ? '选题生成' : 'AI写作'), { topic, reference }, { articleType:type }, { html:data.data.content, topics:data.data.topics || [] });
  if (type === 'event') currentEventInfo = eventInfo;
  } else {
  contentDiv.innerHTML = `<div class="message message-error">❌ 生成失败：${data.error || '未知错误'}</div>`;
@@ -1194,11 +1249,12 @@ async function generateArticle() {
 }
 async function generateArticleWithTitle(selectedTitle) {
  const topic = document.getElementById('article-topic').value.trim();
- const eventTime = document.getElementById('event-time').value.trim();
+ const eventInfoFromForm = getEventFormInfo();
+ const eventTime = eventInfoFromForm.time;
  const eventLocation = document.getElementById('event-location').value.trim();
  const eventPrice = document.getElementById('event-price').value.trim();
  const eventTarget = document.getElementById('event-target').value.trim();
- const schedule = getScheduleData();
+ const schedule = [];
 
  const contentDiv = document.getElementById('article-content');
  const wordCountSpan = document.getElementById('word-count');
@@ -1208,6 +1264,8 @@ async function generateArticleWithTitle(selectedTitle) {
  topic: topic,
  title: selectedTitle,
  time: eventTime,
+ startTime:eventInfoFromForm.startTime,
+ endTime:eventInfoFromForm.endTime,
  location: eventLocation,
  price: eventPrice || '免费',
  target: eventTarget,
@@ -1300,14 +1358,75 @@ function fallbackCopy(text) {
  });
 }
 
+function restoreTrendingSearchRecord(record, render = true) {
+ document.getElementById('trending-keyword').value=record.input?.keyword||'';
+ document.getElementById('trending-time').value=record.options?.timeRange||'week';
+ if(record.options?.limit)document.getElementById('trending-search-limit').value=String(record.options.limit);
+ setTrendingSourceSelection('search',record.options?.sources);
+ currentTrendingResults=Array.isArray(record.output?.results)?record.output.results:[];
+ hasTrendingSearchResult=true;
+ if(render)renderTrendingList(currentTrendingResults,record.output?.method);
+}
+
+function restoreTrendingInsightRecord(record, render = true) {
+ document.getElementById('trending-insight-question').value=record.input?.question||'';
+ document.getElementById('trending-insight-time').value=record.options?.timeRange||'week';
+ if(record.options?.topicCount)document.getElementById('trending-insight-count').value=String(record.options.topicCount);
+ if(document.getElementById('trending-insight-depth'))document.getElementById('trending-insight-depth').value=record.options?.analysisMode==='deep'?'deep':'quick';
+ setTrendingSourceSelection('insight',record.options?.sources);
+ currentTrendingInsight=record.output||{};
+ hasTrendingInsightResult=true;
+ if(render)renderTrendingInsight(currentTrendingInsight);
+}
+
+function setTrendingMode(mode, restoreResult = true) {
+ currentTrendingMode = mode === 'insight' ? 'insight' : 'search';
+ document.getElementById('trending-search-tab')?.classList.toggle('active', currentTrendingMode === 'search');
+ document.getElementById('trending-insight-tab')?.classList.toggle('active', currentTrendingMode === 'insight');
+ document.getElementById('trending-search-controls')?.classList.toggle('hidden', currentTrendingMode !== 'search');
+ document.getElementById('trending-insight-controls')?.classList.toggle('hidden', currentTrendingMode !== 'insight');
+ if (!restoreResult) return;
+ const resultBox=document.getElementById('trending-result');
+ if(currentTrendingMode==='search'&&hasTrendingSearchResult){resultBox?.classList.remove('hidden');renderTrendingList(currentTrendingResults);}
+ else if(currentTrendingMode==='insight'&&hasTrendingInsightResult){resultBox?.classList.remove('hidden');renderTrendingInsight(currentTrendingInsight||{});}
+ else resultBox?.classList.add('hidden');
+}
+
+function favoriteCurrentTrending(){return favoriteLatestCreation(currentTrendingMode==='insight'?'trending_insight':'trending_search');}
+
+function getSelectedTrendingSources(group) {
+ const checked = [...document.querySelectorAll(`.trending-source-filter[data-source-group="${group}"] input:checked`)].map(input => input.value);
+ return !checked.length || checked.includes('all') ? ['all'] : checked;
+}
+
+function setTrendingSourceSelection(group, values) {
+ const selected=new Set(Array.isArray(values)&&values.length?values:['all']);
+ document.querySelectorAll(`.trending-source-filter[data-source-group="${group}"] input`).forEach(input=>{input.checked=selected.has(input.value);});
+}
+
+function initTrendingSourceFilters() {
+ document.querySelectorAll('.trending-source-filter').forEach(container => {
+  container.addEventListener('change', event => {
+   const inputs = [...container.querySelectorAll('input')];
+   const all = inputs.find(input => input.value === 'all');
+   if (event.target.value === 'all' && event.target.checked) inputs.forEach(input => { if (input !== all) input.checked=false; });
+   else if (event.target.value !== 'all' && event.target.checked && all) all.checked=false;
+   if (!inputs.some(input => input.checked) && all) all.checked=true;
+  });
+ });
+}
+
 // 搜索热点
 async function searchTrending() {
  const keyword = document.getElementById('trending-keyword').value.trim();
  const time = document.getElementById('trending-time').value;
+ const limit = Number(document.getElementById('trending-search-limit')?.value || 10);
+ const sources = getSelectedTrendingSources('search');
 
  const resultBox = document.getElementById('trending-result');
  const contentDiv = document.getElementById('trending-content');
 
+ if (!keyword) { alert('请输入搜索关键词'); return; }
  if (resultBox) resultBox.classList.remove('hidden');
  if (contentDiv) contentDiv.innerHTML = '<div class="loading">搜索热点中</div>';
 
@@ -1315,14 +1434,14 @@ async function searchTrending() {
  const response = await apiFetch(API_BASE + '/trending/search', {
  method: 'POST',
  headers: { 'Content-Type': 'application/json' },
- body: JSON.stringify({ keyword, timeRange: time })
+ body: JSON.stringify({ keyword, timeRange: time, limit, sources })
  });
 
  const data = await response.json();
 
  if (data.success) {
- renderTrendingList(data.data.results, data.data.method);
- await saveLatestCreation('trending', keyword || '热点追踪', { keyword }, { timeRange:time }, { results:data.data.results || [], method:data.data.method || '' });
+ renderTrendingList(data.data.results, data.data.method, data.data);
+ await saveLatestCreation('trending_search', keyword, { keyword }, { mode:'search', timeRange:time, limit, sources }, { results:data.data.results || [], method:data.data.method || '' });
  } else {
  if (contentDiv) contentDiv.innerHTML = '<div class="message message-error">搜索失败：' + data.error + '</div>';
  }
@@ -1332,10 +1451,16 @@ async function searchTrending() {
 }
 
 // 渲染热点列表
-function renderTrendingList(results, method = 'Tavily') {
+function renderTrendingList(results, method = 'Tavily', meta = {}) {
  const contentDiv = document.getElementById('trending-content');
  const countLabel = document.getElementById('result-count');
+ const titleLabel = document.getElementById('trending-result-title');
+ const noteLabel = document.getElementById('trending-result-note');
  if (!contentDiv) return;
+ currentTrendingResults = Array.isArray(results) ? results : [];
+ hasTrendingSearchResult = true;
+ if (titleLabel) titleLabel.textContent = '热点搜索结果';
+ if (noteLabel) noteLabel.textContent = '按匹配度实时整理';
 
  if (!results || results.length === 0) {
  contentDiv.innerHTML = '<div class="message">暂无热点内容</div>';
@@ -1352,8 +1477,11 @@ function renderTrendingList(results, method = 'Tavily') {
  const title = escapeHtml(item.title || '无标题');
  const source = escapeHtml(item.source || '未知来源');
  const score = item.score ? Math.round(item.score * 100) : 0;
- const time = escapeHtml(formatTrendingTime(item.date));
- const url = item.url || '#';
+ const time = escapeHtml((item.dateKind==='modified'?'更新于 ':'') + formatTrendingTime(item.date,item.timeConfidence));
+ const url = safeExternalUrl(item.url);
+ const summaryText = item.summary || item.content || '暂无摘要';
+ const summary = escapeHtml(summaryText);
+ const canExpandSummary = summaryText.length > 80;
 
  // 序号颜色：前3名用不同颜色
  const rankClass = index === 0 ? 'rank-1' : index === 1 ? 'rank-2' : index === 2 ? 'rank-3' : '';
@@ -1362,13 +1490,16 @@ function renderTrendingList(results, method = 'Tavily') {
  <div class="trending-card">
  <div class="trending-card-rank ${rankClass}">${String(index + 1).padStart(2, '0')}</div>
  <div class="trending-card-body">
- <a href="${url}" target="_blank" class="trending-card-title">${title}</a>
+ <a href="${url}" target="_blank" rel="noopener noreferrer" class="trending-card-title">${title}</a>
  <div class="trending-card-meta">
  <span class="trending-card-source">${source}</span>
  <span class="trending-card-time">${time}</span>
  </div>
+ <div class="trending-card-summary" id="trending-summary-${index}">${summary}</div>
+ ${canExpandSummary?`<button class="trending-summary-toggle" type="button" aria-expanded="false" onclick="toggleTrendingSummary(${index},this)">展开摘要</button>`:''}
  </div>
- <div class="trending-card-score">${score}%<small>相关性</small></div>
+ <div class="trending-card-score">${score}%<small>匹配度</small></div>
+ <div class="trending-card-actions"><button class="btn btn-sm btn-ghost" onclick="useTrendingResult(${index},'topic')">用作选题</button><button class="btn btn-sm btn-primary" onclick="useTrendingResult(${index},'article')">生成文章</button></div>
  </div>
  `;
  });
@@ -1378,16 +1509,112 @@ function renderTrendingList(results, method = 'Tavily') {
  contentDiv.innerHTML = html;
 }
 
-function formatTrendingTime(value) {
- if (!value) return '时间未知';
- if (/^(刚刚|今天|昨天|前天|\d+(?:分钟|小时|天|周)前)$/.test(String(value))) return String(value);
+function toggleTrendingSummary(index, button) {
+ const summary=document.getElementById(`trending-summary-${index}`);
+ if(!summary)return;
+ const expanded=summary.classList.toggle('expanded');
+ button.textContent=expanded?'收起摘要':'展开摘要';
+ button.setAttribute('aria-expanded',String(expanded));
+}
+
+function renderInsightProgress(progress = 0, message = '正在准备热点洞察') {
+ if(currentTrendingMode!=='insight')return;
+ const contentDiv=document.getElementById('trending-content');
+ const value=Math.min(100,Math.max(0,Number(progress)||0));
+ if(!contentDiv)return;
+ contentDiv.innerHTML=`<div class="insight-progress"><div class="insight-progress-head"><span class="insight-progress-status ${value<100?'loading':''}">${escapeHtml(message)}</span><span>${value}%</span></div><div class="insight-progress-track"><div class="insight-progress-bar" style="width:${value}%"></div></div><div class="insight-progress-detail">任务会在后台继续处理，请稍候</div></div>`;
+}
+
+async function waitForInsightTask(taskId) {
+ while(true){
+  const response=await apiFetch(`${API_BASE}/trending/insight-tasks/${encodeURIComponent(taskId)}`,{cache:'no-store'});
+  const data=await response.json();
+  if(!response.ok||!data.success)throw new Error(data.error||'查询热点洞察进度失败');
+  const task=data.data||{};
+  renderInsightProgress(task.progress,task.message);
+  if(task.status==='complete')return task.result;
+  if(task.status==='failed')throw new Error(task.error||'热点洞察生成失败');
+  await new Promise(resolve=>setTimeout(resolve,750));
+ }
+}
+
+async function generateTrendingInsight() {
+ const question = document.getElementById('trending-insight-question')?.value.trim() || '';
+ const timeRange = document.getElementById('trending-insight-time')?.value || 'week';
+ const topicCount = Number(document.getElementById('trending-insight-count')?.value || 5);
+ const analysisMode = document.getElementById('trending-insight-depth')?.value === 'deep' ? 'deep' : 'quick';
+ const sources = getSelectedTrendingSources('insight');
+ const resultBox = document.getElementById('trending-result');
+ const contentDiv = document.getElementById('trending-content');
+ const button = document.getElementById('generate-insight-btn');
+ if (!question) { alert('请输入想了解的热点问题'); return; }
+ resultBox?.classList.remove('hidden');
+ renderInsightProgress(0,'AI 正在准备');
+ if (button) { button.disabled=true; button.textContent='洞察生成中...'; }
+ try {
+  const response = await apiFetch(API_BASE+'/trending/insight-tasks',{ method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question,timeRange,topicCount,sources,analysisMode}) });
+  const data = await response.json();
+  if (!response.ok || !data.success) throw new Error(data.error || '热点洞察任务创建失败');
+  const result=await waitForInsightTask(data.data.taskId);
+  currentTrendingInsight=result;
+  hasTrendingInsightResult=true;
+  if(currentTrendingMode==='insight')renderTrendingInsight(result);
+  await saveLatestCreation('trending_insight', question.slice(0,60), {question}, {mode:'insight',timeRange,topicCount,sources,analysisMode}, result);
+ } catch(error) {
+  if(contentDiv)contentDiv.innerHTML=`<div class="message message-error">生成失败：${escapeHtml(error.message)}</div>`;
+ } finally {
+  if(button){button.disabled=false;button.textContent='生成热点洞察';}
+ }
+}
+
+function renderTrendingInsight(payload) {
+ const contentDiv=document.getElementById('trending-content');
+ const countLabel=document.getElementById('result-count');
+ const titleLabel=document.getElementById('trending-result-title');
+ const noteLabel=document.getElementById('trending-result-note');
+ if(!contentDiv)return;
+ currentTrendingInsight=payload;
+ hasTrendingInsightResult=true;
+ const insight=payload.insight||{};
+ const topics=Array.isArray(insight.topics)?insight.topics:[];
+ const sources=Array.isArray(payload.sources)?payload.sources:[];
+ const sourceMap=new Map(sources.map(source=>[source.id,source]));
+ if(titleLabel)titleLabel.textContent='AI 热点洞察';
+ if(noteLabel)noteLabel.textContent=`已整理 ${sources.length} 个网页来源${payload.cached?' · 使用缓存':''}`;
+ if(countLabel)countLabel.textContent=`${topics.length} 个方向`;
+ if(!topics.length){contentDiv.innerHTML='<div class="message">没有生成有效的热点方向</div>';return;}
+ const coverageLabels={authoritative:'权威媒体',industry:'行业报道',social:'社交社区',international:'海外媒体',research:'研究资料',other:'其他来源'};
+ const topicHtml=topics.map((topic,index)=>{
+ const linkedSources=(topic.sourceIds||[]).map(id=>sourceMap.get(id)).filter(Boolean);
+ const actualCovered=new Set(linkedSources.map(source=>source.sourceCategory).filter(category=>['authoritative','industry','social','international'].includes(category)));
+ const sourceLinks=linkedSources.map(source=>`<a class="insight-source" href="${safeExternalUrl(source.url)}" target="_blank" rel="noopener noreferrer"><span>${escapeHtml(source.source)} · ${escapeHtml(source.title)}</span><span class="insight-source-category">${escapeHtml(coverageLabels[source.sourceCategory]||'其他来源')}</span></a>`).join('');
+ const facts=(topic.facts||[]).map(fact=>`<li>${escapeHtml(fact)}</li>`).join('');
+  const checked=topic.coverage?.checkedCategories||[];
+  const coverage=checked.length?`<div class="insight-coverage">${checked.map(category=>`<span class="${actualCovered.has(category)?'covered':''}">${coverageLabels[category]} ${actualCovered.has(category)?'已覆盖':'未覆盖'}</span>`).join('')}</div>`:'';
+  const heatLevel=actualCovered.size>=3?'高':actualCovered.size===2?'中':actualCovered.size===1?'低':'资料不足';
+  return `<article class="insight-topic"><div class="insight-topic-head"><span class="insight-topic-index">${String(index+1).padStart(2,'0')}</span><h4>${escapeHtml(topic.title||'未命名方向')}</h4><span class="insight-level">${heatLevel}</span></div><p>${escapeHtml(topic.summary||'')}</p>${coverage}${facts?`<ul class="insight-facts">${facts}</ul>`:''}<p><strong>为什么值得写：</strong>${escapeHtml(topic.whyWorthWriting||'')}</p><div class="insight-sources">${sourceLinks||'<span class="insight-warning">暂无有效来源</span>'}</div>${topic.warning?`<div class="insight-warning">${escapeHtml(topic.warning)}</div>`:''}<div class="trending-card-actions" style="margin-top:12px"><button class="btn btn-sm btn-ghost" onclick="useInsightTopic(${index},'topic')">用作选题</button><button class="btn btn-sm btn-primary" onclick="useInsightTopic(${index},'article')">生成文章</button></div></article>`;
+ }).join('');
+ contentDiv.innerHTML=`${insight.overview?`<div class="insight-overview">${escapeHtml(insight.overview)}</div>`:''}<div class="insight-topic-list">${topicHtml}</div>${insight.recommendation?`<div class="insight-recommendation"><strong>优先建议：</strong>${escapeHtml(insight.recommendation)}</div>`:''}`;
+}
+
+function safeExternalUrl(value) {
+ try {
+  const url = new URL(String(value || ''), window.location.origin);
+  return /^https?:$/.test(url.protocol) ? escapeHtml(url.href) : '#';
+ } catch { return '#'; }
+}
+
+function formatTrendingTime(value, confidence = '') {
+ if (!value) return '时间未确认';
+ const approximate = confidence === 'low' ? '约 ' : '';
+ if (/^(刚刚|今天|昨天|前天|\d+(?:分钟|小时|天|周)前)$/.test(String(value))) return approximate + String(value);
  const date = new Date(value);
- if (Number.isNaN(date.getTime())) return String(value);
+ if (Number.isNaN(date.getTime())) return approximate + String(value);
  const diff = Date.now() - date.getTime();
- if (diff >= 0 && diff < 3600000) return Math.max(1, Math.floor(diff / 60000)) + '分钟前';
- if (diff >= 0 && diff < 86400000) return Math.floor(diff / 3600000) + '小时前';
- if (diff >= 0 && diff < 172800000) return '昨天';
- return `${date.getMonth() + 1}月${date.getDate()}日`;
+ if (diff >= 0 && diff < 3600000) return approximate + Math.max(1, Math.floor(diff / 60000)) + '分钟前';
+ if (diff >= 0 && diff < 86400000) return approximate + Math.floor(diff / 3600000) + '小时前';
+ if (diff >= 0 && diff < 172800000) return approximate + '昨天';
+ return `${approximate}${date.getMonth() + 1}月${date.getDate()}日`;
 }
 
 // 打开热点链接
@@ -1403,6 +1630,38 @@ function useTrendingTopic(topic) {
  if (writeBtn) writeBtn.click();
  const topicInput = document.getElementById('article-topic');
  if (topicInput) topicInput.value = topic;
+}
+
+function useTrendingResult(index, action) {
+ const item = currentTrendingResults[index];
+ if (!item) return;
+ openTrendingInWriting(item.title, buildTrendingReference(item), action);
+}
+
+function buildTrendingReference(item) {
+ return [`摘要：${item.summary || item.content || '暂无摘要'}`,`来源：${item.source || '未知来源'}`,item.url?`链接：${item.url}`:'',item.date?`发布时间：${formatTrendingTime(item.date)}`:''].filter(Boolean).join('\n');
+}
+
+function openTrendingInWriting(title, reference, action) {
+ openPanel('write');
+ const articleType = document.getElementById('article-type');
+ if (articleType) articleType.value = action === 'topic' ? 'topic_gen' : 'opinion';
+ toggleArticleType();
+ const topicInput = document.getElementById('article-topic');
+ const referenceInput=document.getElementById('article-reference');
+ if (topicInput) topicInput.value = title || '';
+ if (referenceInput) referenceInput.value=reference || '';
+ topicInput?.focus();
+ window.scrollTo({ top:0, behavior:'smooth' });
+}
+
+function useInsightTopic(index, action) {
+ const topic=currentTrendingInsight?.insight?.topics?.[index];
+ if(!topic)return;
+ const sourceMap=new Map((currentTrendingInsight.sources||[]).map(source=>[source.id,source]));
+ const sourceText=(topic.sourceIds||[]).map(id=>sourceMap.get(id)).filter(Boolean).map(source=>`${source.source}：${source.title}\n${source.url}`).join('\n');
+ const reference=[`热点摘要：${topic.summary||''}`,(topic.facts||[]).length?`关键事实：\n${topic.facts.map(fact=>`- ${fact}`).join('\n')}`:'',topic.whyWorthWriting?`创作价值：${topic.whyWorthWriting}`:'',sourceText?`参考来源：\n${sourceText}`:''].filter(Boolean).join('\n\n');
+ openTrendingInWriting(topic.title,reference,action);
 }
 
 // 转义HTML
@@ -1800,6 +2059,17 @@ function localGeneralTheme(style){
  news:{primary:'#151515',accent:'#E63946',body:'#262626',bg:'#FFFFFF',card:'#F5F5F5',border:'#E3A5AA'}
  };
  return themes[style]||themes.business;
+}
+
+function useReviseForFormat() {
+ const output=document.getElementById('revise-output');
+ const text=(output?.innerText||output?.textContent||'').trim();
+ if(!text)return alert('没有可用于排版的改写结果');
+ const formatInput=document.getElementById('format-input');
+ if(formatInput)formatInput.value=text;
+ document.querySelector('.nav-item[data-tab="format"]')?.click();
+ formatInput?.focus();
+ window.scrollTo({top:0,behavior:'smooth'});
 }
 
 function applyGeneralFormatLocal(text,style){
@@ -2332,17 +2602,38 @@ async function generatePrompts() {
  result.data.prompts.forEach((p, index) => {
  const div = document.createElement('div');
  div.className = 'style-option prompt-option';
- div.dataset.prompt = p;
  div.style.cssText = 'padding:10px; margin:5px 0; border:1px solid var(--border); border-radius:6px; cursor:pointer; background:var(--bg-input); color:var(--text-primary);';
- div.innerHTML = '<strong>提示词 ' + (index + 1) + '</strong><p style="margin:5px 0 0; font-size:13px; color:var(--text-secondary);">' + escapeHtml(p) + '</p>';
+ div.innerHTML = `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px"><label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin:0"><input type="radio" name="generated-image-prompt" value="${index}" style="width:auto"><strong>提示词 ${index + 1}</strong></label><button type="button" class="btn btn-sm btn-ghost prompt-edit-btn" style="padding:4px 9px">编辑</button></div><textarea class="generated-prompt-editor" rows="5" readonly style="width:100%;resize:vertical;background:transparent;border:0;box-shadow:none;outline:none;border-radius:0;padding:9px;color:var(--text-primary);caret-color:transparent">${escapeHtml(p)}</textarea>`;
  div.onclick = function() {
  document.querySelectorAll('#prompt-options .prompt-option').forEach(el => {
  el.style.borderColor = 'var(--border)';
  });
- this.style.borderColor = '#2563EB';
- selectedPromptText = p;
+ this.style.borderColor = 'var(--gold)';
+ const radio=this.querySelector('input[type="radio"]');
+ if(radio)radio.checked=true;
+ selectedPromptText = this.querySelector('.generated-prompt-editor')?.value.trim() || '';
  console.log('选中提示词:', selectedPromptText);
  };
+ const editor=div.querySelector('.generated-prompt-editor');
+ const editBtn=div.querySelector('.prompt-edit-btn');
+ editBtn?.addEventListener('click',event=>{
+  event.stopPropagation();
+  const radio=div.querySelector('input[type="radio"]');
+  if(radio)radio.checked=true;
+  selectedPromptText=editor?.value.trim()||'';
+  const editing=editor?.hasAttribute('readonly');
+  if(editing){
+   editor.removeAttribute('readonly');
+   editor.style.caretColor='auto';
+   editor.focus();
+   editBtn.textContent='完成';
+  }else{
+   editor.setAttribute('readonly','');
+   editor.style.caretColor='transparent';
+   editBtn.textContent='编辑';
+  }
+ });
+ editor?.addEventListener('input',event=>{if(div.querySelector('input[type="radio"]')?.checked)selectedPromptText=event.target.value.trim();});
  promptOptions.appendChild(div);
  });
  }
@@ -2359,6 +2650,8 @@ async function generatePrompts() {
 
 // 根据选择的提示词和风格生成图片
 async function generateImageWithStyle() {
+ const selectedEditor=document.querySelector('#prompt-options input[name="generated-image-prompt"]:checked')?.closest('.prompt-option')?.querySelector('.generated-prompt-editor');
+ if(selectedEditor)selectedPromptText=selectedEditor.value.trim();
  if (!selectedPromptText) {
  alert('请先选择一个提示词');
  return;
@@ -2456,6 +2749,7 @@ document.addEventListener('DOMContentLoaded', function() {
  // 3. 设置自动保存
  setupAutoSave();
  toggleReviseStyle();
+ initTrendingSourceFilters();
 
  // 4. 加载设置
  checkAuth();
@@ -2469,6 +2763,10 @@ document.addEventListener('DOMContentLoaded', function() {
 // 显式绑定所有 onclick 函数到 window
 // ============================================================
 window.searchTrending = searchTrending;
+window.setTrendingMode = setTrendingMode;
+window.generateTrendingInsight = generateTrendingInsight;
+window.toggleTrendingSummary = toggleTrendingSummary;
+window.favoriteCurrentTrending = favoriteCurrentTrending;
 window.generateArticle = generateArticle;
 window.reviseArticle = reviseArticle;
 window.formatArticle = formatArticle;
@@ -2478,6 +2776,7 @@ window.diagnoseWechat = diagnoseWechat;
 window.saveAllSettings = saveAllSettings;
 window.copyArticle = copyArticle;
 window.copyReviseResult = copyReviseResult;
+window.useReviseForFormat = useReviseForFormat;
 
 window.copyFormatResult = copyFormatResult;
 window.copyImageUrl = copyImageUrl;
@@ -2515,6 +2814,8 @@ window.downloadPoster = downloadPoster;
 window.generatePrompts = generatePrompts;
 window.generateImageWithStyle = generateImageWithStyle;
 window.useTrendingTopic = useTrendingTopic;
+window.useTrendingResult = useTrendingResult;
+window.useInsightTopic = useInsightTopic;
 window.openTrendingUrl = openTrendingUrl;
 window.favoriteLatestCreation = favoriteLatestCreation;
 window.loadCreationRecords = loadCreationRecords;

@@ -14,6 +14,11 @@ const CREATION_DB_PATH = path.join(DATA_DIR, 'creation-records.json');
 const CREATION_ASSET_DIR = path.join(__dirname, '../public/generated');
 const SESSION_TTL = 7 * 24 * 60 * 60 * 1000;
 const sessions = new Map();
+const TRENDING_INSIGHT_CACHE_TTL = 30 * 60 * 1000;
+const trendingInsightCache = new Map();
+const trendingInsightTasks = new Map();
+const TRENDING_DATE_CACHE_TTL = 24 * 60 * 60 * 1000;
+const trendingDateCache = new Map();
 if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
 
 // Some public HTTP paths can truncate or rewrite application/json bodies.
@@ -34,7 +39,7 @@ function writeUsers(db) { const tmp = USER_DB_PATH + '.tmp'; fs.writeFileSync(tm
 function readCreations() { try { return JSON.parse(fs.readFileSync(CREATION_DB_PATH, 'utf8')); } catch { return { latest: {}, favorites: [] }; } }
 function writeCreations(db) { const tmp = CREATION_DB_PATH + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(db, null, 2)); fs.renameSync(tmp, CREATION_DB_PATH); }
 function creationPayload(body = {}) {
- const allowed = ['writing','trending','revise','format','image','poster'];
+ const allowed = ['writing','trending','trending_search','trending_insight','revise','format','image','poster'];
  const type = allowed.includes(body.type) ? body.type : '';
  if (!type) throw new Error('不支持的创作记录类型');
  return { type, title: String(body.title || '未命名记录').trim().slice(0, 100), input: body.input || {}, options: body.options || {}, output: body.output || {} };
@@ -391,7 +396,7 @@ function callAIWithTimeout(prompt, config, timeout = 30000) {
 }
 
 // ========== 4. AI 生图核心函数 ==========
-async function generateImage(prompt, config = {}, size = '2K') {
+async function generateImage(prompt, config = {}, size = '2K', planSize = '2048*2048') {
  const cfg = config.apiUrl ? config : getImageConfig();
  const { apiUrl, apiKey, model } = cfg;
 
@@ -399,27 +404,54 @@ async function generateImage(prompt, config = {}, size = '2K') {
  throw new Error('生图配置不完整');
  }
 
- const response = await fetch(apiUrl, {
- method: 'POST',
- headers: {
- 'Authorization': getAuthHeader(apiKey),
- 'Content-Type': 'application/json'
- },
- body: JSON.stringify({
- model: model,
- prompt: prompt,
- size: size,
- output_format: 'png',
- watermark: false
- })
+ const headers = {
+  'Authorization': getAuthHeader(apiKey),
+  'Content-Type': 'application/json'
+ };
+ const standardBody = {
+  model,
+  prompt,
+  size,
+  output_format: 'png',
+  watermark: false
+ };
+ let response = await fetch(apiUrl, {
+  method: 'POST',
+  headers,
+  body: JSON.stringify(standardBody)
  });
+ let text = await response.text();
 
- if (!response.ok) {
- const errorText = await response.text();
- throw new Error(`API错误 (${response.status}): ${errorText.substring(0, 200)}`);
+ // 部分 Ark Plan 生图网关使用消息式输入。仅在网关明确要求时重试，
+ // 保持与标准 /images/generations 接口的 prompt 请求格式兼容。
+ if (!response.ok && response.status === 400 && /input\.messages/i.test(text)) {
+  const planBody = {
+   model,
+   input: {
+    messages: [{
+     role: 'user',
+     content: [{ text: prompt }]
+    }]
+   },
+   parameters: {
+    size: planSize,
+    n: 1,
+    output_format: 'png',
+    watermark: false
+   }
+  };
+  response = await fetch(apiUrl, {
+   method: 'POST',
+   headers,
+   body: JSON.stringify(planBody)
+  });
+  text = await response.text();
  }
 
- const text = await response.text();
+ if (!response.ok) {
+  throw new Error(`API错误 (${response.status}): ${text.substring(0, 200)}`);
+ }
+
  if (!text) throw new Error('API返回空响应');
  let data;
  try {
@@ -428,11 +460,14 @@ async function generateImage(prompt, config = {}, size = '2K') {
  throw new Error(`JSON解析失败: ${text.substring(0, 200)}`);
  }
 
- if (data.data && data.data[0] && data.data[0].url) {
- return data.data[0].url;
- } else {
- throw new Error(data.error?.message || '生图API调用失败');
- }
+ const imageUrl = data.data?.[0]?.url
+  || data.output?.results?.[0]?.url
+  || data.output?.images?.[0]?.url
+  || data.output?.find?.(item => item?.url)?.url
+  || data.output?.flatMap?.(item => item?.content || []).find?.(item => item?.url || item?.image_url)?.url
+  || data.output?.flatMap?.(item => item?.content || []).find?.(item => item?.url || item?.image_url)?.image_url;
+ if (imageUrl) return imageUrl;
+ throw new Error(data.error?.message || '生图API调用成功，但没有返回图片地址');
 }
 
 // ========== 5. 路由：生成提示词（修复版） ==========
@@ -538,6 +573,7 @@ app.post('/api/ai/image/generate-with-style', async (req, res) => {
  }
 
  const sizeMap = { cover: '2K', body: '2K' };
+ const planSizeMap = { cover: '2560*1088', body: '2560*1440' };
  const size = sizeMap[type] || '2K';
 
  const selectedStyle = getImageStyle(styleId, type);
@@ -548,7 +584,7 @@ app.post('/api/ai/image/generate-with-style', async (req, res) => {
  ? '2.35:1 ultra-wide landscape, 1800x766 pixels'
  : '16:9 landscape, 1920x1080 pixels');
  const finalPrompt = `${prompt}\n\n必须严格采用以下视觉风格，并让风格特征清晰可辨：\n${stylePrompt}`;
- const imageUrl = await generateImage(finalPrompt, apiConfig || {}, size);
+ const imageUrl = await generateImage(finalPrompt, apiConfig || {}, size, planSizeMap[type] || '2048*2048');
  res.json({ success: true, data: { url: imageUrl, revisedPrompt: finalPrompt } });
  } catch (err) {
  console.error('生图错误:', err);
@@ -648,7 +684,8 @@ app.post('/api/ai/poster/background', async (req, res) => {
    .replaceAll('{{backgroundPrompt}}', String(backgroundPrompt))
    .replaceAll('{{style}}', String(style || ''))
    .replaceAll('{{styleDescription}}', String(posterStyle.background || ''));
- const imageUrl = await generateImage(prompt, {}, '2K');
+ const posterSizeMap = { '1:1': '2048*2048', '9:16': '1440*2560', '3:4': '1536*2048' };
+ const imageUrl = await generateImage(prompt, {}, '2K', posterSizeMap[ratio] || '1536*2048');
  const imageResponse = await fetch(imageUrl);
  if (!imageResponse.ok) throw new Error(`背景图片下载失败 (${imageResponse.status})`);
  const contentType = imageResponse.headers.get('content-type') || 'image/png';
@@ -668,7 +705,7 @@ app.post('/api/ai/poster/background', async (req, res) => {
 app.post('/api/ai/write', async (req, res) => {
  console.log('=== 收到写作请求 ===');
 
- const { topic, type, eventInfo } = req.body || {};
+ const { topic, type, eventInfo, reference } = req.body || {};
  console.log('topic:', topic, 'type:', type);
 
  if (!topic) {
@@ -706,6 +743,8 @@ app.post('/api/ai/write', async (req, res) => {
  prompt = promptTemplate
  .replace(/\{\{topic\}\}/g, eventInfo.title || topic)
  .replace(/\{\{time\}\}/g, eventInfo.time || '待定')
+ .replace(/\{\{startTime\}\}/g, eventInfo.startTime || '待定')
+ .replace(/\{\{endTime\}\}/g, eventInfo.endTime || '待定')
  .replace(/\{\{location\}\}/g, eventInfo.location || '待定')
  .replace(/\{\{price\}\}/g, eventInfo.price || '待定')
  .replace(/\{\{target\}\}/g, eventInfo.target || '待定')
@@ -718,20 +757,27 @@ app.post('/api/ai/write', async (req, res) => {
  promptTemplate = fs.readFileSync(promptFile, 'utf8');
  } catch (e) {
  console.error('读取活动 prompt 文件失败:', e);
- promptTemplate = '请根据以下活动信息创作一篇公众号活动通知：主题：{{topic}}，时间：{{time}}，地点：{{location}}';
+ promptTemplate = '请根据以下活动信息创作一篇公众号活动通知：主题：{{topic}}，时间：{{time}}，地点：{{location}}。参考资料：{{reference}}';
  }
 
  // 替换占位符
  prompt = promptTemplate
  .replace(/\{\{topic\}\}/g, eventInfo.title || topic)
  .replace(/\{\{time\}\}/g, eventInfo.time || '待定')
+ .replace(/\{\{startTime\}\}/g, eventInfo.startTime || '待定')
+ .replace(/\{\{endTime\}\}/g, eventInfo.endTime || '待定')
  .replace(/\{\{location\}\}/g, eventInfo.location || '待定')
  .replace(/\{\{price\}\}/g, eventInfo.price || '待定')
  .replace(/\{\{target\}\}/g, eventInfo.target || '待定')
  .replace(/\{\{schedule\}\}/g, eventInfo.schedule ? JSON.stringify(eventInfo.schedule) : '')
- .replace(/\{\{highlights\}\}/g, JSON.stringify(eventInfo.highlights || []));
+ .replace(/\{\{highlights\}\}/g, JSON.stringify(eventInfo.highlights || []))
+ .replace(/\{\{reference\}\}/g, String(reference || '').trim() || '无');
  } else {
  prompt = `请以"${topic}"为题，写一篇公众号文章，要求开头从具体事件切入，语言生动，800-1500字。`;
+ }
+
+ if (type !== 'event' && String(reference || '').trim()) {
+  prompt += `\n\n## 用户提供的参考资料\n${String(reference).trim()}\n\n请以这些资料为参考，不要虚构资料中没有的事实、数字、政策或来源；如果资料存在不确定内容，请使用审慎表达。`;
  }
 
  console.log('开始调用AI...');
@@ -1001,62 +1047,254 @@ app.post('/api/format', async (req, res) => {
  }
 });
 
+function loadTrendingSourceConfig() {
+ try { return JSON.parse(fs.readFileSync(path.join(__dirname, '../skills/trending-insight/source-domains.json'), 'utf8')); }
+ catch (error) { console.error('读取热点来源配置失败:', error); return {}; }
+}
+
+function normalizeSourceSelection(value) {
+ const values = Array.isArray(value) ? value.map(String) : [];
+ return !values.length || values.includes('all') ? ['all'] : [...new Set(values.filter(item => ['authoritative','industry','social','international','research'].includes(item)))];
+}
+
+function getTrendingDomains(sourceSelection) {
+ if (sourceSelection.includes('all')) return [];
+ const config = loadTrendingSourceConfig();
+ return [...new Set(sourceSelection.flatMap(key => config[key]?.domains || []))];
+}
+
+function classifyTrendingSource(url) {
+ try {
+  const host = new URL(url).hostname.replace(/^www\./, '');
+  const config = loadTrendingSourceConfig();
+  for (const [key, group] of Object.entries(config)) {
+   if ((group.domains || []).some(domain => host === domain || host.endsWith(`.${domain}`))) return key;
+  }
+ } catch {}
+ return 'other';
+}
+
+function cleanTrendingString(value) {
+ return String(value || '').replace(/[\x00-\x1F\x7F-\x9F]/g, '').replace(/\s+/g, ' ').trim();
+}
+
+function trendingSummary(value, maxLength = 180) {
+ const text = cleanTrendingString(value).replace(/<[^>]+>/g, ' ').replace(/\[\.\.\.\]/g, '');
+ return text.length > maxLength ? `${text.slice(0, maxLength).replace(/[，、；：\s]+$/, '')}…` : text;
+}
+
+async function tavilyTrendingSearch({ query, timeRange, maxResults, sourceSelection }) {
+ const apiKey = currentConfig().tavilyApiKey;
+ if (!apiKey) throw new Error('请先在设置中配置 Tavily API Key');
+ const domains = getTrendingDomains(sourceSelection);
+ const controller = new AbortController();
+ const timer = setTimeout(() => controller.abort(), 12000);
+ try {
+  const response = await fetch('https://api.tavily.com/search', {
+   method:'POST', signal:controller.signal, headers:{ 'Content-Type':'application/json' },
+   body:JSON.stringify({ api_key:apiKey, query, max_results:Math.min(20, Math.max(1, maxResults)), search_depth:'basic', topic:sourceSelection.includes('social') && !sourceSelection.includes('all') ? 'general' : 'news', time_range:timeRange, ...(domains.length ? { include_domains:domains } : {}) })
+  });
+  const text = await response.text();
+  let data;
+  try { data = text ? JSON.parse(text) : {}; } catch { throw new Error(`Tavily 返回了无效响应（HTTP ${response.status}）`); }
+  if (!response.ok) throw new Error(data.detail?.error || data.message || data.error || `Tavily 请求失败（HTTP ${response.status}）`);
+  return Array.isArray(data.results) ? data.results : [];
+ } finally { clearTimeout(timer); }
+}
+
+function normalizeTrendingResult(result, keyword) {
+ const rawDate = result.published_date || result.publishedDate || result.publish_date || result.date;
+ const tavilyDate = normalizePublishDate(rawDate);
+ const urlDate = extractDateFromUrl(result.url || '');
+ const contentDate = extractDateFromText(`${result.title || ''} ${result.content || ''}`);
+ return {
+  title:cleanTrendingString(result.title) || '无标题', content:cleanTrendingString(result.content), summary:trendingSummary(result.content),
+  source:extractDomain(result.url), sourceCategory:classifyTrendingSource(result.url), url:String(result.url || ''),
+  date:tavilyDate || urlDate || contentDate,
+  modifiedDate:'', dateKind:'published', dateSource:tavilyDate ? 'Tavily' : (urlDate ? 'URL' : (contentDate ? '摘要' : '')),
+  timeConfidence:tavilyDate ? 'high' : ((urlDate || contentDate) ? 'low' : 'unknown'), timeVerified:false,
+  keywords:[keyword].filter(Boolean), score:Number(result.score) || 0
+ };
+}
+
+function deduplicateTrendingResults(results) {
+ const seenUrls = new Set(); const seenTitles = new Set();
+ return results.filter(item => {
+  let urlKey = item.url;
+  try { const url = new URL(item.url); url.hash=''; ['utm_source','utm_medium','utm_campaign','from'].forEach(key => url.searchParams.delete(key)); urlKey=url.toString(); } catch {}
+  const titleKey = item.title.toLowerCase().replace(/[\s\p{P}\p{S}]+/gu, '');
+  if (!titleKey || seenUrls.has(urlKey) || seenTitles.has(titleKey)) return false;
+  seenUrls.add(urlKey); seenTitles.add(titleKey); return true;
+ });
+}
+
 app.post('/api/trending/search', async (req, res) => {
  try {
- const { keyword, timeRange, time } = req.body;
- const selectedRange = timeRange || time || 'week';
-
- // 使用 Tavily 搜索
- const TAVILY_API_KEY = currentConfig().tavilyApiKey;
- if (!TAVILY_API_KEY) return res.status(400).json({ success: false, error: '请先在设置中配置 Tavily API Key' });
-
- const response = await fetch('https://api.tavily.com/search', {
- method: 'POST',
- headers: { 'Content-Type': 'application/json' },
- body: JSON.stringify({
- api_key: TAVILY_API_KEY,
- query: keyword || '科技 热点',
- max_results: 10,
- search_depth: 'advanced',
- topic: 'news',
- time_range: selectedRange
- })
- });
-
- const data = await response.json();
-
- if (data.results) {
- // 清理字符串中的控制字符，防止JSON解析错误
- const cleanString = (str) => {
- if (!str) return '';
- return str.replace(/[\x00-\x1F\x7F-\x9F]/g, '') // 移除控制字符
- .replace(/\\u[0-9a-fA-F]{4}/g, (match) => {
- try { return JSON.parse('"' + match + '"'); } catch { return ''; }
- });
- };
-
- const results = await Promise.all(data.results.map(async r => ({
- title: cleanString(r.title),
- content: cleanString(r.content || ''),
- source: extractDomain(r.url),
- url: r.url,
- date: normalizePublishDate(r.published_date || r.publishedDate || r.publish_date || r.date) || extractDateFromUrl(r.url) || extractDateFromText(`${r.title || ''} ${r.content || ''}`) || await extractPublishDateFromPage(r.url),
- dateSource: r.published_date || r.publishedDate || r.publish_date || r.date ? 'Tavily' : '页面解析',
- keywords: [keyword].filter(Boolean),
- score: r.score || 0
- })));
-
- // 排序：按相关性分数降序
- results.sort((a, b) => b.score - a.score);
-
- res.json({ success: true, data: { results, method: 'Tavily' } });
- } else {
- res.json({ success: true, data: { results: [], method: 'Tavily' } });
- }
+  const keyword = String(req.body?.keyword || '').trim();
+  if (!keyword) return res.status(400).json({ success:false, error:'请输入搜索关键词' });
+  const requestedRange = req.body?.timeRange || req.body?.time || 'week';
+  const timeRange = ['day','week','month'].includes(requestedRange) ? requestedRange : 'week';
+  const sourceSelection = normalizeSourceSelection(req.body?.sources);
+  const limit = Math.min(30, Math.max(10, Number.parseInt(req.body?.limit, 10) || 10));
+  const queries = limit > 20 ? [keyword, `${keyword} 最新动态 讨论`] : [keyword];
+  const settled = await Promise.allSettled(queries.map(query => tavilyTrendingSearch({ query, timeRange, maxResults:limit > 20 ? 20 : limit, sourceSelection })));
+  const raw = settled.flatMap(item => item.status === 'fulfilled' ? item.value : []);
+  if (!raw.length && settled.some(item => item.status === 'rejected')) throw settled.find(item => item.status === 'rejected').reason;
+  const candidates = deduplicateTrendingResults(raw.map(item => normalizeTrendingResult(item, keyword))).sort((a,b) => b.score-a.score).slice(0, limit);
+  const verified = await enrichTrendingResultDates(candidates);
+  const results = filterAndSortTrendingByTime(verified, timeRange).slice(0, limit);
+  res.json({ success:true, data:{ results, method:'Tavily', sources:sourceSelection, requestedLimit:limit } });
  } catch (err) {
- console.error('搜索热点失败:', err);
- res.json({ success: false, error: err.message });
+  console.error('搜索热点失败:', err); res.status(502).json({ success:false, error:err.message });
  }
+});
+
+function buildInsightQueries(question, analysisMode = 'quick') {
+ const value = String(question || '').trim();
+ const queries = analysisMode === 'deep'
+  ? [value, `${value} 最新消息`, `${value} 政策 数据`, `${value} 社会讨论`, `${value} 行业趋势`]
+  : [value, `${value} 最新消息 政策 数据`, `${value} 行业趋势 社会讨论`];
+ return [...new Set(queries)].slice(0, analysisMode === 'deep' ? 5 : 3);
+}
+
+async function callTrendingInsightModel(prompt) {
+ const cfg = getTextConfig();
+ if (!cfg.apiUrl || !cfg.apiKey || !cfg.model) throw new Error('请先配置文本模型 API');
+ const response = await fetch(cfg.apiUrl, { method:'POST', headers:{ 'Content-Type':'application/json', 'Authorization':getAuthHeader(cfg.apiKey) }, body:JSON.stringify({ model:cfg.model, messages:[{ role:'user', content:prompt }] }) });
+ const text = await response.text();
+ let data;
+ try { data = text ? JSON.parse(text) : {}; } catch { throw new Error(`文本模型返回了无效响应（HTTP ${response.status}）`); }
+ if (!response.ok || data.error) throw new Error(data.error?.message || `文本模型请求失败（HTTP ${response.status}）`);
+ const content = data.choices?.[0]?.message?.content || '';
+ const match = content.match(/\{[\s\S]*\}/);
+ if (!match) throw new Error('文本模型未返回规定的洞察 JSON');
+ return JSON.parse(match[0]);
+}
+
+function normalizeTrendingInsightNumbering(insight, topicCount) {
+ const normalized = insight && typeof insight === 'object' ? insight : {};
+ const decodeNumericEntities = value => String(value || '')
+  .replace(/&#x([0-9a-f]+);/gi, (_, hex) => String.fromCodePoint(Number.parseInt(hex, 16)))
+  .replace(/&#(\d+);/g, (_, decimal) => String.fromCodePoint(Number.parseInt(decimal, 10)));
+ let recommendation = decodeNumericEntities(normalized.recommendation).replace(/\*\*/g, '').trim();
+ recommendation = recommendation.replace(/^优先建议\s*[：:]\s*/, '');
+ if (/方向\s*0\b/.test(recommendation)) {
+  recommendation = recommendation.replace(/方向\s*(\d+)/g, (_, value) => `方向${Number(value) + 1}`);
+ }
+ const rawIndexes = Array.isArray(normalized.recommendedTopicIndexes) ? normalized.recommendedTopicIndexes.map(Number).filter(Number.isInteger) : [];
+ const zeroBased = rawIndexes.includes(0);
+ normalized.recommendedTopicIndexes = [...new Set(rawIndexes.map(value => zeroBased ? value + 1 : value).filter(value => value >= 1 && value <= topicCount))].slice(0, 3);
+ normalized.recommendation = recommendation;
+ return normalized;
+}
+
+async function generateTrendingInsightData({ userId, question, timeRange, sourceSelection, topicCount, analysisMode }, updateProgress = () => {}) {
+ const searchLimit = analysisMode === 'deep' ? 35 : 18;
+ const perSearchLimit = analysisMode === 'deep' ? 8 : 6;
+ const cacheKey = crypto.createHash('sha256').update(JSON.stringify([userId, question, timeRange, sourceSelection, topicCount, analysisMode])).digest('hex');
+ const cached = trendingInsightCache.get(cacheKey);
+ if (cached && Date.now()-cached.createdAt < TRENDING_INSIGHT_CACHE_TTL) {
+  updateProgress('complete', 100, '生成完成');
+  return { ...cached.data, insight:normalizeTrendingInsightNumbering(cached.data.insight, topicCount), cached:true };
+ }
+ updateProgress('preparing', 5, 'AI 正在准备');
+ const categoryQueries = [
+  { category:'authoritative', query:`${question} 官方 数据 最新消息` },
+  { category:'industry', query:`${question} 行业趋势 专业分析` },
+  { category:'social', query:`${question} 社会讨论 用户关注` },
+  { category:'international', query:`${question} 国际报道 海外趋势` }
+ ];
+ const selectedCategories = sourceSelection.includes('all') ? categoryQueries : categoryQueries.filter(item => sourceSelection.includes(item.category));
+ const searchJobs = analysisMode === 'deep'
+  ? [{ query:question, sources:sourceSelection }, ...selectedCategories.map(item => ({ query:item.query, sources:[item.category] }))].slice(0,5)
+  : buildInsightQueries(question,'quick').map(query => ({ query,sources:sourceSelection }));
+ const queries = searchJobs.map(item => item.query);
+ let completedSearches = 0;
+ let foundResults = 0;
+ const searches = searchJobs.map(async job => {
+  try {
+   const results = await tavilyTrendingSearch({ query:job.query, timeRange, maxResults:perSearchLimit, sourceSelection:job.sources });
+   foundResults += results.length;
+   return results;
+  } finally {
+   completedSearches += 1;
+   updateProgress('searching', 10 + Math.round(completedSearches / queries.length * 38), 'AI 正在搜索');
+  }
+ });
+ const settled = await Promise.allSettled(searches);
+ const raw = settled.flatMap(item => item.status === 'fulfilled' ? item.value : []);
+ if (!raw.length) throw new Error('没有搜索到可用于生成洞察的资料');
+ updateProgress('organizing', 55, 'AI 正在整理');
+ const sources = deduplicateTrendingResults(raw.map(item => normalizeTrendingResult(item, question))).slice(0, searchLimit).map((item,index) => ({ ...item, id:`S${String(index+1).padStart(2,'0')}` }));
+ const promptTemplate = fs.readFileSync(path.join(__dirname, '../skills/trending-insight/prompts.md'), 'utf8');
+ const sourceText = sources.map(item => `[${item.id}] 标题：${item.title}\n来源：${item.source}\n时间：${item.date || '待确认'}\n网址：${item.url}\n摘要：${item.summary}`).join('\n\n');
+ updateProgress('analyzing', 65, 'AI 正在分析');
+ const validationInstruction = analysisMode === 'deep' ? '\n\n## 深度模式交叉验证\n同一话题应尽量分别引用权威媒体、行业报道、社交社区和海外媒体的资料，并在 sourceIds 中保留这些来源；不要把同一域名的多篇文章当成多类来源。' : '';
+ const insight = normalizeTrendingInsightNumbering(await callTrendingInsightModel(`${promptTemplate}${validationInstruction}\n\n## 用户问题\n${question}\n\n## 需要返回的话题数量\n${topicCount}\n\n## 搜索资料\n${sourceText}`), topicCount);
+ updateProgress('validating', 92, 'AI 正在校验');
+ const validIds = new Set(sources.map(item => item.id));
+ const validationCategories = ['authoritative','industry','social','international'];
+ const selectedValidationCategories = sourceSelection.includes('all') ? validationCategories : validationCategories.filter(category => sourceSelection.includes(category));
+ const sourceMap = new Map(sources.map(item => [item.id,item]));
+ insight.topics = (Array.isArray(insight.topics) ? insight.topics : []).slice(0, topicCount).map(topic => {
+  const sourceIds=(Array.isArray(topic.sourceIds) ? topic.sourceIds : []).filter(id => validIds.has(id)).slice(0,analysisMode==='deep'?4:3);
+  const coveredCategories=[...new Set(sourceIds.map(id=>sourceMap.get(id)?.sourceCategory).filter(category=>selectedValidationCategories.includes(category)))];
+  const coverageCount=coveredCategories.length;
+  const heatLevel=coverageCount>=3?'高':coverageCount===2?'中':coverageCount===1?'低':'资料不足';
+  return { ...topic,sourceIds,heatLevel,coverage:{ coveredCategories,checkedCategories:selectedValidationCategories,count:coverageCount } };
+ });
+ const data = { insight, sources, queries, analysisMode, method:'AI热点洞察', createdAt:new Date().toISOString(), cached:false };
+ trendingInsightCache.set(cacheKey, { createdAt:Date.now(), data });
+ for (const [key,value] of trendingInsightCache) if (Date.now()-value.createdAt > TRENDING_INSIGHT_CACHE_TTL) trendingInsightCache.delete(key);
+ updateProgress('complete', 100, '生成完成');
+ return data;
+}
+
+app.post('/api/trending/insight', async (req, res) => {
+ try {
+  const question = String(req.body?.question || '').trim();
+  if (!question) return res.status(400).json({ success:false, error:'请输入想了解的热点问题' });
+  const timeRange = ['day','week','month'].includes(req.body?.timeRange) ? req.body.timeRange : 'week';
+  const sourceSelection = normalizeSourceSelection(req.body?.sources);
+  const topicCount = Math.min(8, Math.max(3, Number.parseInt(req.body?.topicCount, 10) || 5));
+  const analysisMode = req.body?.analysisMode === 'deep' ? 'deep' : 'quick';
+  const data = await generateTrendingInsightData({ userId:currentUser().id, question, timeRange, sourceSelection, topicCount, analysisMode });
+  res.json({ success:true, data });
+ } catch (err) {
+  console.error('生成热点洞察失败:', err); res.status(502).json({ success:false, error:err.message });
+ }
+});
+
+app.post('/api/trending/insight-tasks', (req, res) => {
+ try {
+  const question = String(req.body?.question || '').trim();
+  if (!question) return res.status(400).json({ success:false, error:'请输入想了解的热点问题' });
+  const timeRange = ['day','week','month'].includes(req.body?.timeRange) ? req.body.timeRange : 'week';
+  const sourceSelection = normalizeSourceSelection(req.body?.sources);
+  const topicCount = Math.min(8, Math.max(3, Number.parseInt(req.body?.topicCount, 10) || 5));
+  const analysisMode = req.body?.analysisMode === 'deep' ? 'deep' : 'quick';
+  const user = currentUser();
+  const taskId = crypto.randomUUID();
+  const task = { id:taskId, userId:user.id, status:'running', stage:'queued', progress:0, message:'AI 正在准备', createdAt:Date.now(), updatedAt:Date.now(), data:null, error:'' };
+  trendingInsightTasks.set(taskId, task);
+  const updateProgress = (stage, progress, message) => Object.assign(task, { stage, progress, message, updatedAt:Date.now() });
+  setImmediate(() => requestContext.run({ user }, async () => {
+   try {
+    task.data = await generateTrendingInsightData({ userId:user.id, question, timeRange, sourceSelection, topicCount, analysisMode }, updateProgress);
+    Object.assign(task, { status:'complete', stage:'complete', progress:100, message:'生成完成', updatedAt:Date.now() });
+   } catch (error) {
+    Object.assign(task, { status:'failed', stage:'failed', error:error.message, message:'生成失败', updatedAt:Date.now() });
+   }
+  }));
+  res.status(202).json({ success:true, data:{ taskId, status:task.status } });
+ } catch (error) { res.status(400).json({ success:false, error:error.message }); }
+});
+
+app.get('/api/trending/insight-tasks/:taskId', (req, res) => {
+ const task = trendingInsightTasks.get(req.params.taskId);
+ if (!task || task.userId !== currentUser().id) return res.status(404).json({ success:false, error:'热点洞察任务不存在或已过期' });
+ for (const [id,item] of trendingInsightTasks) if (Date.now()-item.updatedAt > 60*60*1000) trendingInsightTasks.delete(id);
+ res.json({ success:true, data:{ status:task.status, stage:task.stage, progress:task.progress, message:task.message, error:task.error, ...(task.status==='complete'?{ result:task.data }:{}) } });
 });
 
 // 从 URL 提取域名
@@ -1130,7 +1368,31 @@ function normalizePublishDate(value) {
  return extractDateFromText(text) || text;
 }
 
+function normalizePageDate(value) {
+ const normalized = normalizePublishDate(value);
+ if (!normalized || /^(刚刚|今天|昨天|前天|\d+(?:分钟|小时|天|周)前)$/.test(normalized)) return normalized;
+ const date = new Date(normalized);
+ return Number.isNaN(date.getTime()) ? '' : date.toISOString();
+}
+
+function relativeDateToTime(value, now = Date.now()) {
+ const text = String(value || '').trim();
+ if (!text) return NaN;
+ const absolute = new Date(text).getTime();
+ if (!Number.isNaN(absolute)) return absolute;
+ if (text === '刚刚' || text === '今天') return now;
+ if (text === '昨天') return now - 86400000;
+ if (text === '前天') return now - 2 * 86400000;
+ const match = text.match(/(\d+)(分钟|小时|天|周)前/);
+ if (!match) return NaN;
+ const unit = { 分钟:60000, 小时:3600000, 天:86400000, 周:7*86400000 }[match[2]];
+ return now - Number(match[1]) * unit;
+}
+
 async function extractPublishDateFromPage(url) {
+ const cached = trendingDateCache.get(url);
+ if (cached && Date.now() - cached.createdAt < TRENDING_DATE_CACHE_TTL) return cached.data;
+ const empty = { publishedAt:'', modifiedAt:'', dateSource:'', confidence:'unknown' };
  try {
   // B 站从公开动态详情接口读取真实发布时间，不根据 ID 猜测。
   const bili = url.match(/bilibili\.com\/(?:opus|dynamic)\/(\d+)/);
@@ -1139,7 +1401,10 @@ async function extractPublishDateFromPage(url) {
     const detail = await fetch(`https://api.bilibili.com/x/polymer/web-dynamic/v1/detail?id=${bili[1]}`, { headers:{ 'User-Agent':'Mozilla/5.0', 'Referer':'https://www.bilibili.com/' } });
     const json = await detail.json();
     const pubTs = json?.data?.item?.modules?.module_author?.pub_ts;
-    if (pubTs) return new Date(Number(pubTs) * 1000).toISOString();
+    if (pubTs) {
+     const data = { publishedAt:new Date(Number(pubTs) * 1000).toISOString(), modifiedAt:'', dateSource:'B站页面数据', confidence:'high' };
+     trendingDateCache.set(url,{ createdAt:Date.now(),data }); return data;
+    }
    } catch {}
   }
 
@@ -1150,27 +1415,89 @@ async function extractPublishDateFromPage(url) {
    headers: { 'User-Agent':'Mozilla/5.0 (compatible; WeChatHelper/1.0)', 'Accept':'text/html,application/xhtml+xml' }
   });
   clearTimeout(timer);
-  if (!response.ok) return '';
+  if (!response.ok) return empty;
   const html = (await response.text()).slice(0, 600000);
-  const patterns = [
+  const sitePublishedPatterns = [];
+  if (/mp\.weixin\.qq\.com/i.test(url)) {
+   sitePublishedPatterns.push(/\bct\s*=\s*["'](\d{10})["']/i, /["']publish_time["']\s*:\s*["']?(\d{10})/i);
+  }
+  if (/(?:^|\.)ifeng\.com/i.test(new URL(url).hostname)) {
+   sitePublishedPatterns.push(/["'](?:newsTime|publishTime|publish_time)["']\s*:\s*["']([^"']+)/i);
+  }
+  const publishedPatterns = [
+   ...sitePublishedPatterns,
    /<meta[^>]+(?:property|name)=["'](?:article:published_time|og:published_time|publishdate|pubdate|datePublished|date)["'][^>]+content=["']([^"']+)/i,
    /<meta[^>]+content=["']([^"']+)["'][^>]+(?:property|name)=["'](?:article:published_time|og:published_time|publishdate|pubdate|datePublished|date)["']/i,
-   /["'](?:datePublished|publishDate|publishedTime|publish_time|created_at|createTime)["']\s*:\s*["']([^"']+)/i,
-   /["'](?:publish_time|created_at|createTime)["']\s*:\s*(\d{10,13})/i
+   /["'](?:datePublished|publishDate|publishedTime|publish_time|created_at|createTime|pubtime)["']\s*:\s*["']([^"']+)/i,
+   /["'](?:publish_time|created_at|createTime|pubtime)["']\s*:\s*(\d{10,13})/i,
+   /(?:发布时间|发布于|发表于)\s*[：:]?\s*((?:20\d{2}[-年/.]\d{1,2}[-月/.]\d{1,2}日?)(?:\s+\d{1,2}:\d{2}(?::\d{2})?)?)/i
   ];
-  for (const pattern of patterns) {
+  const modifiedPatterns = [
+   /<meta[^>]+(?:property|name)=["'](?:article:modified_time|og:updated_time|last-modified|dateModified)["'][^>]+content=["']([^"']+)/i,
+   /["'](?:dateModified|modifiedTime|update_time|updated_at|lastModified)["']\s*:\s*["']([^"']+)/i,
+   /["'](?:update_time|updated_at|lastModified)["']\s*:\s*(\d{10,13})/i
+  ];
+  let publishedAt = '';
+  let modifiedAt = '';
+  for (const pattern of publishedPatterns) {
    const match = html.match(pattern);
    if (!match) continue;
-   if (/^\d{10,13}$/.test(match[1])) {
-    const n = Number(match[1]); return new Date(n < 1e12 ? n * 1000 : n).toISOString();
-   }
-   const parsed = new Date(match[1]);
-   if (!Number.isNaN(parsed.getTime())) return parsed.toISOString();
-   const extracted = extractDateFromText(match[1]);
-   if (extracted) return extracted;
+   publishedAt = normalizePageDate(match[1]);
+   if (publishedAt) break;
   }
-  return extractDateFromText(html.replace(/<[^>]+>/g, ' ').slice(0, 120000));
- } catch { return ''; }
+  for (const pattern of modifiedPatterns) {
+   const match = html.match(pattern);
+   if (!match) continue;
+   modifiedAt = normalizePageDate(match[1]);
+   if (modifiedAt) break;
+  }
+  const data = { publishedAt, modifiedAt, dateSource:publishedAt?'网页结构化数据':'', confidence:publishedAt?'high':'unknown' };
+  trendingDateCache.set(url,{ createdAt:Date.now(),data });
+  return data;
+ } catch {
+  trendingDateCache.set(url,{ createdAt:Date.now(),data:empty });
+  return empty;
+ }
+}
+
+async function enrichTrendingResultDates(results) {
+ const enriched = new Array(results.length);
+ let cursor = 0;
+ const worker = async () => {
+  while (cursor < results.length) {
+   const index = cursor++;
+   const item = results[index];
+   const page = await extractPublishDateFromPage(item.url);
+   if (page.publishedAt) {
+    const tavilyTime = relativeDateToTime(item.date);
+    const pageTime = relativeDateToTime(page.publishedAt);
+    const agrees = !Number.isNaN(tavilyTime) && !Number.isNaN(pageTime) && Math.abs(tavilyTime-pageTime) <= 36*3600000;
+   enriched[index] = { ...item,date:page.publishedAt,modifiedDate:page.modifiedAt,dateSource:agrees?'Tavily + 网页':page.dateSource,timeConfidence:'high',timeVerified:true };
+   } else if (!item.date && page.modifiedAt) {
+    enriched[index] = { ...item,date:page.modifiedAt,modifiedDate:page.modifiedAt,dateKind:'modified',dateSource:'网页更新时间',timeConfidence:'medium',timeVerified:true };
+   } else {
+    enriched[index] = { ...item,modifiedDate:page.modifiedAt || '',timeVerified:false };
+   }
+  }
+ };
+ await Promise.all(Array.from({ length:Math.min(6,results.length) },worker));
+ return enriched;
+}
+
+function filterAndSortTrendingByTime(results, timeRange) {
+ const rangeMs = { day:24*3600000,week:7*86400000,month:31*86400000 }[timeRange] || 7*86400000;
+ const now = Date.now();
+ return results.filter(item => {
+  const time = relativeDateToTime(item.date,now);
+  if (Number.isNaN(time)) return true;
+  if (['high','medium'].includes(item.timeConfidence) && now-time > rangeMs) return false;
+  return time <= now + 6*3600000;
+ }).sort((a,b) => {
+  const confidenceRank = { high:3,medium:2,low:1,unknown:0 };
+  const aRank = confidenceRank[a.timeConfidence] || 0;
+  const bRank = confidenceRank[b.timeConfidence] || 0;
+  return bRank-aRank || b.score-a.score;
+ });
 }
 
 // 生图（原有功能）
@@ -1279,6 +1606,8 @@ async function getAccessToken(authUser = currentUser()) {
 app.get('/api/wechat/materials', async (req, res) => {
  console.log('=== 获取素材库列表 ===');
  try {
+ const offset = Math.max(0, Number.parseInt(req.query.offset, 10) || 0);
+ const count = Math.min(20, Math.max(1, Number.parseInt(req.query.count, 10) || 20));
  const token = await getAccessToken(req.authUser);
  const url = `https://api.weixin.qq.com/cgi-bin/material/batchget_material?access_token=${token}`;
 
@@ -1287,8 +1616,8 @@ app.get('/api/wechat/materials', async (req, res) => {
  headers: { 'Content-Type': 'application/json' },
  body: JSON.stringify({
  type: 'image',
- offset: 0,
- count: 20
+ offset,
+ count
  })
  });
 
@@ -1301,7 +1630,7 @@ app.get('/api/wechat/materials', async (req, res) => {
  name: item.name || '未命名',
  created_at: item.created_at
  }));
- res.json({ success: true, data: { images, total_count: data.total_count } });
+ res.json({ success: true, data: { images, total_count: data.total_count, offset, count } });
  } else if (data.errcode) {
  res.json({ success: false, error: `微信API错误: ${data.errmsg}` });
  } else {
