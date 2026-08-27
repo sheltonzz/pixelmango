@@ -12,6 +12,7 @@ const DATA_DIR = path.join(__dirname, 'data');
 const USER_DB_PATH = path.join(DATA_DIR, 'users.json');
 const CREATION_DB_PATH = path.join(DATA_DIR, 'creation-records.json');
 const CREATION_ASSET_DIR = path.join(__dirname, '../public/generated');
+const WECHAT_MATERIAL_CACHE_DIR = path.join(DATA_DIR, 'material-cache');
 const SESSION_TTL = 7 * 24 * 60 * 60 * 1000;
 const sessions = new Map();
 const TRENDING_INSIGHT_CACHE_TTL = 30 * 60 * 1000;
@@ -20,6 +21,7 @@ const trendingInsightTasks = new Map();
 const TRENDING_DATE_CACHE_TTL = 24 * 60 * 60 * 1000;
 const trendingDateCache = new Map();
 if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+if (!fs.existsSync(WECHAT_MATERIAL_CACHE_DIR)) fs.mkdirSync(WECHAT_MATERIAL_CACHE_DIR, { recursive: true });
 
 // Some public HTTP paths can truncate or rewrite application/json bodies.
 // Accept a URL-encoded JSON envelope as a transport-compatible alternative.
@@ -42,7 +44,8 @@ function creationPayload(body = {}) {
  const allowed = ['writing','trending','trending_search','trending_insight','revise','format','image','poster'];
  const type = allowed.includes(body.type) ? body.type : '';
  if (!type) throw new Error('不支持的创作记录类型');
- return { type, title: String(body.title || '未命名记录').trim().slice(0, 100), input: body.input || {}, options: body.options || {}, output: body.output || {} };
+ const slot = /^[a-z0-9_-]{1,80}$/i.test(String(body.slot || '')) ? String(body.slot) : type;
+ return { type, slot, title: String(body.title || '未命名记录').trim().slice(0, 100), input: body.input || {}, options: body.options || {}, output: body.output || {} };
 }
 function persistCreationDataImage(record, userId) {
  const value = record.output?.imageData || record.output?.imageUrl || '';
@@ -99,11 +102,11 @@ app.post('/api/creations/latest', express.json({ limit: '100mb' }), (req, res) =
  if (!db.latest || typeof db.latest !== 'object') db.latest = {};
  if (!Array.isArray(db.favorites)) db.favorites = [];
  const userLatest = db.latest[currentUser().id] || {};
- const existing = userLatest[payload.type];
- userLatest[payload.type] = { ...payload, id: existing?.id || crypto.randomUUID(), userId: currentUser().id, updatedAt: new Date().toISOString() };
+ const existing = userLatest[payload.slot];
+ userLatest[payload.slot] = { ...payload, id: existing?.id || crypto.randomUUID(), userId: currentUser().id, updatedAt: new Date().toISOString() };
  db.latest[currentUser().id] = userLatest;
  writeCreations(db);
- res.json({ success: true, data: userLatest[payload.type] });
+ res.json({ success: true, data: userLatest[payload.slot] });
  } catch (err) { res.status(400).json({ success: false, error: err.message }); }
 });
 
@@ -116,10 +119,11 @@ app.get('/api/creations/latest', (req, res) => {
 app.post('/api/creations/favorite', express.json({ limit: '100mb' }), (req, res) => {
  try {
  const type = String(req.body?.type || '');
+ const slot = /^[a-z0-9_-]{1,80}$/i.test(String(req.body?.slot || '')) ? String(req.body.slot) : type;
  const db = readCreations();
  if (!db.latest || typeof db.latest !== 'object') db.latest = {};
  if (!Array.isArray(db.favorites)) db.favorites = [];
- const latest = db.latest[currentUser().id]?.[type];
+ const latest = db.latest[currentUser().id]?.[slot] || db.latest[currentUser().id]?.[type];
  if (!latest) return res.status(404).json({ success: false, error: '没有可收藏的最新结果' });
  let record = { ...latest, output: { ...(latest.output || {}) }, id: crypto.randomUUID(), favorite: true, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
  record = persistCreationDataImage(record, currentUser().id);
@@ -882,7 +886,7 @@ function getGeneralTheme(style) {
 
 function getOutdoorTheme(style) {
  const themes = JSON.parse(fs.readFileSync(path.join(__dirname, '../templates/outdoor-themes.json'), 'utf8'));
- return themes[style] || themes.autumn;
+ return themes[style] || themes.efficient;
 }
 
 function applyOutdoorTheme(template, theme) {
@@ -902,11 +906,17 @@ function extractFormatStructure(content, originalText) {
 }
 
 function renderGeneralFormat(structure, theme) {
- const title = formatEscape(structure?.title || '文章标题'), lead = String(structure?.lead || '').trim();
+ const lead = String(structure?.lead || '').trim();
  const wrapperStyle = `margin:0;padding:26px 20px 38px;background:${theme.pageBackground};color:${theme.bodyText};font-family:${theme.fontFamily};box-sizing:border-box;word-break:break-word;`;
- const titleHtml = `<h1 style="${theme.h1}">${title}</h1>`;
- const leadHtml = lead ? `<section style="margin:0 0 26px;padding:17px 20px;background:${theme.cardBackground};color:${theme.cardText};border:1px solid ${theme.border};border-radius:${theme.radius};box-sizing:border-box;"><p style="margin:0;font-size:16px;line-height:1.95;text-align:justify;">${formatEscape(lead)}</p></section>` : '';
- const heading = content => `<h2 style="${theme.h2}">${formatEscape(content)}</h2>`;
+ const leadHtml = lead ? `<section style="margin:0 0 26px;padding:17px 20px;background:${theme.cardBackground};color:${theme.cardText};border:1px solid ${theme.border};border-radius:${theme.radius};box-sizing:border-box;${theme.leadStyle || ''}"><p style="margin:0;font-size:16px;line-height:1.95;text-align:justify;">${formatEscape(lead)}</p></section>` : '';
+ let headingIndex = 0;
+ const heading = content => {
+  headingIndex += 1;
+  const marker = theme.headingMarker === 'number'
+   ? `<span style="display:inline-block;min-width:34px;margin-right:8px;color:${theme.accent};font-family:Consolas,monospace;font-size:14px;font-weight:700;vertical-align:baseline;">${String(headingIndex).padStart(2, '0')}</span>`
+   : theme.headingMarker === 'dot' ? `<span style="display:inline-block;margin-right:10px;color:${theme.accent};font-size:16px;vertical-align:baseline;">●</span>` : '';
+  return `<h2 style="${theme.h2}">${marker}${formatEscape(content)}</h2>`;
+ };
  const blocks = Array.isArray(structure?.blocks) ? structure.blocks : [];
  const blocksHtml = blocks.map(block => {
  const type = block?.type, content = formatEscape(block?.content || '');
@@ -919,7 +929,22 @@ function renderGeneralFormat(structure, theme) {
  return content ? `<p style="${theme.p}">${content.replace(/&lt;strong&gt;([\s\S]*?)&lt;\/strong&gt;/g, `<strong style="${theme.strong}">$1</strong>`)}</p>` : '';
  }).join('');
  const template = fs.readFileSync(path.join(__dirname, '../templates/general.html'), 'utf8').replace(/^<!--[\s\S]*?-->\s*/, '');
- return template.replace('{{wrapperStyle}}', wrapperStyle).replace('{{titleHtml}}', titleHtml).replace('{{leadHtml}}', leadHtml).replace('{{blocksHtml}}', blocksHtml);
+ return template.replace('{{wrapperStyle}}', wrapperStyle).replace('{{leadHtml}}', leadHtml).replace('{{blocksHtml}}', blocksHtml);
+}
+
+function finalizeGeneralThemeHtml(value, theme) {
+ let headingIndex = 0;
+ const withoutTitle = String(value || '').replace(/<h1\b[^>]*>[\s\S]*?<\/h1>/gi, '');
+ const decorated = withoutTitle.replace(/<h2\b([^>]*)>/gi, (tag, attributes) => {
+  headingIndex += 1;
+  const marker = theme.headingMarker === 'number'
+   ? `<span style="display:inline-block;min-width:34px;margin-right:8px;color:${theme.accent};font-family:Consolas,monospace;font-size:14px;font-weight:700;vertical-align:baseline;">${String(headingIndex).padStart(2, '0')}</span>`
+   : theme.headingMarker === 'dot'
+    ? `<span style="display:inline-block;margin-right:10px;color:${theme.accent};font-size:16px;vertical-align:baseline;">●</span>`
+    : '';
+  return `<h2${attributes}>${marker}`;
+ });
+ return `<section style="display:block;width:100%;margin:0;padding:28px 20px 40px;background:${theme.pageBackground};background-color:${theme.pageBackground};color:${theme.bodyText};font-family:${theme.fontFamily};box-sizing:border-box;word-break:break-word;">${decorated}</section>`;
 }
 
 app.post('/api/format', async (req, res) => {
@@ -949,13 +974,13 @@ app.post('/api/format', async (req, res) => {
 
  const isOutdoor = template === 'outdoor' || style === 'outdoor';
  // 兼容 '文艺' 和 'wenyi' 两种key
- const normalizedStyle = isOutdoor ? (theme || (style !== 'outdoor' ? style : 'autumn')) : (style === '文艺' ? 'wenyi' : style);
+ const normalizedStyle = isOutdoor ? (theme || (style !== 'outdoor' ? style : 'efficient')) : (style === '文艺' ? 'wenyi' : style);
  const currentStyle = isOutdoor ? styles.outdoor : (styles[normalizedStyle] || styles.business);
  const styleName = currentStyle.name || '简约商务风';
  const outdoorTheme = isOutdoor ? getOutdoorTheme(normalizedStyle) : null;
 
  // 从外部文件读取排版 prompt；特殊模板可指定独立 prompt 和参考 HTML
- const promptName = isOutdoor ? (currentStyle.promptFile || 'outdoor-prompts.md') : 'format-prompts.md';
+ const promptName = isOutdoor ? (outdoorTheme?.promptFile || currentStyle.promptFile || 'outdoor-prompts.md') : 'format-prompts.md';
  const promptFile = path.join(__dirname, `../skills/format/${promptName}`);
  let promptTemplate = '';
  try {
@@ -968,7 +993,8 @@ app.post('/api/format', async (req, res) => {
  let templateReference = '';
  if (isOutdoor && currentStyle.templateFile) {
  try {
- templateReference = fs.readFileSync(path.join(__dirname, `../templates/${currentStyle.templateFile}`), 'utf8');
+ const templateFile = outdoorTheme?.templateFile || currentStyle.templateFile;
+ templateReference = fs.readFileSync(path.join(__dirname, `../templates/${templateFile}`), 'utf8');
  templateReference = applyOutdoorTheme(templateReference, outdoorTheme);
  } catch (e) {
  console.error('读取排版参考模板失败:', e);
@@ -1020,7 +1046,13 @@ app.post('/api/format', async (req, res) => {
  const htmlMatch = responseText.match(/<[hp][^>]*>.*<\/[hp]>/gi);
  if (htmlMatch) {
  let htmlContent = htmlMatch.join('');
- if (isOutdoor && outdoorTheme) htmlContent = applyOutdoorTheme(htmlContent, outdoorTheme).replace(/border-left\s*:[^;"']+;?/i, 'border-left:none;');
+ if (isOutdoor && outdoorTheme) {
+  htmlContent = applyOutdoorTheme(htmlContent, outdoorTheme);
+  if (['efficient', 'redEditorial', 'graphite'].includes(normalizedStyle)) {
+   htmlContent = htmlContent.replace(/border-left\s*:[^;"']+;?/i, 'border-left:none;');
+  }
+ }
+ if (!isOutdoor) htmlContent = finalizeGeneralThemeHtml(htmlContent, currentStyle);
  return res.json({ success: true, data: { html: htmlContent, style } });
  }
  return res.json({ success: false, error: 'API返回格式错误: ' + responseText.substring(0, 100) });
@@ -1034,7 +1066,13 @@ app.post('/api/format', async (req, res) => {
  .replace(/\s*```\s*$/i, '')
  .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"');
  // AI 偶尔会照抄参考模板中的占位符；返回前再次替换，确保背景、边框和文字颜色始终有效。
- if (isOutdoor && outdoorTheme) htmlContent = applyOutdoorTheme(htmlContent, outdoorTheme).replace(/border-left\s*:[^;"']+;?/i, 'border-left:none;');
+ if (isOutdoor && outdoorTheme) {
+  htmlContent = applyOutdoorTheme(htmlContent, outdoorTheme);
+  if (['efficient', 'redEditorial', 'graphite'].includes(normalizedStyle)) {
+   htmlContent = htmlContent.replace(/border-left\s*:[^;"']+;?/i, 'border-left:none;');
+  }
+ }
+ if (!isOutdoor) htmlContent = finalizeGeneralThemeHtml(htmlContent, currentStyle);
  res.json({ success: true, data: { html: htmlContent, style: normalizedStyle, template: isOutdoor ? 'outdoor' : 'general' } });
  } else if (result.error) {
  res.json({ success: false, error: result.error.message || 'API错误' });
@@ -1575,6 +1613,7 @@ function getWechatConfig() {
 
 // Access Token 缓存
 const accessTokenCache = new Map();
+const wechatMaterialUrlCache = new Map();
 
 // 获取 Access Token
 async function getAccessToken(authUser = currentUser()) {
@@ -1630,6 +1669,9 @@ app.get('/api/wechat/materials', async (req, res) => {
  name: item.name || '未命名',
  created_at: item.created_at
  }));
+ images.forEach(item => {
+  if (item.url) wechatMaterialUrlCache.set(`${req.authUser.id}:${item.media_id}`, String(item.url).replace(/^http:/i, 'https:'));
+ });
  res.json({ success: true, data: { images, total_count: data.total_count, offset, count } });
  } else if (data.errcode) {
  res.json({ success: false, error: `微信API错误: ${data.errmsg}` });
@@ -1648,8 +1690,29 @@ app.get('/api/wechat/material/:mediaId', async (req, res) => {
  try {
   const mediaId = String(req.params.mediaId || '');
   if (!/^[A-Za-z0-9_-]{10,256}$/.test(mediaId)) return res.status(400).json({ success:false, error:'无效的素材 ID' });
-  const token = await getAccessToken(req.authUser);
-  const response = await fetch(`https://api.weixin.qq.com/cgi-bin/material/get_material?access_token=${token}`, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ media_id:mediaId }) });
+  const cacheName = crypto.createHash('sha256').update(`${req.authUser.id}:${mediaId}`).digest('hex');
+  const cacheFile = path.join(WECHAT_MATERIAL_CACHE_DIR, `${cacheName}.bin`);
+  const metaFile = path.join(WECHAT_MATERIAL_CACHE_DIR, `${cacheName}.json`);
+  if (fs.existsSync(cacheFile) && fs.existsSync(metaFile)) {
+   const meta = JSON.parse(fs.readFileSync(metaFile, 'utf8'));
+   const cachedBuffer = fs.readFileSync(cacheFile);
+   res.setHeader('Content-Type', meta.contentType || 'image/jpeg');
+   res.setHeader('Content-Length', cachedBuffer.length);
+   res.setHeader('Cache-Control', 'private, max-age=86400');
+   return res.send(cachedBuffer);
+  }
+
+  const materialUrl = wechatMaterialUrlCache.get(`${req.authUser.id}:${mediaId}`);
+  let response;
+  if (materialUrl) {
+   response = await fetch(materialUrl, { headers:{ 'Referer':'https://mp.weixin.qq.com/', 'User-Agent':'Mozilla/5.0' } });
+   const directType = response.headers.get('content-type') || '';
+   if (!response.ok || !directType.startsWith('image/')) response = null;
+  }
+  if (!response) {
+   const token = await getAccessToken(req.authUser);
+   response = await fetch(`https://api.weixin.qq.com/cgi-bin/material/get_material?access_token=${token}`, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ media_id:mediaId }) });
+  }
   const contentType = response.headers.get('content-type') || 'application/octet-stream';
   const buffer = Buffer.from(await response.arrayBuffer());
   const leadingText = buffer.subarray(0, 64).toString('utf8').trimStart();
@@ -1673,9 +1736,11 @@ app.get('/api/wechat/material/:mediaId', async (req, res) => {
    console.error('微信素材不是有效图片:', { mediaId, status:response.status, contentType, bytes:buffer.length });
    return res.status(502).json({ success:false, error:'微信返回的素材不是有效图片' });
   }
+  fs.writeFileSync(cacheFile, buffer);
+  fs.writeFileSync(metaFile, JSON.stringify({ contentType:imageType, cachedAt:new Date().toISOString() }));
   res.setHeader('Content-Type', imageType);
   res.setHeader('Content-Length', buffer.length);
-  res.setHeader('Cache-Control', 'private, max-age=300');
+  res.setHeader('Cache-Control', 'private, max-age=86400');
   res.send(buffer);
  } catch (err) {
   console.error('代理微信素材异常:', req.params.mediaId, err);
@@ -1790,41 +1855,69 @@ app.get('/api/wechat/diagnose', async (req, res) => {
 });
 
 // ========== 公众号草稿箱 ==========
-function escapePreviewHtml(value = '') {
- return String(value).replace(/[&<>"']/g, char => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[char]);
-}
 
-function sanitizeDraftPreviewHtml(value = '') {
- return String(value)
-  .replace(/<(script|style|iframe|object|embed|form|input|button|textarea|select|meta|link)\b[\s\S]*?<\/\1\s*>/gi, '')
-  .replace(/<(script|style|iframe|object|embed|form|input|button|textarea|select|meta|link)\b[^>]*\/?\s*>/gi, '')
-  .replace(/\s+on[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
-  .replace(/\s+(href|src)\s*=\s*(["'])\s*javascript:[\s\S]*?\2/gi, '');
-}
-
-app.get('/api/wechat/draft/:mediaId/preview', async (req, res) => {
- const mediaId = String(req.params.mediaId || '');
- if (!/^[A-Za-z0-9_-]{10,256}$/.test(mediaId)) return res.status(400).type('html').send('<h1>无效的草稿 ID</h1>');
- try {
-  const token = await getAccessToken(req.authUser);
-  const response = await fetch(`https://api.weixin.qq.com/cgi-bin/draft/get?access_token=${token}`, {
-   method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ media_id:mediaId })
-  });
-  const wxData = await response.json();
-  if (wxData.errcode) throw new Error(`${wxData.errmsg || '获取草稿失败'} (${wxData.errcode})`);
-  const article = (wxData.news_item || wxData.articles || [])[0];
-  if (!article) throw new Error('微信未返回草稿文章内容');
-  const title = escapePreviewHtml(article.title || '公众号草稿预览');
-  const author = escapePreviewHtml(article.author || '');
-  const content = sanitizeDraftPreviewHtml(article.content || '').replace(/http:\/\/mmbiz\.qpic\.cn/gi, 'https://mmbiz.qpic.cn');
-  res.setHeader('Content-Security-Policy', "default-src 'none'; img-src https: http: data:; style-src 'unsafe-inline'; font-src data: https:; base-uri 'none'; form-action 'none'");
-  res.setHeader('Cache-Control', 'no-store');
-  res.type('html').send(`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><style>*{box-sizing:border-box}body{margin:0;background:#f3f4f6;color:#1f2937;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}.page{width:min(760px,100%);min-height:100vh;margin:0 auto;padding:36px 28px 60px;background:#fff}.badge{display:inline-block;margin-bottom:14px;padding:5px 10px;border-radius:999px;background:#eef2ff;color:#3157a4;font-size:12px}.title{margin:0 0 10px;font-size:30px;line-height:1.35}.meta{margin-bottom:22px;color:#8491a3;font-size:13px}.content{font-size:16px;line-height:1.9;overflow-wrap:anywhere}.content img{max-width:100%!important;height:auto!important}.content p{max-width:100%}@media(max-width:640px){.page{padding:24px 18px 48px}.title{font-size:25px}}</style></head><body><main class="page"><span class="badge">公众号草稿预览</span><h1 class="title">${title}</h1>${author ? `<div class="meta">作者：${author}</div>` : ''}<article class="content">${content}</article></main></body></html>`);
- } catch (err) {
-  console.error('预览公众号草稿失败:', mediaId, err);
-  res.status(502).type('html').send(`<!doctype html><meta charset="utf-8"><title>预览失败</title><div style="max-width:680px;margin:60px auto;padding:24px;font-family:sans-serif"><h1>草稿预览失败</h1><p>${escapePreviewHtml(err.message)}</p><p>请确认微信连接、IP 白名单和草稿是否仍然存在。</p></div>`);
+async function getWechatMaterialImage(mediaId, token) {
+ const response = await fetch(`https://api.weixin.qq.com/cgi-bin/material/get_material?access_token=${token}`, {
+  method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ media_id:mediaId })
+ });
+ const contentType = response.headers.get('content-type') || 'application/octet-stream';
+ const buffer = Buffer.from(await response.arrayBuffer());
+ const leadingText = buffer.subarray(0, 64).toString('utf8').trimStart();
+ if (contentType.includes('application/json') || leadingText.startsWith('{')) {
+  let error; try { error = JSON.parse(buffer.toString('utf8')); } catch { error = {}; }
+  throw new Error(`读取正文图片失败：${error.errmsg || `HTTP ${response.status}`}${error.errcode ? ` (${error.errcode})` : ''}`);
  }
-});
+ if (!response.ok) throw new Error(`读取正文图片失败（HTTP ${response.status}）`);
+ let mimeType = contentType;
+ if (!mimeType.startsWith('image/')) {
+  if (buffer[0] === 0xff && buffer[1] === 0xd8) mimeType = 'image/jpeg';
+  else if (buffer.slice(0, 8).equals(Buffer.from([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a]))) mimeType = 'image/png';
+  else if (buffer.slice(0, 6).toString('ascii').startsWith('GIF')) mimeType = 'image/gif';
+  else if (buffer.slice(0, 4).toString('ascii') === 'RIFF' && buffer.slice(8, 12).toString('ascii') === 'WEBP') mimeType = 'image/webp';
+ }
+ if (!mimeType.startsWith('image/')) throw new Error('读取正文图片失败：素材不是有效图片');
+ return { buffer, mimeType };
+}
+
+async function uploadWechatContentImage(mediaId, token) {
+ const { buffer, mimeType } = await getWechatMaterialImage(mediaId, token);
+ const extension = ({'image/jpeg':'jpg','image/png':'png','image/gif':'gif','image/webp':'webp'})[mimeType.split(';')[0].toLowerCase()] || 'png';
+ const boundary = '----WechatContentImage' + Math.random().toString(36).slice(2);
+ const requestBody = Buffer.concat([
+  Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="media"; filename="article.${extension}"\r\nContent-Type: ${mimeType}\r\n\r\n`),
+  buffer,
+  Buffer.from(`\r\n--${boundary}--\r\n`)
+ ]);
+ const response = await fetch(`https://api.weixin.qq.com/cgi-bin/media/uploadimg?access_token=${token}`, {
+  method:'POST', headers:{'Content-Type':`multipart/form-data; boundary=${boundary}`}, body:requestBody
+ });
+ const text = await response.text();
+ let data; try { data = JSON.parse(text); } catch { throw new Error('上传正文图片失败：微信返回格式错误'); }
+ if (!response.ok || data.errcode || !data.url) throw new Error(`上传正文图片失败：${data.errmsg || `HTTP ${response.status}`}${data.errcode ? ` (${data.errcode})` : ''}`);
+ return String(data.url).replace(/^http:/i, 'https:');
+}
+
+async function prepareWechatDraftImages(value, token) {
+ const html = String(value || '');
+ const imageTags = html.match(/<img\b[^>]*>/gi) || [];
+ const urlByMediaId = new Map();
+ for (const tag of imageTags) {
+  const mediaMatch = tag.match(/\bdata-media-id\s*=\s*(["'])([A-Za-z0-9_-]{10,256})\1/i)
+   || tag.match(/\bsrc\s*=\s*(["'])[^"']*\/api\/wechat\/material\/([A-Za-z0-9_-]{10,256})[^"']*\1/i);
+  const mediaId = mediaMatch?.[2];
+  if (mediaId && !urlByMediaId.has(mediaId)) urlByMediaId.set(mediaId, await uploadWechatContentImage(mediaId, token));
+ }
+ if (!urlByMediaId.size) return html;
+ return html.replace(/<img\b[^>]*>/gi, tag => {
+  const mediaMatch = tag.match(/\bdata-media-id\s*=\s*(["'])([A-Za-z0-9_-]{10,256})\1/i)
+   || tag.match(/\bsrc\s*=\s*(["'])[^"']*\/api\/wechat\/material\/([A-Za-z0-9_-]{10,256})[^"']*\1/i);
+  const imageUrl = mediaMatch && urlByMediaId.get(mediaMatch[2]);
+  if (!imageUrl) return tag;
+  let nextTag = tag.replace(/\s+data-preview-src\s*=\s*(["'])[^"']*\1/gi, '').replace(/\s+data-media-id\s*=\s*(["'])[^"']*\1/gi, '');
+  if (/\bsrc\s*=\s*(["'])[^"']*\1/i.test(nextTag)) return nextTag.replace(/\bsrc\s*=\s*(["'])[^"']*\1/i, `src="${imageUrl}"`);
+  return nextTag.replace(/\s*\/>$/, ` src="${imageUrl}" />`);
+ });
+}
 
 app.post('/api/wechat/create-draft', async (req, res) => {
  console.log('=== 创建草稿箱 ===');
@@ -1835,17 +1928,15 @@ app.post('/api/wechat/create-draft', async (req, res) => {
  return res.json({ success: false, error: '请填写标题和内容' });
  }
 
- // 如果是活动信息且不是HTML，转换为HTML
- let htmlContent = content;
-
  const token = await getAccessToken(req.authUser);
+ const htmlContent = isHtml ? await prepareWechatDraftImages(content, token) : content.replace(/\n/g, '<br>');
  const url = `https://api.weixin.qq.com/cgi-bin/draft/add?access_token=${token}`;
 
  // 构建文章内容（只有有封面时才传thumb_media_id）
  const article = {
  title,
  author: author || '',
- content: isHtml ? content : content.replace(/\n/g, '<br>'),
+ content: htmlContent,
  content_source_url: '',
  digest: ''
  };
@@ -1898,8 +1989,8 @@ function getKhazixPrompt(type, params = {}) {
  return '';
  }
 
- // 按 ## 分割 sections
- const sections = content.split(/(?=^## )/m);
+ // 只按带序号的主章节分割，保留章节内部的二级标题和完整写作上下文
+ const sections = content.split(/(?=^## \d+\. )/m);
  let template = '';
 
  const sectionMap = {
@@ -1923,7 +2014,7 @@ function getKhazixPrompt(type, params = {}) {
  }
 
  // 移除标题行
- template = template.replace(/^## \d\. .*\n/, '');
+ template = template.replace(/^## \d+\. .*\n/, '');
 
  // 替换占位符
  return template

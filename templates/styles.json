@@ -1,25 +1,25 @@
 {
   "business": {
     "name": "简约商务风",
-    "primary": "#1A365D", "accent": "#0066CC", "bodyText": "#334155", "mutedText": "#64748B", "pageBackground": "#FFFFFF", "cardBackground": "#F3F6FA", "cardText": "#263548", "border": "#CBD5E1", "fontFamily": "-apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei',sans-serif", "radius": "6px", "imageRadius": "8px", "dividerStyle": "solid",
-    "h1": "font-size:22px;font-weight:700;color:#1a1a1a;margin:30px 0 20px;text-align:center;letter-spacing:2px;",
-    "h2": "font-size:17px;font-weight:600;color:#2c3e50;margin:25px 0 15px;padding-left:15px;border-left:3px solid #0066cc;",
-    "p": "font-size:15px;line-height:1.8;color:#3d3d3d;margin:14px 0;text-align:justify;",
-    "strong": "font-weight:600;color:#0066cc;",
-    "hr": "border:none;border-top:1px solid #e0e0e0;margin:30px 0;",
-    "quote": "border-left:4px solid #0066cc;background:#f8f9fa;padding:15px 20px;margin:20px 0;color:#666;",
-    "imgPlaceholder": "width:100%;height:280px;background:#f5f7fa;margin:25px 0;border-radius:8px;"
+    "primary": "#17324D", "accent": "#2D6FA3", "bodyText": "#2F3B46", "mutedText": "#66798A", "pageBackground": "#F5F7FA", "cardBackground": "#E9EFF4", "cardText": "#35495B", "border": "#AAB8C4", "fontFamily": "-apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei',sans-serif", "radius": "0", "imageRadius": "0", "dividerStyle": "solid", "headingMarker": "number", "leadStyle": "border:none;border-left:5px solid #2D6FA3;",
+    "h1": "font-size:28px;font-weight:800;color:#17324D;margin:26px 0 24px;text-align:left;line-height:1.4;letter-spacing:1px;padding-bottom:15px;border-bottom:7px solid #2D6FA3;",
+    "h2": "font-size:19px;font-weight:750;color:#17324D;margin:32px 0 16px;padding:0 0 8px;border-bottom:1px solid #AAB8C4;",
+    "p": "font-size:16px;line-height:1.95;color:#2F3B46;margin:16px 0;text-align:justify;letter-spacing:.2px;",
+    "strong": "font-weight:700;color:#17324D;border-bottom:3px solid #A7C8E2;padding:0 2px;",
+    "hr": "border:none;border-top:1px solid #AAB8C4;margin:34px 0;",
+    "quote": "border:none;border-left:4px solid #5E7892;background:#EDF2F6;padding:17px 20px;margin:24px 0;color:#435667;",
+    "imgPlaceholder": "width:100%;height:280px;background:#DCE5EC;margin:26px 0;border:1px solid #AAB8C4;border-radius:0;"
   },
   "geek": {
-    "name": "极客风",
-    "primary": "#0D3B66", "accent": "#2F80ED", "bodyText": "#263442", "mutedText": "#60758A", "pageBackground": "#F7FAFC", "cardBackground": "#EAF2FF", "cardText": "#172B4D", "border": "#8DBAF2", "fontFamily": "ui-monospace,'SFMono-Regular',Consolas,'Microsoft YaHei',monospace", "radius": "2px", "imageRadius": "4px", "dividerStyle": "dashed",
-    "h1": "font-size:24px;font-weight:800;color:#0d1117;margin:30px 0 20px;text-align:center;font-family:monospace;background:#f6f8fa;padding:15px;border-radius:8px;",
-    "h2": "font-size:16px;font-weight:700;color:#0969da;margin:25px 0 12px;text-transform:uppercase;letter-spacing:1px;",
-    "p": "font-size:14px;line-height:1.75;color:#24292f;margin:12px 0;font-family:monospace;",
-    "strong": "font-weight:700;color:#0D3B66;background:#DCEBFF;padding:2px 6px;border:1px solid #8DBAF2;border-radius:3px;box-shadow:inset 0 -2px 0 rgba(0,175,200,.28);",
-    "hr": "border:none;border-top:2px dashed #d0d7de;margin:30px 0;",
-    "quote": "background:#f6f8fa;border:1px solid #d0d7de;padding:16px;border-radius:6px;color:#57606a;font-family:monospace;",
-    "imgPlaceholder": "width:100%;height:250px;background:#0d1117;margin:25px 0;border-radius:8px;"
+    "name": "极客科技风",
+    "primary": "#EAF6FF", "accent": "#19C3E6", "bodyText": "#D4E1EC", "mutedText": "#90A9BD", "pageBackground": "#0B1220", "cardBackground": "#132238", "cardText": "#C4D8E8", "border": "#28506D", "fontFamily": "-apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei',sans-serif", "radius": "0", "imageRadius": "0", "dividerStyle": "solid", "headingMarker": "number", "leadStyle": "border:1px solid #28506D;border-left:4px solid #19C3E6;",
+    "h1": "font-size:28px;font-weight:800;color:#EAF6FF;margin:28px 0 24px;text-align:left;line-height:1.4;letter-spacing:1px;padding-bottom:14px;border-bottom:5px solid #19C3E6;",
+    "h2": "font-size:18px;font-weight:750;color:#EAF6FF;margin:32px 0 16px;padding:9px 14px;background:#132238;border-left:4px solid #19C3E6;border-right:4px solid #567CFF;letter-spacing:.5px;",
+    "p": "font-size:16px;line-height:1.95;color:#D4E1EC;margin:16px 0;text-align:justify;letter-spacing:.2px;",
+    "strong": "font-weight:700;color:#72E7FF;border-bottom:2px solid #567CFF;padding:0 2px;",
+    "hr": "border:none;border-top:1px solid #28506D;margin:34px 0;",
+    "quote": "background:#132238;border:1px solid #28506D;border-left:4px solid #19C3E6;padding:17px 20px;margin:24px 0;color:#BFD4E5;",
+    "imgPlaceholder": "width:100%;height:280px;background:#101C2D;margin:26px 0;border:1px solid #28506D;border-radius:0;box-shadow:0 0 18px rgba(25,195,230,.12);"
   },
   "wenyi": {
     "name": "文艺风",
@@ -45,14 +45,14 @@
   },
   "lifestyle": {
     "name": "暖色生活风",
-    "primary": "#7A4C3C", "accent": "#C46B45", "bodyText": "#5F514B", "mutedText": "#8B7569", "pageBackground": "#FFFCF7", "cardBackground": "#FFF1E2", "cardText": "#6D4E3D", "border": "#E7C8A0", "fontFamily": "'LXGW WenKai','KaiTi','Microsoft YaHei',sans-serif", "radius": "10px", "imageRadius": "14px", "dividerStyle": "dashed",
-    "h1": "font-size:29px;font-weight:700;color:#6F4335;margin:34px 0 26px;text-align:left;letter-spacing:2px;line-height:1.4;padding-left:14px;border-left:7px solid #C46B45;",
-    "h2": "font-size:18px;font-weight:700;color:#7A4C3C;margin:32px 0 16px;padding:8px 16px;background:#FBE3CC;border:none;border-radius:18px 18px 18px 4px;display:inline-block;",
-    "p": "font-size:16px;line-height:2;color:#5F514B;margin:18px 4px;text-align:left;",
-    "strong": "font-weight:700;color:#A94F2C;background:#FFF0E3;padding:1px 5px;border-radius:5px;",
-    "hr": "border:none;border-top:2px dotted #D9A77C;margin:38px 12%;",
-    "quote": "border:none;background:#FFF1E2;padding:20px 22px;margin:26px 0;color:#755B4A;border-radius:16px;box-shadow:0 4px 12px rgba(196,107,69,.10);",
-    "imgPlaceholder": "width:100%;height:300px;background:#FFF4E6;margin:28px 0;border:6px solid #FFFFFF;border-radius:18px;box-shadow:0 6px 18px rgba(122,76,60,.12);"
+    "primary": "#553A2E", "accent": "#D96C3B", "bodyText": "#554840", "mutedText": "#897064", "pageBackground": "#FFF9F1", "cardBackground": "#F8E4CF", "cardText": "#664B3C", "border": "#DDBA98", "fontFamily": "'LXGW WenKai','KaiTi','Microsoft YaHei',sans-serif", "radius": "0", "imageRadius": "0", "dividerStyle": "solid", "headingMarker": "dot", "leadStyle": "border:none;border-left:5px solid #D96C3B;",
+    "h1": "font-size:29px;font-weight:700;color:#553A2E;margin:34px 0 28px;text-align:left;letter-spacing:2px;line-height:1.45;padding-bottom:13px;border-bottom:5px solid #D96C3B;",
+    "h2": "font-size:19px;font-weight:700;color:#553A2E;margin:32px 0 16px;padding-left:0;border:none;",
+    "p": "font-size:16px;line-height:2.05;color:#554840;margin:18px 4px;text-align:justify;letter-spacing:.3px;",
+    "strong": "font-weight:700;color:#A84E2B;background:#F3C9A6;padding:1px 4px;",
+    "hr": "border:none;border-top:1px solid #DDBA98;margin:38px 12%;",
+    "quote": "border:none;border-top:1px solid #DDBA98;border-bottom:1px solid #DDBA98;background:transparent;padding:18px 5px;margin:28px 8px;color:#6D5548;",
+    "imgPlaceholder": "width:calc(100% - 8px);height:300px;background:#F4DCC6;margin:28px 8px 34px 0;border:8px solid #FFFEFB;border-radius:0;box-shadow:8px 8px 0 #E9A56F;box-sizing:border-box;"
   },
   "news": {
     "name": "醒目资讯风",
@@ -66,10 +66,9 @@
     "imgPlaceholder": "width:100%;height:270px;background:#eee;margin:24px 0;border-radius:2px;"
   },
   "outdoor": {
-    "name": "户外纪实",
+    "name": "定制模板",
     "promptFile": "outdoor-prompts.md",
     "templateFile": "outdoor.html",
-    "h1": "font-size:25px;font-weight:800;color:#a9d5e5;margin:4px 0 26px;text-align:center;line-height:1.45;letter-spacing:1px;",
     "h2": "font-size:18px;font-weight:800;color:#cbd1d5;margin:34px 0 15px;padding-left:46px;border-bottom:7px solid #a9d5e5;",
     "p": "font-size:16px;line-height:2;color:#c8cdd1;margin:16px 0;text-align:justify;letter-spacing:.4px;",
     "strong": "font-weight:800;color:#f3cd68;",

@@ -349,6 +349,9 @@ npm.cmd start
 - 海报 Canvas 逻辑维护在 `public/js/poster-renderer.js`。
 - 修改浏览器端静态文件后，注意浏览器缓存和 `public/index.html` 中的资源版本参数。
 
-## License
+## License 与第三方主题
 
-当前仓库尚未添加开源许可证。在添加 LICENSE 文件前，默认保留全部权利。如果计划公开供他人使用或贡献，建议根据实际需求选择 MIT、Apache-2.0 或其他许可证。
+“摸鱼绿”“红白色系”“石墨极简风”基于
+[gzh-design-skill](https://github.com/isjiamu/gzh-design-skill) 适配，原作者为甲木（Jiamu）× 摸鱼小李（Moyu Xiaoli），按 AGPL-3.0-or-later 使用。归属及网络部署义务见 [NOTICE.md](NOTICE.md)。
+
+这些衍生主题及相关适配代码须依照 AGPL-3.0-or-later 公开源代码并保留原作者署名；完整协议以原项目 LICENSE 为准。

@@ -1,32 +1,35 @@
 {
-  "forest": {
-    "name":"山野绿", "background":"#F1F5EC", "bodyText":"#34483A", "border":"#78906E", "title":"#294D38", "accent":"#C8843D", "secondary":"#8FAE84",
-    "summaryBackground":"#DCE9D7", "summaryText":"#243B2C", "summaryBorder":"#A6BE9D", "paragraphBackground":"#F8FBF5", "paragraphText":"#34483A", "paragraphBorder":"#CBD9C5",
-    "highlightBackground":"#F2DFC3", "highlightText":"#4E3825", "highlightBorder":"#D7B782", "titleDecoration":"❧",
-    "markerRadius":"0", "markerTransform":"none", "markerClipPath":"none", "fontFamily":"KaiTi,'STKaiti','Microsoft YaHei',sans-serif", "photoBorder":"#FFFFFF"
+  "efficient": {
+    "name":"高效绿", "templateFile":"custom/efficient-green.html", "background":"#F7FAF8", "bodyText":"#263C34", "border":"#B9D8C8", "title":"#145C43", "accent":"#168B62", "secondary":"#80C9AA",
+    "summaryBackground":"#E1F2E9", "summaryText":"#214A3A", "summaryBorder":"#9FCDB8", "paragraphBackground":"#FFFFFF", "paragraphText":"#263C34", "paragraphBorder":"#D5E8DE",
+    "highlightBackground":"#D5F0E3", "highlightText":"#164B38", "highlightBorder":"#79B99C", "titleDecoration":"",
+    "markerRadius":"4px", "markerTransform":"none", "markerClipPath":"none", "fontFamily":"-apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei',sans-serif", "photoBorder":"#FFFFFF"
   },
-  "dusk": {
-    "name":"暮色蓝", "background":"#182337", "bodyText":"#F1F5FB", "border":"#728CAD", "title":"#F4F8FF", "accent":"#F0C66D", "secondary":"#9DC3EA",
-    "summaryBackground":"#DCE8F7", "summaryText":"#17273D", "summaryBorder":"#91AED0", "paragraphBackground":"#263D5C", "paragraphText":"#FFFFFF", "paragraphBorder":"#6F91BA",
-    "highlightBackground":"#EEE0BF", "highlightText":"#3B3327", "highlightBorder":"#D2AE62", "titleDecoration":"",
-    "markerRadius":"50%", "markerTransform":"none", "markerClipPath":"none", "fontFamily":"SimHei,'Microsoft YaHei','PingFang SC',sans-serif", "photoBorder":"#FFFFFF"
-  },
-  "autumn": {
-    "name":"秋日黄", "background":"#181918", "bodyText":"#CFD4D7", "border":"#C9A84D", "title":"#A9D5E5", "accent":"#F3CD68", "secondary":"#A9D5E5",
-    "summaryBackground":"#E2D19B", "summaryText":"#2E281B", "summaryBorder":"#C9A84D", "paragraphBackground":"#4A3A18", "paragraphText":"#FFE082", "paragraphBorder":"#C9A84D",
-    "highlightBackground":"#D8CEB9", "highlightText":"#242424", "highlightBorder":"#B9A77D", "titleDecoration":"✿",
+  "redEditorial": {
+    "name":"红白编辑", "templateFile":"custom/red-editorial.html", "background":"#FFFFFF", "bodyText":"#292929", "border":"#E4B7B7", "title":"#191919", "accent":"#C9363E", "secondary":"#E46B70",
+    "summaryBackground":"#F7F3F2", "summaryText":"#3A3030", "summaryBorder":"#D9CACA", "paragraphBackground":"#FFFFFF", "paragraphText":"#292929", "paragraphBorder":"#E5E5E5",
+    "highlightBackground":"#C9363E", "highlightText":"#FFFFFF", "highlightBorder":"#A92930", "titleDecoration":"",
     "markerRadius":"0", "markerTransform":"none", "markerClipPath":"none", "fontFamily":"-apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei',sans-serif", "photoBorder":"#FFFFFF"
   },
-  "earth": {
-    "name":"森林棕", "background":"#EDE3D3", "bodyText":"#493B31", "border":"#9A7958", "title":"#513A2B", "accent":"#A9643B", "secondary":"#75866B",
-    "summaryBackground":"#D4C1A8", "summaryText":"#382C25", "summaryBorder":"#AE9272", "paragraphBackground":"#F6EFE5", "paragraphText":"#493B31", "paragraphBorder":"#CDB99F",
-    "highlightBackground":"#C9D1B8", "highlightText":"#35402E", "highlightBorder":"#8F9D7D", "titleDecoration":"⌁",
-    "markerRadius":"0", "markerTransform":"rotate(45deg)", "markerClipPath":"none", "fontFamily":"'Songti SC',SimSun,'Microsoft YaHei',serif", "photoBorder":"#FFFFFF"
+  "graphite": {
+    "name":"石墨极简", "templateFile":"custom/graphite-minimal.html", "background":"#F7F6F3", "bodyText":"#3E3E3C", "border":"#B9B7B1", "title":"#292A2C", "accent":"#64666A", "secondary":"#9B9B98",
+    "summaryBackground":"#EAE9E5", "summaryText":"#373836", "summaryBorder":"#CAC8C2", "paragraphBackground":"#F7F6F3", "paragraphText":"#3E3E3C", "paragraphBorder":"#D7D5CF",
+    "highlightBackground":"#303236", "highlightText":"#F6F5F1", "highlightBorder":"#303236", "titleDecoration":"",
+    "markerRadius":"0", "markerTransform":"none", "markerClipPath":"none", "fontFamily":"'Songti SC',SimSun,'Microsoft YaHei',serif", "photoBorder":"#FFFFFF"
   },
-  "dawn": {
-    "name":"清晨青", "background":"#EAF6F3", "bodyText":"#294846", "border":"#62A49D", "title":"#176F6A", "accent":"#E09555", "secondary":"#73BBB4",
-    "summaryBackground":"#CFE9E4", "summaryText":"#1E4945", "summaryBorder":"#8BC7C0", "paragraphBackground":"#F5FCFA", "paragraphText":"#294846", "paragraphBorder":"#B7DCD7",
-    "highlightBackground":"#F6E0C9", "highlightText":"#59402C", "highlightBorder":"#DBAD7F", "titleDecoration":"◌",
-    "markerRadius":"0", "markerTransform":"none", "markerClipPath":"polygon(50% 0,100% 100%,0 100%)", "fontFamily":"'PingFang SC','Microsoft YaHei',sans-serif", "photoBorder":"#FFFFFF"
+  "moyuGreen": {
+    "name":"摸鱼绿", "promptFile":"gzh-moyu-green.md", "templateFile":"custom/moyu-green.html", "background":"#FFFFFF", "bodyText":"#374151", "border":"#BBF7D0", "title":"#111827", "accent":"#059669", "secondary":"#10B981",
+    "summaryBackground":"#ECFDF5", "summaryText":"#374151", "summaryBorder":"#BBF7D0", "paragraphBackground":"#FFFFFF", "paragraphText":"#374151", "paragraphBorder":"#E5E7EB",
+    "highlightBackground":"#FFFBEB", "highlightText":"#92400E", "highlightBorder":"#FDE68A", "titleDecoration":"", "markerRadius":"12px", "markerTransform":"none", "markerClipPath":"none", "fontFamily":"-apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei',sans-serif", "photoBorder":"#FFFFFF"
+  },
+  "redWhite": {
+    "name":"红白色系", "promptFile":"gzh-red-white.md", "templateFile":"custom/red-white.html", "background":"#FFFFFF", "bodyText":"#374151", "border":"#FECACA", "title":"#111827", "accent":"#DC2626", "secondary":"#EF4444",
+    "summaryBackground":"#FEF2F2", "summaryText":"#3F3F46", "summaryBorder":"#FECACA", "paragraphBackground":"#FFFFFF", "paragraphText":"#374151", "paragraphBorder":"#E5E7EB",
+    "highlightBackground":"#DC2626", "highlightText":"#FFFFFF", "highlightBorder":"#B91C1C", "titleDecoration":"", "markerRadius":"0", "markerTransform":"none", "markerClipPath":"none", "fontFamily":"-apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei',sans-serif", "photoBorder":"#FFFFFF"
+  },
+  "graphiteOriginal": {
+    "name":"石墨极简风", "promptFile":"gzh-graphite-minimal.md", "templateFile":"custom/graphite-original.html", "background":"#FFFFFF", "bodyText":"#3F3F46", "border":"#D4D4D8", "title":"#18181B", "accent":"#52525B", "secondary":"#71717A",
+    "summaryBackground":"#F4F4F5", "summaryText":"#3F3F46", "summaryBorder":"#D4D4D8", "paragraphBackground":"#FFFFFF", "paragraphText":"#3F3F46", "paragraphBorder":"#E4E4E7",
+    "highlightBackground":"#27272A", "highlightText":"#FAFAFA", "highlightBorder":"#52525B", "titleDecoration":"", "markerRadius":"0", "markerTransform":"none", "markerClipPath":"none", "fontFamily":"'Songti SC',SimSun,'Microsoft YaHei',serif", "photoBorder":"#FFFFFF"
   }
 }

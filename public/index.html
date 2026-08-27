@@ -82,24 +82,31 @@
  .style-option input:checked + .style-card { border-color: var(--gold); background: var(--gold-dim); }
  .style-card:hover { border-color: var(--gold); }
  .style-preview { height: 40px; border-radius: 4px; margin-bottom: 8px; }
- .business-preview { background:linear-gradient(135deg,#1a2a3a 0 22%,#f5f6f8 22% 68%,#cbd5e0 68% 78%,#1a2a3a 78%); }
- .geek-preview { background:linear-gradient(135deg,#0d1117 0 24%,#2563eb 24% 33%,#f6f8fa 33% 76%,#dce1e8 76%); }
+ .business-preview { background:linear-gradient(135deg,#17324d 0 25%,#f5f7fa 25% 63%,#e9eff4 63% 80%,#2d6fa3 80%); }
+ .geek-preview { background:linear-gradient(135deg,#0b1220 0 36%,#132238 36% 68%,#19c3e6 68% 82%,#567cff 82%); }
  .wenyi-preview { background:linear-gradient(135deg,#faf8f5 0 38%,#b8c9b0 38% 46%,#5a7d6b 46% 58%,#f1ece5 58%); }
  .magazine-preview { background:linear-gradient(135deg,#16324f 0 24%,#eaf6f5 24% 72%,#68b0ab 72%); }
- .lifestyle-preview { background:linear-gradient(135deg,#fff8ef 0 35%,#e7c8a0 35% 42%,#c46b45 42% 52%,#fff4e6 52%); }
+ .lifestyle-preview { background:linear-gradient(135deg,#fff9f1 0 36%,#f8e4cf 36% 66%,#e9a56f 66% 79%,#d96c3b 79%); }
  .news-preview { background:linear-gradient(135deg,#e63946 0 18%,#151515 18% 30%,#f2f2f2 30% 76%,#e63946 76%); }
  .general-template-preview { background:linear-gradient(135deg,#263238 0 24%,#c9973f 24% 33%,#f7f3ea 33% 76%,#6f8f72 76%); }
  .outdoor-preview { border:1px solid rgba(31,41,55,.14);overflow:hidden; }
  #outdoor-theme-section .outdoor-preview { border-left:0; }
  .outdoor-preview { border-right:0; }
  .outdoor-template-preview { background:linear-gradient(90deg,#24352d 0 34%,#bad2c4 34% 69%,#f0bd62 69%);border:0; }
- .outdoor-forest-preview { background:linear-gradient(90deg,#f1f5ec 0 34%,#dce9d7 34% 69%,#294d38 69%); }
- .outdoor-dusk-preview { background:linear-gradient(90deg,#15181d 0 34%,#ffffff 34% 69%,#355c8a 69%);border:0; }
- .outdoor-autumn-preview { background:linear-gradient(90deg,#181918 0 34%,#ffffff 34% 69%,#f3cd68 69%);border:0; }
- .outdoor-earth-preview { background:linear-gradient(90deg,#ede3d3 0 34%,#d4c1a8 34% 69%,#513a2b 69%); }
- .outdoor-dawn-preview { background:linear-gradient(90deg,#eaf6f3 0 34%,#cfe9e4 34% 69%,#176f6a 69%); }
+ .outdoor-efficient-preview { background:linear-gradient(90deg,#f7faf8 0 34%,#e1f2e9 34% 68%,#168b62 68%); }
+ .outdoor-red-editorial-preview { background:linear-gradient(90deg,#ffffff 0 34%,#191919 34% 66%,#c9363e 66%); }
+ .outdoor-graphite-preview { background:linear-gradient(90deg,#f7f6f3 0 34%,#303236 34% 68%,#9b9b98 68%); }
+ .outdoor-moyu-preview { background:linear-gradient(135deg,#ffffff 0 42%,#ecfdf5 42% 72%,#059669 72%);border:0; }
+ .outdoor-red-white-preview { background:linear-gradient(135deg,#ffffff 0 48%,#fef2f2 48% 73%,#dc2626 73%);border:0; }
+ .outdoor-graphite-original-preview { background:linear-gradient(135deg,#ffffff 0 48%,#f4f4f5 48% 73%,#52525b 73%);border:0; }
  .format-template-options { grid-template-columns:repeat(2,1fr); }
  .hidden { display:none !important; }
+ .schedule-item { display:grid;grid-template-columns:minmax(170px,1fr) minmax(170px,1fr) minmax(190px,1.25fr) auto;gap:10px;margin-bottom:10px;align-items:end; }
+ .schedule-item > div { min-width:0; }
+ .schedule-item input { width:100%;box-sizing:border-box; }
+ .schedule-field-label { display:block;font-size:10px;line-height:1.35;color:var(--text-muted);margin-bottom:3px; }
+ @media (max-width:900px) { .schedule-item { grid-template-columns:1fr 1fr; } }
+ @media (max-width:600px) { .schedule-item { grid-template-columns:1fr; } }
  [data-theme="dark"] #event-fields,
  [data-theme="dark"] #event-fields label,
  [data-theme="dark"] #event-fields .result-header h3,
@@ -124,6 +131,31 @@
  .creation-card h3 { font-size:15px;color:var(--text-primary);margin:0 0 4px; }
  .creation-card-meta { font-size:11px;color:var(--text-muted); }
  .creation-card-actions { display:flex;gap:8px;flex-wrap:wrap;margin-top:12px; }
+ .creation-toolbar { display:flex;align-items:center;gap:8px;margin-bottom:16px;padding:6px 8px 6px 12px;background:var(--bg-input);border:1px solid var(--border);border-radius:10px; }
+ .creation-search-icon { width:16px;height:16px;flex:0 0 auto;color:var(--text-muted); }
+ .creation-search { flex:1;min-width:0;padding:6px 2px !important;background:transparent !important;border:0 !important;border-radius:0 !important;box-shadow:none !important;font-size:13px; }
+ .creation-search:focus { outline:none !important;box-shadow:none !important; }
+ .creation-refresh { width:32px;height:32px;padding:0 !important;display:inline-flex;align-items:center;justify-content:center;border:0 !important;background:transparent !important;color:var(--text-muted) !important; }
+ .creation-refresh:hover { background:var(--bg-card-hover) !important;color:var(--text-primary) !important; }
+ .creation-load-more { display:none;text-align:center;margin-top:16px; }
+ .format-image-options { display:grid;grid-template-columns:1fr 1fr;gap:12px; }
+ .format-image-option { padding:12px;background:var(--bg-input);border:1px solid var(--border);border-radius:9px; }
+ .format-image-option-head { display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:9px; }
+ .format-image-option-title { font-size:13px;font-weight:700;color:var(--text-primary); }
+ .format-image-preview { display:none;align-items:center;gap:9px;min-width:0; }
+ .format-image-preview img { width:54px;height:42px;object-fit:cover;border-radius:6px;background:var(--bg-card-hover); }
+ .format-image-preview span { min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;color:var(--text-muted); }
+ .format-material-modal { position:fixed;inset:0;z-index:1200;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(0,0,0,.55); }
+ .format-material-dialog { width:min(760px,100%);max-height:min(760px,88vh);overflow:auto;background:var(--bg-card);border:1px solid var(--border);border-radius:14px;padding:18px;box-shadow:var(--shadow); }
+ .format-material-dialog-head { display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px; }
+ .format-material-dialog-head h3 { margin:0;font-size:16px; }
+ .format-result-header { display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px; }
+ .format-result-header .tab-switch { display:inline-flex;justify-self:center;padding:3px;background:var(--bg-card);border-radius:8px; }
+ .format-tab-btn { padding:5px 14px;border:0;border-radius:6px;background:transparent;color:var(--text-muted);font-size:12px;cursor:pointer; }
+ .format-tab-btn.active { background:var(--gold-dim);color:var(--gold);font-weight:700; }
+ .format-result-actions { justify-self:end;display:flex;gap:8px; }
+ @media(max-width:700px){.format-result-header{grid-template-columns:1fr auto}.format-result-header .tab-switch{grid-row:2;grid-column:1/3}.format-result-actions{justify-self:end}}
+ @media(max-width:600px){.format-image-options{grid-template-columns:1fr}}
  .image-actions { margin-top: 12px; display: flex; gap: 10px; }
  .settings-group { background: var(--bg-input); padding: 16px 20px; border-radius: 8px; border: 1px solid var(--border); margin-bottom: 16px; }
  .settings-group h3 { font-size: 14px; font-weight: 700; margin-bottom: 12px; color: var(--text-primary); }
@@ -216,6 +248,20 @@
  .khazix-message { margin-bottom:12px; padding:12px 14px; border-radius:10px; color:var(--text-primary); line-height:1.7; }
  .khazix-message.user { background:var(--gold-dim); border:1px solid rgba(212,163,87,.25); }
  .khazix-message.ai { background:var(--bg-card-hover); border:1px solid var(--border); }
+ .khazix-review { display:none;margin-top:22px;padding:2px 0;color:var(--text-secondary); }
+ .khazix-review-title { margin:0 0 14px;font-size:16px;color:var(--text-primary); }
+ .khazix-review-section { margin:16px 0 7px;font-size:14px;color:var(--text-primary); }
+ .khazix-review-section.pass { color:#3f9b69; }
+ .khazix-review-section.fail { color:#d06464; }
+ .khazix-review-line { margin:5px 0;padding-left:14px;font-size:13px;line-height:1.7;position:relative; }
+ .khazix-review-line::before { content:'·';position:absolute;left:2px;color:var(--gold);font-weight:700; }
+ .khazix-review-advice { margin-top:16px;color:var(--text-primary);font-size:13px;line-height:1.8; }
+ .khazix-review-loading { display:flex;align-items:center;gap:10px;padding:10px 0;color:var(--text-secondary);font-size:13px; }
+ .khazix-loader { display:inline-flex;align-items:center;gap:5px; }
+ .khazix-loader-dot { width:7px;height:7px;border-radius:50%;background:var(--gold);animation:khazixDotPulse 1s ease-in-out infinite; }
+ .khazix-loader-dot:nth-child(2) { animation-delay:.15s; }
+ .khazix-loader-dot:nth-child(3) { animation-delay:.3s; }
+ @keyframes khazixDotPulse { 0%,100%{opacity:.25;transform:translateY(0)} 50%{opacity:1;transform:translateY(-3px)} }
  @media (max-width:768px) { .trending-filters{grid-template-columns:1fr}.trending-card { grid-template-columns:28px minmax(0,1fr) 58px;padding:7px 8px;gap:6px;min-height:42px}.trending-card-score{font-size:16px}.trending-card-title{font-size:15px}.trending-card-meta{font-size:12px}.trending-card-time{display:none}.trending-card-actions{grid-column:2/4;justify-content:flex-start} }
  /* 素材库网格 */
  .material-toolbar { display:flex;align-items:center;justify-content:space-between;gap:12px;margin:10px 0 12px;padding:10px 12px;background:var(--bg-input);border:1px solid var(--border);border-radius:9px; }
@@ -300,6 +346,7 @@
  </div>
  <button class="btn btn-primary" onclick="khazixStart()">开始对话</button>
  </div>
+ <div id="khazix-progress" class="insight-progress" style="display:none;margin-bottom:15px;"><div class="insight-progress-head"><span id="khazix-progress-status" class="insight-progress-status">准备开始</span><span id="khazix-progress-value">0%</span></div><div class="insight-progress-track"><div id="khazix-progress-bar" class="insight-progress-bar"></div></div><div id="khazix-progress-detail" class="insight-progress-detail">根据真实写作阶段更新</div></div>
  <div id="khazix-chat" style="display: none;">
  <div id="khazix-messages" style="max-height: 300px; overflow-y: auto; margin-bottom: 15px; background: var(--bg-input); border-radius: 8px; padding: 15px; color: var(--text-primary);"></div>
  <div id="khazix-input-area" style="display: flex; gap: 10px;">
@@ -307,30 +354,19 @@
  <button class="btn btn-primary" onclick="khazixContinue()">发送</button>
  </div>
  </div>
- <div id="khazix-result" style="display: none;">
- <div id="khazix-article" class="result-box" style="background:var(--bg-input);color:var(--text-primary);max-height:400px;overflow-y:auto;margin-bottom:15px;"></div>
+ <div id="khazix-result" class="result-box" style="display:none;">
+ <div class="result-header"><h3>生成结果</h3><div style="display:flex;gap:8px;"><button class="btn btn-sm btn-ghost" onclick="favoriteLatestCreation('writing')">收藏</button><button class="btn btn-sm btn-ghost" onclick="copyKhazixArticle()">复制</button></div></div>
+ <div id="khazix-article" style="color:var(--text-primary);max-height:400px;overflow-y:auto;margin-bottom:15px;line-height:1.8;"></div>
  <div style="display:flex;gap:10px;flex-wrap:wrap;">
- <button class="btn btn-sm btn-primary" onclick="favoriteLatestCreation('writing')">收藏</button>
- <button class="btn btn-sm btn-primary" onclick="copyKhazixArticle()">复制</button>
- <button class="btn btn-sm btn-primary" onclick="khazixReview()">跑质检</button>
- <button class="btn btn-sm btn-primary" onclick="khazixRestart()">重新开始</button>
+ <button id="khazix-review-btn" class="btn btn-sm btn-primary" onclick="khazixReview()">跑质检</button>
+ <button class="btn btn-sm btn-ghost" onclick="khazixRestart()">重新开始</button>
  </div>
- <div id="khazix-review-result" class="result-box" style="display:none;margin-top:15px;background:var(--gold-dim);max-height:300px;overflow-y:auto;color:var(--text-primary);"></div>
+ <div id="khazix-review-result" class="khazix-review"></div>
  </div>
  </div>
 
  <!-- 活动发布额外字段 -->
  <div id="event-fields" class="form-group" style="display:none;">
- <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
- <div>
- <label>开始日期时间</label>
- <input type="datetime-local" id="event-start-time">
- </div>
- <div>
- <label>结束日期时间</label>
- <input type="datetime-local" id="event-end-time">
- </div>
- </div>
  <div style="margin-top:10px;"><label>活动地点</label><input type="text" id="event-location" placeholder="例如：北京市朝阳区某某公园"></div>
  <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px;">
  <div>
@@ -341,6 +377,18 @@
  <label>面向人群</label>
  <input type="text" id="event-target" placeholder="例如：职场人士、大学生">
  </div>
+ </div>
+ <div style="margin-top:15px;">
+ <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;"><label style="margin:0">活动流程</label><button type="button" class="btn btn-sm btn-ghost" onclick="toggleSchedulePaste()">批量编辑流程</button></div>
+ <div id="schedule-paste-panel" class="hidden" style="margin-bottom:12px;padding:12px;background:var(--bg-input);border:1px solid var(--border);border-radius:8px;">
+ <textarea id="schedule-paste-input" rows="5" placeholder="每行一个环节：开始日期时间 | 结束日期时间 | 活动内容&#10;例如：2026-09-10 14:00 | 2026-09-10 14:30 | 签到入场" style="width:100%;resize:vertical;"></textarea>
+ <small style="display:block;margin:6px 0 10px;color:var(--text-muted);">打开时会带出当前流程，可 Ctrl+A 全选复制或替换；支持竖线、Tab 和 Excel 三列。</small>
+ <div style="display:flex;gap:8px;flex-wrap:wrap;"><button type="button" class="btn btn-sm btn-primary" onclick="parseSchedulePaste()">应用修改</button><button type="button" class="btn btn-sm" onclick="copyScheduleText()">复制全部</button><button type="button" class="btn btn-sm" onclick="toggleSchedulePaste(false)">取消</button></div>
+ <div id="schedule-paste-error" style="display:none;margin-top:8px;color:#d75b5b;font-size:12px;"></div>
+ </div>
+ <div id="schedule-container">
+ </div>
+ <button type="button" class="btn btn-sm" onclick="addScheduleItem()">+ 添加环节</button>
  </div>
  <div style="margin-top:18px;">
  <button type="button" class="btn btn-primary" id="event-highlights-generate-btn" onclick="generateEventHighlights()">生成活动亮点</button>
@@ -385,7 +433,7 @@
  <div class="form-group"><label>排版模板</label>
  <div class="style-options format-template-options">
  <label class="style-option"><input type="radio" name="format-template" value="general" checked onchange="updateFormatTemplateUI()" /><div class="style-card"><div class="style-preview general-template-preview"></div><span>通用排版</span><small>文章 · 观点 · 资讯</small></div></label>
- <label class="style-option"><input type="radio" name="format-template" value="outdoor" onchange="updateFormatTemplateUI()" /><div class="style-card"><div class="style-preview outdoor-preview outdoor-template-preview"></div><span>户外纪实</span><small>活动 · 旅行 · 相册</small></div></label>
+ <label class="style-option"><input type="radio" name="format-template" value="outdoor" onchange="updateFormatTemplateUI()" /><div class="style-card"><div class="style-preview outdoor-preview outdoor-template-preview"></div><span>定制模板</span><small>活动 · 旅行 · 相册</small></div></label>
  </div></div>
  <div id="general-theme-section" class="form-group"><label>主题配色</label>
  <div class="style-options">
@@ -396,23 +444,24 @@
  <label class="style-option"><input type="radio" name="format-theme-general" value="lifestyle" /><div class="style-card"><div class="style-preview lifestyle-preview"></div><span>温暖橙</span></div></label>
  <label class="style-option"><input type="radio" name="format-theme-general" value="news" /><div class="style-card"><div class="style-preview news-preview"></div><span>资讯红</span></div></label>
  </div></div>
- <div id="outdoor-theme-section" class="form-group hidden"><label>户外主题</label>
+ <div id="outdoor-theme-section" class="form-group hidden"><label>定制主题</label>
  <div class="style-options">
- <label class="style-option"><input type="radio" name="format-theme-outdoor" value="forest" checked /><div class="style-card"><div class="style-preview outdoor-preview outdoor-forest-preview"></div><span>山野绿</span></div></label>
- <label class="style-option"><input type="radio" name="format-theme-outdoor" value="dusk" /><div class="style-card"><div class="style-preview outdoor-preview outdoor-dusk-preview"></div><span>暮色蓝</span></div></label>
- <label class="style-option"><input type="radio" name="format-theme-outdoor" value="autumn" /><div class="style-card"><div class="style-preview outdoor-preview outdoor-autumn-preview"></div><span>秋日黄</span></div></label>
- <label class="style-option"><input type="radio" name="format-theme-outdoor" value="earth" /><div class="style-card"><div class="style-preview outdoor-preview outdoor-earth-preview"></div><span>森林棕</span></div></label>
- <label class="style-option"><input type="radio" name="format-theme-outdoor" value="dawn" /><div class="style-card"><div class="style-preview outdoor-preview outdoor-dawn-preview"></div><span>清晨青</span></div></label>
+ <label class="style-option"><input type="radio" name="format-theme-outdoor" value="efficient" checked /><div class="style-card"><div class="style-preview outdoor-preview outdoor-efficient-preview"></div><span>高效绿</span></div></label>
+ <label class="style-option"><input type="radio" name="format-theme-outdoor" value="redEditorial" /><div class="style-card"><div class="style-preview outdoor-preview outdoor-red-editorial-preview"></div><span>红白编辑</span></div></label>
+<label class="style-option"><input type="radio" name="format-theme-outdoor" value="graphite" /><div class="style-card"><div class="style-preview outdoor-preview outdoor-graphite-preview"></div><span>石墨极简</span></div></label>
+<label class="style-option"><input type="radio" name="format-theme-outdoor" value="moyuGreen" /><div class="style-card"><div class="style-preview outdoor-preview outdoor-moyu-preview"></div><span>摸鱼绿</span></div></label>
+<label class="style-option"><input type="radio" name="format-theme-outdoor" value="redWhite" /><div class="style-card"><div class="style-preview outdoor-preview outdoor-red-white-preview"></div><span>红白色系</span></div></label>
+<label class="style-option"><input type="radio" name="format-theme-outdoor" value="graphiteOriginal" /><div class="style-card"><div class="style-preview outdoor-preview outdoor-graphite-original-preview"></div><span>石墨极简风</span></div></label>
  </div></div>
  <button class="btn btn-primary" onclick="formatArticle()">开始排版</button>
  <div id="format-result" class="result-box hidden" style="margin-top:20px;">
- <div class="result-header">
+ <div class="result-header format-result-header">
  <h3>排版结果</h3>
  <div class="tab-switch">
  <button type="button" class="format-tab-btn active" data-tab="preview" onclick="switchFormatTab('preview')">预览</button>
  <button type="button" class="format-tab-btn" data-tab="code" onclick="switchFormatTab('code')">代码</button>
  </div>
- <div style="display:flex;gap:8px"><button class="btn btn-sm btn-ghost" onclick="favoriteLatestCreation('format')">收藏</button><button class="btn btn-sm btn-ghost" onclick="copyFormatResult()">复制代码</button></div>
+ <div class="format-result-actions"><button class="btn btn-sm btn-ghost" onclick="openFormatImageManager()">图片管理</button><button class="btn btn-sm btn-ghost" onclick="favoriteLatestCreation('format')">收藏</button><button class="btn btn-sm btn-ghost" onclick="copyFormatResult()">复制代码</button></div>
  </div>
  <div id="format-preview" class="preview-container">
  <iframe id="format-preview-iframe" style="width:100%;height:400px;border:none;display:block;background:#fff;"></iframe>
@@ -491,10 +540,13 @@
  <div id="image-result" class="image-result" style="display:none;"><img id="generated-image" src="" alt="AI生成的图片" /><div class="image-actions"><button class="btn btn-sm btn-ghost" onclick="favoriteLatestCreation('image')">收藏</button><button class="btn btn-sm btn-ghost" onclick="copyImageUrl()">复制链接</button><button class="btn btn-sm btn-ghost" onclick="downloadImage()">下载</button></div></div>
 </section>
 
+<div id="format-material-modal" class="format-material-modal" onclick="if(event.target===this)closeFormatMaterialPicker()"><div class="format-material-dialog"><div class="format-material-dialog-head"><div><h3 id="format-material-title">图片管理</h3><small style="color:var(--text-muted)">管理开头、正文占位和结尾图片</small></div><button type="button" class="btn btn-sm btn-ghost" onclick="closeFormatMaterialPicker()">关闭</button></div><div id="format-image-manager-view"><div id="format-image-manager-list"></div><div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px"><button type="button" class="btn btn-sm btn-ghost" onclick="closeFormatMaterialPicker()">取消</button><button type="button" class="btn btn-sm btn-primary" onclick="applyFormatImageManagement()">更新排版</button></div></div><div id="format-material-library-view" class="hidden"><button type="button" class="btn btn-sm btn-ghost" onclick="backToFormatImageManager()" style="margin-bottom:12px">← 返回图片管理</button><div id="format-material-list" class="material-grid"></div><div id="format-material-load-more-wrap" style="display:none;text-align:center;margin-top:12px"><button id="format-material-load-more-btn" type="button" class="btn btn-sm btn-ghost" onclick="loadMoreFormatMaterials()">加载更多</button><div id="format-material-page-info" style="margin-top:6px;color:var(--text-muted);font-size:12px"></div></div></div></div></div>
+
 <section id="creations-panel" class="panel">
  <div class="panel-header"><div class="title-group"><h2>创作记录</h2><span class="en-sub">Saved · Works</span></div><p>这里只显示你主动收藏的结果</p></div>
- <div style="display:flex;justify-content:flex-end;margin-bottom:14px"><button class="btn btn-sm" onclick="loadCreationRecords()">刷新记录</button></div>
+ <div class="creation-toolbar"><svg class="creation-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg><input id="creation-search" class="creation-search" type="search" placeholder="搜索创作记录" aria-label="搜索创作记录" oninput="searchCreationRecords()"><button class="btn btn-sm creation-refresh" onclick="loadCreationRecords()" title="刷新记录" aria-label="刷新记录">↻</button></div>
  <div id="creation-records" class="creation-list"><div class="message">暂无收藏记录</div></div>
+ <div id="creation-load-more" class="creation-load-more"><button type="button" class="btn btn-sm btn-ghost" onclick="loadMoreCreationRecords()">加载更多</button><div id="creation-page-info" style="margin-top:6px;color:var(--text-muted);font-size:12px"></div></div>
 </section>
 
 <section id="publish-panel" class="panel">
@@ -565,6 +617,6 @@ const panels={trending:document.getElementById('trending-panel'),write:document.
 navItems.forEach(item=>{item.addEventListener('click',function(){const tab=this.dataset.tab;navItems.forEach(n=>n.classList.remove('active'));this.classList.add('active');Object.keys(panels).forEach(k=>panels[k].classList.toggle('active',k===tab));if(tab==='publish'&&window.loadMaterials)window.loadMaterials(true);if(tab==='creations'&&window.loadCreationRecords)window.loadCreationRecords();})});
 </script>
 <script src="js/poster-renderer.js?v=202608181430"></script>
-<script src="js/app.js?v=202608270035"></script>
+<script src="js/app.js?v=202608271535"></script>
 </body>
 </html>
