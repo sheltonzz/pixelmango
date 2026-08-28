@@ -12,7 +12,7 @@
     "markerRadius":"0", "markerTransform":"none", "markerClipPath":"none", "fontFamily":"-apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei',sans-serif", "photoBorder":"#FFFFFF"
   },
   "graphite": {
-    "name":"石墨极简", "templateFile":"custom/graphite-minimal.html", "background":"#F7F6F3", "bodyText":"#3E3E3C", "border":"#B9B7B1", "title":"#292A2C", "accent":"#64666A", "secondary":"#9B9B98",
+    "name":"石墨风格", "templateFile":"custom/graphite-minimal.html", "background":"#F7F6F3", "bodyText":"#3E3E3C", "border":"#B9B7B1", "title":"#292A2C", "accent":"#64666A", "secondary":"#9B9B98",
     "summaryBackground":"#EAE9E5", "summaryText":"#373836", "summaryBorder":"#CAC8C2", "paragraphBackground":"#F7F6F3", "paragraphText":"#3E3E3C", "paragraphBorder":"#D7D5CF",
     "highlightBackground":"#303236", "highlightText":"#F6F5F1", "highlightBorder":"#303236", "titleDecoration":"",
     "markerRadius":"0", "markerTransform":"none", "markerClipPath":"none", "fontFamily":"'Songti SC',SimSun,'Microsoft YaHei',serif", "photoBorder":"#FFFFFF"
@@ -28,8 +28,23 @@
     "highlightBackground":"#DC2626", "highlightText":"#FFFFFF", "highlightBorder":"#B91C1C", "titleDecoration":"", "markerRadius":"0", "markerTransform":"none", "markerClipPath":"none", "fontFamily":"-apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei',sans-serif", "photoBorder":"#FFFFFF"
   },
   "graphiteOriginal": {
-    "name":"石墨极简风", "promptFile":"gzh-graphite-minimal.md", "templateFile":"custom/graphite-original.html", "background":"#FFFFFF", "bodyText":"#3F3F46", "border":"#D4D4D8", "title":"#18181B", "accent":"#52525B", "secondary":"#71717A",
+    "name":"石墨极简", "promptFile":"gzh-graphite-minimal.md", "templateFile":"custom/graphite-original.html", "background":"#FFFFFF", "bodyText":"#3F3F46", "border":"#D4D4D8", "title":"#18181B", "accent":"#52525B", "secondary":"#71717A",
     "summaryBackground":"#F4F4F5", "summaryText":"#3F3F46", "summaryBorder":"#D4D4D8", "paragraphBackground":"#FFFFFF", "paragraphText":"#3F3F46", "paragraphBorder":"#E4E4E7",
     "highlightBackground":"#27272A", "highlightText":"#FAFAFA", "highlightBorder":"#52525B", "titleDecoration":"", "markerRadius":"0", "markerTransform":"none", "markerClipPath":"none", "fontFamily":"'Songti SC',SimSun,'Microsoft YaHei',serif", "photoBorder":"#FFFFFF"
+  },
+  "cyberpunk": {
+    "name":"赛博朋克", "promptFile":"cyberpunk-prompts.md", "templateFile":"custom/cyberpunk.html", "background":"#0B0D15", "bodyText":"#B8D4E6", "border":"#00F0FF", "title":"#D0F0FF", "accent":"#00F0FF", "secondary":"#FF00C8",
+    "summaryBackground":"#111827", "summaryText":"#C0E4FF", "summaryBorder":"#00F0FF", "paragraphBackground":"#11131F", "paragraphText":"#B8D4E6", "paragraphBorder":"#26334F",
+    "highlightBackground":"#0D1225", "highlightText":"#D8EEFF", "highlightBorder":"#FF00C8", "titleDecoration":"", "markerRadius":"0", "markerTransform":"none", "markerClipPath":"none", "fontFamily":"Consolas,'Courier New','Microsoft YaHei',monospace", "photoBorder":"#FFFFFF"
+  },
+  "popArt": {
+    "name":"波普艺术", "promptFile":"pop-art-prompts.md", "templateFile":"custom/pop-art.html", "background":"#FFF8F0", "bodyText":"#1C1C1C", "border":"#1C1C1C", "title":"#1C1C1C", "accent":"#FF6B6B", "secondary":"#4ECDC4",
+    "summaryBackground":"#FFE66D", "summaryText":"#1C1C1C", "summaryBorder":"#1C1C1C", "paragraphBackground":"#FFFFFF", "paragraphText":"#1C1C1C", "paragraphBorder":"#FFE66D",
+    "highlightBackground":"#1C1C1C", "highlightText":"#FFF8F0", "highlightBorder":"#FF6B6B", "titleDecoration":"", "markerRadius":"30px 4px 30px 4px", "markerTransform":"none", "markerClipPath":"none", "fontFamily":"'Arial Black',Impact,'PingFang SC','Microsoft YaHei',sans-serif", "photoBorder":"#FFFFFF"
+  },
+  "brutalism": {
+    "name":"粗野主义", "promptFile":"brutalism-prompts.md", "templateFile":"custom/brutalism.html", "background":"#FFFFFF", "bodyText":"#1A1A1A", "border":"#1A1A1A", "title":"#1A1A1A", "accent":"#E63946", "secondary":"#2A9D8F",
+    "summaryBackground":"#F4A261", "summaryText":"#1A1A1A", "summaryBorder":"#1A1A1A", "paragraphBackground":"#FFFFFF", "paragraphText":"#1A1A1A", "paragraphBorder":"#2A9D8F",
+    "highlightBackground":"#1A1A1A", "highlightText":"#FFFFFF", "highlightBorder":"#F4A261", "titleDecoration":"", "markerRadius":"0", "markerTransform":"none", "markerClipPath":"none", "fontFamily":"'Arial Black',Impact,'Helvetica Neue',Arial,'Microsoft YaHei',sans-serif", "photoBorder":"#FFFFFF"
   }
 }

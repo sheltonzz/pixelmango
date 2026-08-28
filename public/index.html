@@ -92,13 +92,16 @@
  .outdoor-preview { border:1px solid rgba(31,41,55,.14);overflow:hidden; }
  #outdoor-theme-section .outdoor-preview { border-left:0; }
  .outdoor-preview { border-right:0; }
- .outdoor-template-preview { background:linear-gradient(90deg,#24352d 0 34%,#bad2c4 34% 69%,#f0bd62 69%);border:0; }
+ .outdoor-template-preview { background:linear-gradient(120deg,#2f6f5e 0 32%,#f3eee8 32% 39%,#b85c5c 39% 66%,#ebe8e4 66% 73%,#4f5359 73%);border:0; }
  .outdoor-efficient-preview { background:linear-gradient(90deg,#f7faf8 0 34%,#e1f2e9 34% 68%,#168b62 68%); }
  .outdoor-red-editorial-preview { background:linear-gradient(90deg,#ffffff 0 34%,#191919 34% 66%,#c9363e 66%); }
  .outdoor-graphite-preview { background:linear-gradient(90deg,#f7f6f3 0 34%,#303236 34% 68%,#9b9b98 68%); }
  .outdoor-moyu-preview { background:linear-gradient(135deg,#ffffff 0 42%,#ecfdf5 42% 72%,#059669 72%);border:0; }
  .outdoor-red-white-preview { background:linear-gradient(135deg,#ffffff 0 48%,#fef2f2 48% 73%,#dc2626 73%);border:0; }
  .outdoor-graphite-original-preview { background:linear-gradient(135deg,#ffffff 0 48%,#f4f4f5 48% 73%,#52525b 73%);border:0; }
+ .outdoor-cyberpunk-preview { background:linear-gradient(135deg,#0b0d15 0 28%,#182235 28% 48%,#00c7d4 48% 58%,#ff3fbd 58% 78%,#d0f0ff 78%);border:0; }
+ .outdoor-pop-art-preview { background:linear-gradient(135deg,#fff8f0 0 28%,#ffe66d 28% 48%,#1c1c1c 48% 58%,#ff6b6b 58% 78%,#4ecdc4 78%);border:0; }
+ .outdoor-brutalism-preview { background:linear-gradient(135deg,#f5f0eb 0 28%,#ffffff 28% 48%,#1a1a1a 48% 58%,#e63946 58% 78%,#f4a261 78%);border:0; }
  .format-template-options { grid-template-columns:repeat(2,1fr); }
  .hidden { display:none !important; }
  .schedule-item { display:grid;grid-template-columns:minmax(170px,1fr) minmax(170px,1fr) minmax(190px,1.25fr) auto;gap:10px;margin-bottom:10px;align-items:end; }
@@ -156,7 +159,7 @@
  .format-result-actions { justify-self:end;display:flex;gap:8px; }
  @media(max-width:700px){.format-result-header{grid-template-columns:1fr auto}.format-result-header .tab-switch{grid-row:2;grid-column:1/3}.format-result-actions{justify-self:end}}
  @media(max-width:600px){.format-image-options{grid-template-columns:1fr}}
- .image-actions { margin-top: 12px; display: flex; gap: 10px; }
+ .image-actions { margin-top: 12px; display: flex; gap: 10px; flex-wrap:wrap; justify-content:flex-start; }
  .settings-group { background: var(--bg-input); padding: 16px 20px; border-radius: 8px; border: 1px solid var(--border); margin-bottom: 16px; }
  .settings-group h3 { font-size: 14px; font-weight: 700; margin-bottom: 12px; color: var(--text-primary); }
  .auth-overlay { position:fixed; inset:0; z-index:1000; background:var(--bg-body); display:flex; align-items:center; justify-content:center; padding:20px; }
@@ -218,6 +221,16 @@
  .trending-result-count { color:var(--text-muted);font-size:12px;font-weight:500;letter-spacing:.01em;white-space:nowrap; }
  .trending-card-summary { display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;margin-top:5px;font-size:13px;color:var(--text-secondary);line-height:1.5; }
  .trending-card-summary.expanded { display:block;-webkit-line-clamp:unset;overflow:visible; }
+ .trending-card-list.selecting .trending-card { grid-template-columns:24px 38px minmax(0,1fr) 88px 150px; }
+ .trending-select-check { width:16px;height:16px;accent-color:var(--gold);cursor:pointer; }
+ .trending-report { margin-top:18px;padding-top:18px;border-top:1px solid var(--border); }
+ .trending-report-text { margin:0;word-break:break-word;color:var(--text-primary);font-family:inherit;font-size:14px;line-height:1.85; }
+ .trending-report-text article { display:grid;gap:18px; }
+ .trending-report-text header,.trending-report-text section { margin:0;padding:16px 18px;background:var(--bg-input);border-radius:12px; }
+ .trending-report-text h2,.trending-report-text h3 { margin:0 0 10px;color:var(--text-primary);line-height:1.45; }
+ .trending-report-text p,.trending-report-text ul { margin:8px 0; }
+ .trending-report-text ul { padding-left:22px; }
+ .trending-report-text a { color:var(--gold);text-decoration:none; }
  .trending-summary-toggle { border:0;background:transparent;color:var(--gold);padding:3px 0 0;font-size:12px;cursor:pointer; }
  .insight-progress { padding:22px;border:1px solid var(--border);border-radius:12px;background:var(--bg-input); }
  .insight-progress-head { display:flex;justify-content:space-between;gap:12px;margin-bottom:12px;color:var(--text-primary);font-weight:700; }
@@ -262,7 +275,7 @@
  .khazix-loader-dot:nth-child(2) { animation-delay:.15s; }
  .khazix-loader-dot:nth-child(3) { animation-delay:.3s; }
  @keyframes khazixDotPulse { 0%,100%{opacity:.25;transform:translateY(0)} 50%{opacity:1;transform:translateY(-3px)} }
- @media (max-width:768px) { .trending-filters{grid-template-columns:1fr}.trending-card { grid-template-columns:28px minmax(0,1fr) 58px;padding:7px 8px;gap:6px;min-height:42px}.trending-card-score{font-size:16px}.trending-card-title{font-size:15px}.trending-card-meta{font-size:12px}.trending-card-time{display:none}.trending-card-actions{grid-column:2/4;justify-content:flex-start} }
+ @media (max-width:768px) { .trending-filters{grid-template-columns:1fr}.trending-card { grid-template-columns:28px minmax(0,1fr) 58px;padding:7px 8px;gap:6px;min-height:42px}.trending-card-list.selecting .trending-card{grid-template-columns:22px 28px minmax(0,1fr) 58px}.trending-card-score{font-size:16px}.trending-card-title{font-size:15px}.trending-card-meta{font-size:12px}.trending-card-time{display:none}.trending-card-actions{grid-column:2/4;justify-content:flex-start}.trending-card-list.selecting .trending-card-actions{grid-column:3/5} }
  /* 素材库网格 */
  .material-toolbar { display:flex;align-items:center;justify-content:space-between;gap:12px;margin:10px 0 12px;padding:10px 12px;background:var(--bg-input);border:1px solid var(--border);border-radius:9px; }
  .material-toolbar-copy { display:flex;flex-direction:column;line-height:1.3; }
@@ -318,11 +331,11 @@
  <div id="trending-insight-controls" class="hidden">
   <div class="form-group"><label>想了解的热点问题</label><textarea id="trending-insight-question" rows="3" placeholder="例如：这两天中老年退休人士比较关注哪些热门话题？"></textarea></div>
   <div class="trending-filters"><div class="form-group"><label>时间范围</label><select id="trending-insight-time"><option value="day">24小时内</option><option value="week" selected>一周内</option><option value="month">一月内</option></select></div><div class="form-group"><label>话题方向</label><select id="trending-insight-count"><option value="3">3 个</option><option value="5" selected>5 个</option><option value="8">8 个</option></select></div></div>
-  <div class="form-group"><label>分析模式</label><select id="trending-insight-depth"><option value="quick" selected>快速模式（3次搜索，最多18条资料）</option><option value="deep">深度模式（最多5次搜索，最多35条资料）</option></select></div>
+  <div class="form-group"><label>分析模式</label><select id="trending-insight-depth" onchange="updateTrendingInsightModeDescription()"><option value="quick" selected>快速模式</option><option value="deep">深度模式</option></select><small id="trending-insight-depth-desc" style="display:block;margin-top:6px;color:var(--text-muted)">最多 3 次搜索，分析 18 条资料。</small></div>
   <div class="form-group"><label>内容来源（可多选）</label><div class="trending-source-filter" data-source-group="insight"><label><input type="checkbox" value="all" checked>全部</label><label><input type="checkbox" value="authoritative">权威媒体</label><label><input type="checkbox" value="industry">行业报道</label><label><input type="checkbox" value="social">社交社区</label><label><input type="checkbox" value="international">海外媒体</label><label><input type="checkbox" value="research">研究资料</label></div></div>
   <button id="generate-insight-btn" class="btn btn-primary" onclick="generateTrendingInsight()">生成热点洞察</button>
  </div>
- <div id="trending-result" class="result-box hidden"><div class="trending-toolbar"><div><h3 id="trending-result-title">热点搜索结果</h3><small id="trending-result-note" class="trending-result-note">按匹配度实时整理</small></div><div style="display:flex;gap:10px;align-items:center"><span class="trending-result-count" id="result-count">0 条</span><button class="btn btn-sm btn-ghost" onclick="favoriteCurrentTrending()">收藏</button></div></div><div id="trending-content" class="result-content"></div></div>
+ <div id="trending-result" class="result-box hidden"><div class="trending-toolbar"><div><h3 id="trending-result-title">热点搜索结果</h3><small id="trending-result-note" class="trending-result-note">按匹配度实时整理</small></div><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end"><span class="trending-result-count" id="result-count">0 条</span><button id="trending-select-btn" class="btn btn-sm btn-ghost" onclick="toggleTrendingArticleSelection()">筛选文章</button><span id="trending-selected-count" class="hidden" style="font-size:12px;color:var(--text-muted)">已选 0 篇</span><button id="trending-report-btn" class="btn btn-sm btn-primary hidden" onclick="generateTrendingReport()">生成报告</button><button class="btn btn-sm btn-ghost" onclick="favoriteCurrentTrending()">收藏</button></div></div><div id="trending-content" class="result-content"></div></div>
 </section>
 
 <section id="write-panel" class="panel">
@@ -355,7 +368,7 @@
  </div>
  </div>
  <div id="khazix-result" class="result-box" style="display:none;">
- <div class="result-header"><h3>生成结果</h3><div style="display:flex;gap:8px;"><button class="btn btn-sm btn-ghost" onclick="favoriteLatestCreation('writing')">收藏</button><button class="btn btn-sm btn-ghost" onclick="copyKhazixArticle()">复制</button></div></div>
+ <div class="result-header"><h3>生成结果</h3><div style="display:flex;gap:8px;"><button class="btn btn-sm btn-primary" onclick="useWritingForFormat('khazix')">用作排版</button><button class="btn btn-sm btn-ghost" onclick="favoriteLatestCreation('writing')">收藏</button><button class="btn btn-sm btn-ghost" onclick="copyKhazixArticle()">复制</button></div></div>
  <div id="khazix-article" style="color:var(--text-primary);max-height:400px;overflow-y:auto;margin-bottom:15px;line-height:1.8;"></div>
  <div style="display:flex;gap:10px;flex-wrap:wrap;">
  <button id="khazix-review-btn" class="btn btn-sm btn-primary" onclick="khazixReview()">跑质检</button>
@@ -412,7 +425,7 @@
  </div>
 
  <button class="btn btn-primary" id="generate-btn" onclick="generateArticle()" style="display:inline-block;">生成文章</button>
- <div id="article-result" class="result-box hidden"><div class="result-header"><h3>生成结果 <span id="word-count" style="font-size:12px;font-weight:normal;color:var(--text-muted);"></span></h3><div style="display:flex;gap:8px"><button class="btn btn-sm btn-ghost" onclick="favoriteLatestCreation('writing')">收藏</button><button class="btn btn-sm btn-ghost" onclick="copyArticle()">复制</button></div></div><div id="article-content" class="result-content"></div></div>
+ <div id="article-result" class="result-box hidden"><div class="result-header"><h3>生成结果 <span id="word-count" style="font-size:12px;font-weight:normal;color:var(--text-muted);"></span></h3><div style="display:flex;gap:8px"><button class="btn btn-sm btn-primary" onclick="useWritingForFormat('article')">用作排版</button><button class="btn btn-sm btn-ghost" onclick="favoriteLatestCreation('writing')">收藏</button><button class="btn btn-sm btn-ghost" onclick="copyArticle()">复制</button></div></div><div id="article-content" class="result-content"></div></div>
 </section>
 
 <section id="revise-panel" class="panel">
@@ -448,10 +461,13 @@
  <div class="style-options">
  <label class="style-option"><input type="radio" name="format-theme-outdoor" value="efficient" checked /><div class="style-card"><div class="style-preview outdoor-preview outdoor-efficient-preview"></div><span>高效绿</span></div></label>
  <label class="style-option"><input type="radio" name="format-theme-outdoor" value="redEditorial" /><div class="style-card"><div class="style-preview outdoor-preview outdoor-red-editorial-preview"></div><span>红白编辑</span></div></label>
-<label class="style-option"><input type="radio" name="format-theme-outdoor" value="graphite" /><div class="style-card"><div class="style-preview outdoor-preview outdoor-graphite-preview"></div><span>石墨极简</span></div></label>
+<label class="style-option"><input type="radio" name="format-theme-outdoor" value="graphite" /><div class="style-card"><div class="style-preview outdoor-preview outdoor-graphite-preview"></div><span>石墨风格</span></div></label>
 <label class="style-option"><input type="radio" name="format-theme-outdoor" value="moyuGreen" /><div class="style-card"><div class="style-preview outdoor-preview outdoor-moyu-preview"></div><span>摸鱼绿</span></div></label>
 <label class="style-option"><input type="radio" name="format-theme-outdoor" value="redWhite" /><div class="style-card"><div class="style-preview outdoor-preview outdoor-red-white-preview"></div><span>红白色系</span></div></label>
-<label class="style-option"><input type="radio" name="format-theme-outdoor" value="graphiteOriginal" /><div class="style-card"><div class="style-preview outdoor-preview outdoor-graphite-original-preview"></div><span>石墨极简风</span></div></label>
+<label class="style-option"><input type="radio" name="format-theme-outdoor" value="graphiteOriginal" /><div class="style-card"><div class="style-preview outdoor-preview outdoor-graphite-original-preview"></div><span>石墨极简</span></div></label>
+<label class="style-option"><input type="radio" name="format-theme-outdoor" value="cyberpunk" /><div class="style-card"><div class="style-preview outdoor-preview outdoor-cyberpunk-preview"></div><span>赛博朋克</span></div></label>
+<label class="style-option"><input type="radio" name="format-theme-outdoor" value="popArt" /><div class="style-card"><div class="style-preview outdoor-preview outdoor-pop-art-preview"></div><span>波普艺术</span></div></label>
+<label class="style-option"><input type="radio" name="format-theme-outdoor" value="brutalism" /><div class="style-card"><div class="style-preview outdoor-preview outdoor-brutalism-preview"></div><span>粗野主义</span></div></label>
  </div></div>
  <button class="btn btn-primary" onclick="formatArticle()">开始排版</button>
  <div id="format-result" class="result-box hidden" style="margin-top:20px;">
@@ -461,12 +477,12 @@
  <button type="button" class="format-tab-btn active" data-tab="preview" onclick="switchFormatTab('preview')">预览</button>
  <button type="button" class="format-tab-btn" data-tab="code" onclick="switchFormatTab('code')">代码</button>
  </div>
- <div class="format-result-actions"><button class="btn btn-sm btn-ghost" onclick="openFormatImageManager()">图片管理</button><button class="btn btn-sm btn-ghost" onclick="favoriteLatestCreation('format')">收藏</button><button class="btn btn-sm btn-ghost" onclick="copyFormatResult()">复制代码</button></div>
  </div>
  <div id="format-preview" class="preview-container">
  <iframe id="format-preview-iframe" style="width:100%;height:400px;border:none;display:block;background:#fff;"></iframe>
  </div>
  <pre id="format-output" class="code-output" style="display:none;background:var(--bg-input);padding:16px;border-radius:8px;overflow-x:auto;font-family:monospace;font-size:13px;color:var(--text-primary);border:1px solid var(--border);"></pre>
+ <div class="image-actions"><button class="btn btn-sm btn-ghost" onclick="openFormatImageManager()">图片管理</button><button class="btn btn-sm btn-primary" onclick="useFormatForPublish()">用作发布</button><button class="btn btn-sm btn-ghost" onclick="favoriteLatestCreation('format')">收藏</button><button class="btn btn-sm btn-ghost" onclick="copyFormatResult()">复制代码</button></div>
  </div>
 </section>
 
@@ -507,7 +523,7 @@
  <div id="poster-result" class="result-box hidden">
  <div class="result-header"><h3>海报预览</h3><div style="display:flex;gap:8px;align-items:center"><span style="font-size:12px;color:var(--text-muted)">可下载 PNG 或可编辑 HTML</span><button class="btn btn-sm btn-ghost" onclick="favoriteLatestCreation('poster')">收藏</button></div></div>
  <canvas id="poster-canvas" style="display:block;width:min(100%,480px);height:auto;margin:0 auto;border-radius:10px;background:#111"></canvas>
- <div class="image-actions"><button class="btn btn-sm btn-primary" onclick="downloadPoster()">下载 PNG</button><button class="btn btn-sm btn-ghost" onclick="downloadPosterHtml()">下载可编辑 HTML</button><button class="btn btn-sm btn-ghost" onclick="generateFinalPoster()">重新生成背景</button></div>
+ <div class="image-actions"><button class="btn btn-sm btn-primary" onclick="downloadPoster()">下载 PNG</button><button class="btn btn-sm btn-ghost" onclick="uploadGeneratedImageToMaterials('poster',this)">上传到素材库</button><button class="btn btn-sm btn-ghost" onclick="downloadPosterHtml()">下载可编辑 HTML</button><button class="btn btn-sm btn-ghost" onclick="generateFinalPoster()">重新生成背景</button></div>
  </div>
  </div>
  <button class="btn btn-primary" id="direct-image-generate-btn" onclick="generateImage()">生成图片</button>
@@ -537,7 +553,7 @@
  </div>
 
  <div id="image-loading" class="loading" style="display:none;">AI 正在生图中...</div>
- <div id="image-result" class="image-result" style="display:none;"><img id="generated-image" src="" alt="AI生成的图片" /><div class="image-actions"><button class="btn btn-sm btn-ghost" onclick="favoriteLatestCreation('image')">收藏</button><button class="btn btn-sm btn-ghost" onclick="copyImageUrl()">复制链接</button><button class="btn btn-sm btn-ghost" onclick="downloadImage()">下载</button></div></div>
+ <div id="image-result" class="image-result" style="display:none;"><img id="generated-image" src="" alt="AI生成的图片" /><div class="image-actions"><button class="btn btn-sm btn-primary" onclick="uploadGeneratedImageToMaterials('image',this)">上传到素材库</button><button class="btn btn-sm btn-ghost" onclick="favoriteLatestCreation('image')">收藏</button><button class="btn btn-sm btn-ghost" onclick="copyImageUrl()">复制链接</button><button class="btn btn-sm btn-ghost" onclick="downloadImage()">下载</button></div></div>
 </section>
 
 <div id="format-material-modal" class="format-material-modal" onclick="if(event.target===this)closeFormatMaterialPicker()"><div class="format-material-dialog"><div class="format-material-dialog-head"><div><h3 id="format-material-title">图片管理</h3><small style="color:var(--text-muted)">管理开头、正文占位和结尾图片</small></div><button type="button" class="btn btn-sm btn-ghost" onclick="closeFormatMaterialPicker()">关闭</button></div><div id="format-image-manager-view"><div id="format-image-manager-list"></div><div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px"><button type="button" class="btn btn-sm btn-ghost" onclick="closeFormatMaterialPicker()">取消</button><button type="button" class="btn btn-sm btn-primary" onclick="applyFormatImageManagement()">更新排版</button></div></div><div id="format-material-library-view" class="hidden"><button type="button" class="btn btn-sm btn-ghost" onclick="backToFormatImageManager()" style="margin-bottom:12px">← 返回图片管理</button><div id="format-material-list" class="material-grid"></div><div id="format-material-load-more-wrap" style="display:none;text-align:center;margin-top:12px"><button id="format-material-load-more-btn" type="button" class="btn btn-sm btn-ghost" onclick="loadMoreFormatMaterials()">加载更多</button><div id="format-material-page-info" style="margin-top:6px;color:var(--text-muted);font-size:12px"></div></div></div></div></div>
@@ -617,6 +633,6 @@ const panels={trending:document.getElementById('trending-panel'),write:document.
 navItems.forEach(item=>{item.addEventListener('click',function(){const tab=this.dataset.tab;navItems.forEach(n=>n.classList.remove('active'));this.classList.add('active');Object.keys(panels).forEach(k=>panels[k].classList.toggle('active',k===tab));if(tab==='publish'&&window.loadMaterials)window.loadMaterials(true);if(tab==='creations'&&window.loadCreationRecords)window.loadCreationRecords();})});
 </script>
 <script src="js/poster-renderer.js?v=202608181430"></script>
-<script src="js/app.js?v=202608271535"></script>
+<script src="js/app.js?v=202608282140"></script>
 </body>
 </html>

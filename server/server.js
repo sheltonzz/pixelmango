@@ -41,7 +41,7 @@ function writeUsers(db) { const tmp = USER_DB_PATH + '.tmp'; fs.writeFileSync(tm
 function readCreations() { try { return JSON.parse(fs.readFileSync(CREATION_DB_PATH, 'utf8')); } catch { return { latest: {}, favorites: [] }; } }
 function writeCreations(db) { const tmp = CREATION_DB_PATH + '.tmp'; fs.writeFileSync(tmp, JSON.stringify(db, null, 2)); fs.renameSync(tmp, CREATION_DB_PATH); }
 function creationPayload(body = {}) {
- const allowed = ['writing','trending','trending_search','trending_insight','revise','format','image','poster'];
+ const allowed = ['writing','trending','trending_search','trending_insight','trending_report','revise','format','image','poster'];
  const type = allowed.includes(body.type) ? body.type : '';
  if (!type) throw new Error('不支持的创作记录类型');
  const slot = /^[a-z0-9_-]{1,80}$/i.test(String(body.slot || '')) ? String(body.slot) : type;
@@ -284,14 +284,43 @@ function generateEventHtml(data, eventInfo = {}) {
  });
  html += `</section>`;
 
+ const formatEventRange = value => String(value || '').replace(/(\d{4}年\d{1,2}月\d{1,2}日)\s+(\d{1,2}:\d{2})\s*(?:至|到|—|–|-)\s*(\d{4}年\d{1,2}月\d{1,2}日)\s+(\d{1,2}:\d{2})/, (all,startDate,startTime,endDate,endTime) => startDate===endDate ? `${startDate} ${startTime}-${endTime}` : `${startDate} ${startTime}-${endDate} ${endTime}`);
  const info = [
- ['活动时间', eventInfo.time], ['活动地点', eventInfo.location], ['活动费用', eventInfo.price || '免费'], ['面向人群', eventInfo.target || '不限']
- ];
- info.forEach(([label, value]) => { html += heading(label) + paragraph(value); });
+  ['活动时间', formatEventRange(eventInfo.time)], ['活动地点', eventInfo.location], ['活动费用', eventInfo.price || '免费'], ['面向人群', eventInfo.target || '不限']
+ ].filter(([, value]) => value);
+ html += heading('活动信息');
+ html += `<section style="margin:0 20px 28px;text-align:center;">`;
+ info.forEach(([label, value]) => {
+  html += `<p style="margin:8px 0;color:#555;font-size:15px;line-height:1.8;text-align:center;"><strong style="color:#333;font-weight:650;">${clean(label)}｜</strong>${clean(value)}</p>`;
+ });
+ html += `</section>`;
 
  html += heading('温馨提示') + paragraph(data.tips || '请根据活动安排提前做好准备。', 15);
  html += heading('报名方式') + paragraph(data.registerInfo || '请联系活动主办方了解报名方式。');
  return html;
+}
+
+function extractFirstJsonObject(value) {
+ const text=String(value || '');
+ const start=text.indexOf('{');
+ if(start<0)return '';
+ let depth=0,inString=false,escaped=false;
+ for(let index=start;index<text.length;index+=1){
+  const char=text[index];
+  if(inString){
+   if(escaped)escaped=false;
+   else if(char==='\\')escaped=true;
+   else if(char==='"')inString=false;
+   continue;
+  }
+  if(char==='"'){inString=true;continue;}
+  if(char==='{')depth+=1;
+  else if(char==='}'){
+   depth-=1;
+   if(depth===0)return text.slice(start,index+1);
+  }
+ }
+ return '';
 }
 function getImageConfig() {
  const userConfig = currentConfig().image;
@@ -777,7 +806,13 @@ app.post('/api/ai/write', async (req, res) => {
  .replace(/\{\{highlights\}\}/g, JSON.stringify(eventInfo.highlights || []))
  .replace(/\{\{reference\}\}/g, String(reference || '').trim() || '无');
  } else {
- prompt = `请以"${topic}"为题，写一篇公众号文章，要求开头从具体事件切入，语言生动，800-1500字。`;
+ const promptFile = path.join(__dirname, '../skills/writing/general-prompts.md');
+ try {
+  prompt = fs.readFileSync(promptFile, 'utf8').replace(/\{\{topic\}\}/g, topic);
+ } catch (e) {
+  console.error('读取通用写作 prompt 文件失败:', e);
+  return res.send(JSON.stringify({ success: false, error: '通用写作模板读取失败' }));
+ }
  }
 
  if (type !== 'event' && String(reference || '').trim()) {
@@ -848,10 +883,10 @@ app.post('/api/ai/write', async (req, res) => {
  // 活动发布类型：解析 JSON 并转换成 HTML
  if (type === 'event') {
  try {
- // 尝试提取 JSON（可能有 markdown 代码块）
- const jsonMatch = content.match(/\{[\s\S]*\}/);
- if (jsonMatch) {
- const eventData = JSON.parse(jsonMatch[0]);
+ // 提取第一个完整 JSON 对象，忽略模型偶尔追加的代码块或多余右括号。
+ const jsonText = extractFirstJsonObject(content);
+ if (jsonText) {
+ const eventData = JSON.parse(jsonText);
  const html = generateEventHtml(eventData, eventInfo);
  res.send(JSON.stringify({ success: true, data: { content: html } }));
  return;
@@ -913,7 +948,7 @@ function renderGeneralFormat(structure, theme) {
  const heading = content => {
   headingIndex += 1;
   const marker = theme.headingMarker === 'number'
-   ? `<span style="display:inline-block;min-width:34px;margin-right:8px;color:${theme.accent};font-family:Consolas,monospace;font-size:14px;font-weight:700;vertical-align:baseline;">${String(headingIndex).padStart(2, '0')}</span>`
+   ? `<span style="display:inline-block;min-width:38px;margin-right:8px;color:${theme.accent};font-family:Consolas,monospace;font-size:${theme.headingNumberSize || '14px'};font-weight:700;line-height:1;vertical-align:baseline;">${String(headingIndex).padStart(2, '0')}</span>`
    : theme.headingMarker === 'dot' ? `<span style="display:inline-block;margin-right:10px;color:${theme.accent};font-size:16px;vertical-align:baseline;">●</span>` : '';
   return `<h2 style="${theme.h2}">${marker}${formatEscape(content)}</h2>`;
  };
@@ -938,13 +973,66 @@ function finalizeGeneralThemeHtml(value, theme) {
  const decorated = withoutTitle.replace(/<h2\b([^>]*)>/gi, (tag, attributes) => {
   headingIndex += 1;
   const marker = theme.headingMarker === 'number'
-   ? `<span style="display:inline-block;min-width:34px;margin-right:8px;color:${theme.accent};font-family:Consolas,monospace;font-size:14px;font-weight:700;vertical-align:baseline;">${String(headingIndex).padStart(2, '0')}</span>`
+   ? `<span style="display:inline-block;min-width:38px;margin-right:8px;color:${theme.accent};font-family:Consolas,monospace;font-size:${theme.headingNumberSize || '14px'};font-weight:700;line-height:1;vertical-align:baseline;">${String(headingIndex).padStart(2, '0')}</span>`
    : theme.headingMarker === 'dot'
     ? `<span style="display:inline-block;margin-right:10px;color:${theme.accent};font-size:16px;vertical-align:baseline;">●</span>`
     : '';
   return `<h2${attributes}>${marker}`;
  });
  return `<section style="display:block;width:100%;margin:0;padding:28px 20px 40px;background:${theme.pageBackground};background-color:${theme.pageBackground};color:${theme.bodyText};font-family:${theme.fontFamily};box-sizing:border-box;word-break:break-word;">${decorated}</section>`;
+}
+
+function cleanFormatModelHtml(value) {
+ return String(value || '')
+  .replace(/^\s*```(?:html)?\s*/i, '')
+  .replace(/\s*```\s*$/i, '')
+  .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"');
+}
+
+function formatComparableText(value) {
+ return String(value || '')
+  .replace(/<[^>]+>/g, '')
+  .replace(/&(?:#\d+|#x[\da-f]+|[a-z]+);/gi, '')
+  .replace(/[\s\p{P}\p{S}]/gu, '')
+  .toLowerCase();
+}
+
+function hasBalancedFormatHtml(value) {
+ const voidTags = new Set(['area','base','br','col','embed','hr','img','input','link','meta','param','source','track','wbr']);
+ const stack = [];
+ for (const match of String(value || '').matchAll(/<\/?([a-z][\w-]*)\b[^>]*>/gi)) {
+  const token = match[0], tag = match[1].toLowerCase();
+  if (voidTags.has(tag) || /\/>$/.test(token)) continue;
+  if (!token.startsWith('</')) stack.push(tag);
+  else if (stack.pop() !== tag) return false;
+ }
+ return stack.length === 0;
+}
+
+function isFormatOutputComplete(sourceText, html) {
+ const source = formatComparableText(sourceText);
+ const output = formatComparableText(html);
+ if (!source || !output) return false;
+ // 主标题允许被省略，所以用原文末尾作为完整性锚点。
+ const tail = source.slice(-Math.min(28, source.length));
+ return output.includes(tail) && hasBalancedFormatHtml(html);
+}
+
+async function requestFormatCompletion(cfg, messages) {
+ const response = await fetch(cfg.apiUrl, {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json', 'Authorization': getAuthHeader(cfg.apiKey) },
+  body: JSON.stringify({ model: cfg.model, messages, max_tokens: 8192 })
+ });
+ const responseText = await response.text();
+ if (!response.ok) throw new Error(`API错误 (${response.status}): ${responseText.slice(0, 300)}`);
+ let result;
+ try { result = JSON.parse(responseText); }
+ catch { throw new Error('API返回格式错误: ' + responseText.slice(0, 100)); }
+ if (result.error) throw new Error(result.error.message || 'API错误');
+ const choice = result.choices?.[0];
+ if (!choice?.message?.content) throw new Error('API 返回为空');
+ return { content: cleanFormatModelHtml(choice.message.content), finishReason: choice.finish_reason || '' };
 }
 
 app.post('/api/format', async (req, res) => {
@@ -1018,53 +1106,22 @@ app.post('/api/format', async (req, res) => {
  prompt = Object.entries(outdoorTheme).reduce((value, [key, item]) => value.replaceAll(`{{${key}}}`, String(item)), prompt);
  }
 
- const response = await fetch(cfg.apiUrl, {
- method: 'POST',
- headers: {
- 'Content-Type': 'application/json',
- 'Authorization': getAuthHeader(cfg.apiKey)
- },
- body: JSON.stringify({
- model: cfg.model,
- messages: [{ role: 'user', content: prompt }]
- })
- });
-
- const responseText = await response.text();
- console.log('排版 - API响应:', responseText.substring(0, 300));
-
- if (!responseText || responseText.trim() === '') {
- return res.json({ success: false, error: 'API 返回为空，请检查配置或重启服务' });
+ // 大模型偶尔会因输出上限停在文章中途。最多续写 3 次，并用原文末尾校验完整性。
+ const messages = [{ role: 'user', content: `${prompt}\n\n【完整性硬性要求】必须排版至原文最后一段，不得省略任何正文。` }];
+ let htmlContent = '';
+ let finishReason = '';
+ for (let attempt = 0; attempt < 4; attempt += 1) {
+  const completion = await requestFormatCompletion(cfg, messages);
+  htmlContent += completion.content;
+  finishReason = completion.finishReason;
+  const complete = isFormatOutputComplete(text, htmlContent);
+  console.log(`排版 - 第 ${attempt + 1} 段，finish_reason=${finishReason || '未提供'}，末尾校验=${complete ? '通过' : '未通过'}`);
+  if (complete && finishReason !== 'length') break;
+  if (attempt === 3) throw new Error('排版结果未完整，已自动续写 3 次，请缩短文章后重试');
+  messages.push({ role: 'assistant', content: completion.content });
+  messages.push({ role: 'user', content: '上一段 HTML 在原文尚未排完时结束了。请从刚才的断点继续输出剩余 HTML，不要重复已输出内容，不要加 Markdown 代码栏。' });
  }
 
- let result;
- try {
- result = JSON.parse(responseText);
- } catch (e) {
- // JSON解析失败，尝试从响应文本中提取HTML内容
- console.log('JSON解析失败，尝试提取HTML内容...');
- const htmlMatch = responseText.match(/<[hp][^>]*>.*<\/[hp]>/gi);
- if (htmlMatch) {
- let htmlContent = htmlMatch.join('');
- if (isOutdoor && outdoorTheme) {
-  htmlContent = applyOutdoorTheme(htmlContent, outdoorTheme);
-  if (['efficient', 'redEditorial', 'graphite'].includes(normalizedStyle)) {
-   htmlContent = htmlContent.replace(/border-left\s*:[^;"']+;?/i, 'border-left:none;');
-  }
- }
- if (!isOutdoor) htmlContent = finalizeGeneralThemeHtml(htmlContent, currentStyle);
- return res.json({ success: true, data: { html: htmlContent, style } });
- }
- return res.json({ success: false, error: 'API返回格式错误: ' + responseText.substring(0, 100) });
- }
-
- if (result.choices && result.choices[0] && result.choices[0].message) {
- let htmlContent = result.choices[0].message.content;
- // 清理HTML转义字符
- htmlContent = htmlContent
- .replace(/^\s*```(?:html)?\s*/i, '')
- .replace(/\s*```\s*$/i, '')
- .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"');
  // AI 偶尔会照抄参考模板中的占位符；返回前再次替换，确保背景、边框和文字颜色始终有效。
  if (isOutdoor && outdoorTheme) {
   htmlContent = applyOutdoorTheme(htmlContent, outdoorTheme);
@@ -1074,11 +1131,6 @@ app.post('/api/format', async (req, res) => {
  }
  if (!isOutdoor) htmlContent = finalizeGeneralThemeHtml(htmlContent, currentStyle);
  res.json({ success: true, data: { html: htmlContent, style: normalizedStyle, template: isOutdoor ? 'outdoor' : 'general' } });
- } else if (result.error) {
- res.json({ success: false, error: result.error.message || 'API错误' });
- } else {
- res.json({ success: false, error: '生成失败' });
- }
  } catch (err) {
  console.error('排版失败:', err);
  res.json({ success: false, error: err.message });
@@ -1121,7 +1173,7 @@ function trendingSummary(value, maxLength = 180) {
  return text.length > maxLength ? `${text.slice(0, maxLength).replace(/[，、；：\s]+$/, '')}…` : text;
 }
 
-async function tavilyTrendingSearch({ query, timeRange, maxResults, sourceSelection }) {
+async function tavilyTrendingSearch({ query, timeRange, maxResults, sourceSelection, includeRawContent = false }) {
  const apiKey = currentConfig().tavilyApiKey;
  if (!apiKey) throw new Error('请先在设置中配置 Tavily API Key');
  const domains = getTrendingDomains(sourceSelection);
@@ -1130,7 +1182,7 @@ async function tavilyTrendingSearch({ query, timeRange, maxResults, sourceSelect
  try {
   const response = await fetch('https://api.tavily.com/search', {
    method:'POST', signal:controller.signal, headers:{ 'Content-Type':'application/json' },
-   body:JSON.stringify({ api_key:apiKey, query, max_results:Math.min(20, Math.max(1, maxResults)), search_depth:'basic', topic:sourceSelection.includes('social') && !sourceSelection.includes('all') ? 'general' : 'news', time_range:timeRange, ...(domains.length ? { include_domains:domains } : {}) })
+   body:JSON.stringify({ api_key:apiKey, query, max_results:Math.min(20, Math.max(1, maxResults)), search_depth:'basic', topic:sourceSelection.includes('social') && !sourceSelection.includes('all') ? 'general' : 'news', time_range:timeRange, include_raw_content:includeRawContent ? 'text' : false, ...(domains.length ? { include_domains:domains } : {}) })
   });
   const text = await response.text();
   let data;
@@ -1146,7 +1198,7 @@ function normalizeTrendingResult(result, keyword) {
  const urlDate = extractDateFromUrl(result.url || '');
  const contentDate = extractDateFromText(`${result.title || ''} ${result.content || ''}`);
  return {
-  title:cleanTrendingString(result.title) || '无标题', content:cleanTrendingString(result.content), summary:trendingSummary(result.content),
+  title:cleanTrendingString(result.title) || '无标题', content:cleanTrendingString(result.content), rawContent:cleanTrendingString(result.raw_content).slice(0, 12000), summary:trendingSummary(result.content),
   source:extractDomain(result.url), sourceCategory:classifyTrendingSource(result.url), url:String(result.url || ''),
   date:tavilyDate || urlDate || contentDate,
   modifiedDate:'', dateKind:'published', dateSource:tavilyDate ? 'Tavily' : (urlDate ? 'URL' : (contentDate ? '摘要' : '')),
@@ -1175,7 +1227,7 @@ app.post('/api/trending/search', async (req, res) => {
   const sourceSelection = normalizeSourceSelection(req.body?.sources);
   const limit = Math.min(30, Math.max(10, Number.parseInt(req.body?.limit, 10) || 10));
   const queries = limit > 20 ? [keyword, `${keyword} 最新动态 讨论`] : [keyword];
-  const settled = await Promise.allSettled(queries.map(query => tavilyTrendingSearch({ query, timeRange, maxResults:limit > 20 ? 20 : limit, sourceSelection })));
+  const settled = await Promise.allSettled(queries.map(query => tavilyTrendingSearch({ query, timeRange, maxResults:limit > 20 ? 20 : limit, sourceSelection, includeRawContent:true })));
   const raw = settled.flatMap(item => item.status === 'fulfilled' ? item.value : []);
   if (!raw.length && settled.some(item => item.status === 'rejected')) throw settled.find(item => item.status === 'rejected').reason;
   const candidates = deduplicateTrendingResults(raw.map(item => normalizeTrendingResult(item, keyword))).sort((a,b) => b.score-a.score).slice(0, limit);
@@ -1184,6 +1236,38 @@ app.post('/api/trending/search', async (req, res) => {
   res.json({ success:true, data:{ results, method:'Tavily', sources:sourceSelection, requestedLimit:limit } });
  } catch (err) {
   console.error('搜索热点失败:', err); res.status(502).json({ success:false, error:err.message });
+ }
+});
+
+app.post('/api/trending/report', async (req, res) => {
+ try {
+  const keyword = cleanTrendingString(req.body?.keyword);
+  const articles = Array.isArray(req.body?.articles) ? req.body.articles.slice(0, 8) : [];
+  if (articles.length < 2) return res.status(400).json({ success:false, error:'请至少选择 2 篇文章' });
+  const sourceText = articles.map((item,index) => {
+   const body = cleanTrendingString(item.rawContent || item.content || item.summary).slice(0, 10000);
+   return `[文章${index+1}]
+标题：${cleanTrendingString(item.title)}
+来源：${cleanTrendingString(item.source)}
+时间：${cleanTrendingString(item.date) || '时间待确认'}
+链接：${String(item.url || '').slice(0, 2000)}
+摘要：${cleanTrendingString(item.summary)}
+正文：${body}`;
+  }).join('\n\n');
+  const template = fs.readFileSync(path.join(__dirname, '../skills/trending-insight/report-prompt.md'), 'utf8');
+  const cfg = getTextConfig();
+  if (!cfg.apiUrl || !cfg.apiKey || !cfg.model) throw new Error('请先配置文本模型 API');
+  const prompt = template.replace(/\{\{keyword\}\}/g, keyword || '未命名主题').replace(/\{\{articles\}\}/g, sourceText);
+  const response = await fetch(cfg.apiUrl, { method:'POST', headers:{ 'Content-Type':'application/json', 'Authorization':getAuthHeader(cfg.apiKey) }, body:JSON.stringify({ model:cfg.model, messages:[{ role:'user', content:prompt }] }) });
+  const text = await response.text();
+  let data; try { data=text?JSON.parse(text):{}; } catch { throw new Error(`文本模型返回了无效响应（HTTP ${response.status}）`); }
+  if (!response.ok || data.error) throw new Error(data.error?.message || `文本模型请求失败（HTTP ${response.status}）`);
+  const report = String(data.choices?.[0]?.message?.content || '').replace(/^\s*```(?:html)?\s*/i,'').replace(/\s*```\s*$/,'').trim();
+  if (!report) throw new Error('文本模型没有返回报告内容');
+  res.json({ success:true, data:{ report, articleCount:articles.length, keyword } });
+ } catch (error) {
+  console.error('生成热点报告失败:', error);
+  res.status(502).json({ success:false, error:error.message });
  }
 });
 
@@ -1227,8 +1311,8 @@ function normalizeTrendingInsightNumbering(insight, topicCount) {
 }
 
 async function generateTrendingInsightData({ userId, question, timeRange, sourceSelection, topicCount, analysisMode }, updateProgress = () => {}) {
- const searchLimit = analysisMode === 'deep' ? 35 : 18;
- const perSearchLimit = analysisMode === 'deep' ? 8 : 6;
+ const searchLimit = analysisMode === 'deep' ? 50 : 18;
+ const perSearchLimit = analysisMode === 'deep' ? 12 : 6;
  const cacheKey = crypto.createHash('sha256').update(JSON.stringify([userId, question, timeRange, sourceSelection, topicCount, analysisMode])).digest('hex');
  const cached = trendingInsightCache.get(cacheKey);
  if (cached && Date.now()-cached.createdAt < TRENDING_INSIGHT_CACHE_TTL) {
@@ -1748,6 +1832,23 @@ app.get('/api/wechat/material/:mediaId', async (req, res) => {
  }
 });
 
+async function uploadImageBufferToWechat(buffer, fileName, mimeType, user) {
+ const token = await getAccessToken(user);
+ const url = `https://api.weixin.qq.com/cgi-bin/material/add_material?access_token=${token}&type=image`;
+ const boundary = '----WechatHelperBoundary' + Math.random().toString(36).substring(2);
+ const requestBody = Buffer.concat([
+  Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="media"; filename="${String(fileName || 'image.png').replace(/["\r\n]/g, '')}"\r\nContent-Type: ${mimeType || 'image/png'}\r\n\r\n`),
+  buffer,
+  Buffer.from(`\r\n--${boundary}--\r\n`)
+ ]);
+ const response = await fetch(url, { method:'POST', headers:{ 'Content-Type':`multipart/form-data; boundary=${boundary}` }, body:requestBody });
+ const text = await response.text();
+ console.log('微信返回:', text.substring(0, 200));
+ let wxData; try { wxData=JSON.parse(text); } catch { throw new Error('微信API返回格式错误'); }
+ if (!wxData.media_id) throw new Error(wxData.errcode ? `微信API错误: ${wxData.errmsg} (${wxData.errcode})` : '上传失败');
+ return { media_id:wxData.media_id, url:wxData.url };
+}
+
 app.post('/api/wechat/upload', upload.single('media'), async (req, res) => {
  console.log('=== 上传图片到素材库 ===');
  try {
@@ -1774,59 +1875,35 @@ app.post('/api/wechat/upload', upload.single('media'), async (req, res) => {
  return res.json({ success: false, error: '请提供图片文件或 Base64 数据' });
  }
 
- const token = await getAccessToken(req.authUser);
- const url = `https://api.weixin.qq.com/cgi-bin/material/add_material?access_token=${token}&type=image`;
-
- // 构建 multipart 请求
- const boundary = '----WebKitFormBoundary' + Math.random().toString(36).substring(2);
-
- const filePart = `--${boundary}\r\n` +
- `Content-Disposition: form-data; name="media"; filename="${fileName || 'image.png'}"\r\n` +
- `Content-Type: ${mimeType || 'image/png'}\r\n\r\n`;
-
- const endPart = `\r\n--${boundary}--\r\n`;
-
- const requestBody = Buffer.concat([
- Buffer.from(filePart),
- buffer,
- Buffer.from(endPart)
- ]);
-
- const response = await fetch(url, {
- method: 'POST',
- headers: {
- 'Content-Type': `multipart/form-data; boundary=${boundary}`
- },
- body: requestBody
- });
-
- const text = await response.text();
- console.log('微信返回:', text.substring(0, 200));
-
- let wxData;
- try {
- wxData = JSON.parse(text);
- } catch {
- return res.json({ success: false, error: '微信API返回格式错误' });
- }
-
- if (wxData.media_id) {
- res.json({
- success: true,
- data: {
- media_id: wxData.media_id,
- url: wxData.url
- }
- });
- } else if (wxData.errcode) {
- res.json({ success: false, error: `微信API错误: ${wxData.errmsg} (${wxData.errcode})` });
- } else {
- res.json({ success: false, error: '上传失败' });
- }
+ const data = await uploadImageBufferToWechat(buffer, fileName, mimeType, req.authUser);
+ res.json({ success:true, data });
  } catch (err) {
  console.error('上传图片失败:', err);
  res.json({ success: false, error: err.message });
  }
+});
+
+app.post('/api/wechat/upload-generated', async (req, res) => {
+ try {
+  const imageSource = String(req.body?.imageSource || '');
+  const fileName = String(req.body?.fileName || `AI图片-${Date.now()}.png`);
+  let buffer, mimeType='image/png';
+  const dataMatch=imageSource.match(/^data:(image\/(?:png|jpeg|webp|gif));base64,([\s\S]+)$/i);
+  if(dataMatch){ mimeType=dataMatch[1].toLowerCase(); buffer=Buffer.from(dataMatch[2],'base64'); }
+  else {
+   let target; try { target=new URL(imageSource); } catch { return res.status(400).json({success:false,error:'生成图片地址无效'}); }
+   if(target.protocol!=='https:' || /^(localhost|127\.|0\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|\[?::1\]?$)/i.test(target.hostname)) return res.status(400).json({success:false,error:'只允许上传安全的 HTTPS 图片地址'});
+   const response=await fetch(target,{signal:AbortSignal.timeout(30000)});
+   if(!response.ok)throw new Error(`读取生成图片失败（HTTP ${response.status}）`);
+   mimeType=(response.headers.get('content-type')||'').split(';')[0].toLowerCase();
+   if(!mimeType.startsWith('image/'))throw new Error('生成结果不是有效图片');
+   buffer=Buffer.from(await response.arrayBuffer());
+  }
+  if(!buffer?.length)throw new Error('生成图片为空');
+  if(buffer.length>20*1024*1024)throw new Error('图片不能超过 20MB');
+  const data=await uploadImageBufferToWechat(buffer,fileName,mimeType,req.authUser);
+  res.json({success:true,data});
+ } catch(error){ console.error('上传生成图片失败:',error);res.status(502).json({success:false,error:error.message}); }
 });
 
 // 微信 Access Token 刷新接口（用于测试）
