@@ -1,0 +1,7 @@
+{
+  "provider": "aliyun",
+  "billingMode": "token_plan",
+  "apiUrl": "https://token-plan.cn-beijing.maas.aliyuncs.com/compatible-mode/v1/chat/completions",
+  "apiKey": "填写平台文本模型API Key",
+  "model": "填写文本模型名称"
+}

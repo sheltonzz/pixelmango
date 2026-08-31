@@ -10,9 +10,15 @@ function apiFetch(resource, config = {}) {
  const contentType = headers.get('Content-Type') || '';
  if (typeof config.body === 'string' && contentType.includes('application/json')) {
   headers.set('Content-Type', 'application/x-www-form-urlencoded;charset=UTF-8');
-  return fetch(resource, { ...config, headers, body: new URLSearchParams({ __json: config.body }).toString() });
+  return fetch(resource, { ...config, headers, body: new URLSearchParams({ __json: config.body }).toString() }).then(trackCreditResponse);
  }
- return fetch(resource, { ...config, headers });
+ return fetch(resource, { ...config, headers }).then(trackCreditResponse);
+}
+
+let accountRefreshTimer=null;
+function trackCreditResponse(response){
+ if(response.headers.get('X-Credit-Cost')){clearTimeout(accountRefreshTimer);accountRefreshTimer=setTimeout(()=>loadAccountSummary(false),400);}
+ return response;
 }
 
 async function authRequest(path, body) {
@@ -25,10 +31,104 @@ async function authRequest(path, body) {
  if (!response.ok || !data.success) throw new Error(data.error || '请求失败');
  return data;
 }
-async function login() { try { await authRequest('/auth/login', { username:document.getElementById('auth-username').value.trim(), password:document.getElementById('auth-password').value }); document.getElementById('auth-overlay').style.display='none'; await loadSettings(); await loadLatestCreations(); await loadMaterials(true); } catch(e) { document.getElementById('auth-status').textContent=e.message; } }
-async function register() { try { await authRequest('/auth/register', { username:document.getElementById('auth-username').value.trim(), password:document.getElementById('auth-password').value }); document.getElementById('auth-status').style.color='#65c18c'; document.getElementById('auth-status').textContent='注册成功，请登录'; } catch(e) { document.getElementById('auth-status').textContent=e.message; } }
+async function initializeAccountSession(){document.getElementById('auth-overlay').style.display='none';await loadAccountSummary(false);applyAccountMode();if(!currentAccount?.user?.isGuest)await loadSettings();await loadLatestCreations();if(!currentAccount?.user?.isGuest)await loadMaterials(true);}
+async function login() { try { await authRequest('/auth/login', { username:document.getElementById('auth-username').value.trim(), password:document.getElementById('auth-password').value }); await initializeAccountSession(); } catch(e) { document.getElementById('auth-status').textContent=e.message; } }
+async function register() { try { const data=await authRequest('/auth/register', { username:document.getElementById('auth-username').value.trim(), password:document.getElementById('auth-password').value }); if(data.autoLogin){await initializeAccountSession();return;} document.getElementById('auth-status').style.color='#65c18c';document.getElementById('auth-status').textContent='注册成功，请登录'; } catch(e) { document.getElementById('auth-status').textContent=e.message; } }
+async function enterGuestMode(){try{await authRequest('/auth/guest');await initializeAccountSession();}catch(e){document.getElementById('auth-status').textContent=e.message;}}
 async function logout() { await authRequest('/auth/logout'); location.reload(); }
-async function checkAuth() { try { const r=await apiFetch(API_BASE+'/auth/me'); if (!r.ok) throw new Error(); document.getElementById('auth-overlay').style.display='none'; await loadSettings(); await loadLatestCreations(); await loadMaterials(true); } catch { document.getElementById('auth-overlay').style.display='flex'; } }
+async function checkAuth() { try { const r=await apiFetch(API_BASE+'/auth/me'); if (!r.ok) throw new Error(); await initializeAccountSession(); } catch { document.getElementById('auth-overlay').style.display='flex'; } }
+
+let currentAccount=null;
+async function loadAccountSummary(renderPanel=true){
+ try{const response=await apiFetch(API_BASE+'/account',{cache:'no-store'});const data=await response.json();if(!response.ok||!data.success)throw new Error(data.error||'账户加载失败');currentAccount=data.data;
+  const user=data.data.user,wallet=data.data.wallet;document.getElementById('sidebar-account-name').textContent=user.isGuest?'访客':user.username;document.getElementById('sidebar-account-role').textContent=`${wallet.balance} 积分`;
+  if(renderPanel)renderAccountPanel(data.data);
+ }catch(error){if(renderPanel)alert(error.message);}
+}
+function applyAccountMode(){
+ const isGuest=Boolean(currentAccount?.user?.isGuest);
+ const settingsNav=document.querySelector('.nav-item[data-tab="settings"]');
+ const adminNav=document.querySelector('.nav-item[data-tab="admin"]');
+ if(settingsNav)settingsNav.style.display=isGuest?'none':'';
+ if(adminNav)adminNav.style.display=currentAccount?.user?.isAdmin?'':'none';
+ if(isGuest&&document.getElementById('settings-panel')?.classList.contains('active'))openPanel('write');
+ if(!currentAccount?.user?.isAdmin&&document.getElementById('admin-panel')?.classList.contains('active'))openPanel('write');
+}
+
+async function loadAdminDashboard(){
+ if(!currentAccount?.user?.isAdmin)return;
+ const range=document.getElementById('admin-range');
+ const days=Number(range?.value)||7;
+ const loading=document.getElementById('admin-loading'),content=document.getElementById('admin-content');
+ loading.style.display='block';loading.textContent='正在加载运营数据';content.classList.add('hidden');
+ try{
+  const response=await apiFetch(`${API_BASE}/admin/stats?days=${days}`,{cache:'no-store'}),payload=await response.json();
+  if(!response.ok||!payload.success)throw new Error(payload.error||'运营数据加载失败');
+  const data=payload.data||{},summary=data.summary||{},previous=data.previous||{},audience=data.audience||{};
+  const set=(id,value)=>{const node=document.getElementById(id);if(node)node.textContent=String(value??0);};
+  set('admin-registered',summary.registeredUsers);set('admin-new-users',summary.newUsers);set('admin-active',summary.activeUsers);
+  set('admin-calls',summary.totalCalls);set('admin-consumed',summary.creditsConsumed);set('admin-failed',summary.failedCalls);
+  set('admin-redeemed',summary.redeemedCredits);set('admin-redeemed-codes',summary.redeemedCodes);
+  const total=Number(summary.totalCalls)||0,successful=Number(summary.successfulCalls)||0;set('admin-success-rate',total?`${Math.round(successful/total*100)}%`:'0%');
+  document.getElementById('admin-range-note').textContent=`最近${days}天数据`;
+  document.getElementById('admin-updated-at').textContent=`更新于 ${new Date(data.generatedAt||Date.now()).toLocaleString('zh-CN')}`;
+  const change=(id,current,old)=>{const node=document.getElementById(id),a=Number(current)||0,b=Number(old)||0;if(!node)return;if(!b){node.className='admin-change flat';node.textContent=a?'本周期新增':'— 较上一周期';return;}const rate=Math.round((a-b)/b*100);node.className=`admin-change ${rate>0?'up':rate<0?'down':'flat'}`;node.textContent=`${rate>0?'↑':rate<0?'↓':'—'} ${Math.abs(rate)}% 较上一周期`;};
+  change('admin-active-change',summary.activeUsers,previous.activeUsers);change('admin-calls-change',summary.totalCalls,previous.totalCalls);change('admin-consumed-change',summary.creditsConsumed,previous.creditsConsumed);
+  document.getElementById('admin-overview').innerHTML=`最近${days}天共有 <strong>${Number(summary.activeUsers)||0}</strong> 位活跃用户，完成 <strong>${total}</strong> 次功能调用，消耗 <strong>${Number(summary.creditsConsumed)||0}</strong> 积分，整体成功率为 <strong>${total?Math.round(successful/total*100):0}%</strong>。`;
+  const dailySource=data.daily||[],dailyMap=new Map(dailySource.map(item=>[item.date,Number(item.calls)||0])),daily=[];
+  for(let offset=days-1;offset>=0;offset--){const date=new Date(Date.now()-offset*86400000).toISOString().slice(0,10);daily.push({date,calls:dailyMap.get(date)||0});}
+  const chart=days===90?Array.from({length:13},(_,index)=>{const slice=daily.slice(index*7,index*7+7);return {date:slice[0]?.date||'',calls:slice.reduce((sum,item)=>sum+item.calls,0)};}):daily;
+  const max=Math.max(1,...chart.map(item=>item.calls));
+  document.getElementById('admin-daily').innerHTML=chart.map((item,index)=>`<div class="admin-bar-item"><div class="admin-bar" style="height:${item.calls?Math.max(5,Math.round(item.calls/max*100)):2}%" title="${item.calls} 次"></div><b>${item.calls}</b><span>${days===90?'周'+(index+1):escapeHtml(item.date.slice(5))}</span></div>`).join('');
+  const activeRegistered=Number(audience.activeRegistered)||0,activeGuests=Number(audience.activeGuests)||0,audienceMax=Math.max(1,activeRegistered,activeGuests,Number(audience.newRegistered)||0,Number(audience.newGuests)||0);
+  document.getElementById('admin-audience').innerHTML=[['正式活跃',activeRegistered],['访客活跃',activeGuests],['新增正式',Number(audience.newRegistered)||0],['新增访客',Number(audience.newGuests)||0]].map(([label,value])=>`<div class="admin-funnel-row"><span>${label}</span><div class="admin-funnel-track"><div class="admin-funnel-fill" style="width:${Math.max(value?8:0,Math.round(value/audienceMax*100))}%"></div></div><b>${value}</b></div>`).join('');
+  const labels={ai_writing:'AI写作',format:'排版助手',revise:'风格改写',trending_report:'热点报告',trending_insight:'热点洞察',image_generation:'AI生图',poster_generation:'海报生成',khazix_writing:'观点评论'};
+  document.getElementById('admin-feature-rows').innerHTML=(data.features||[]).map(item=>{const calls=Number(item.calls)||0,rate=calls?Math.round((Number(item.successful)||0)/calls*100):0;return `<tr><td>${escapeHtml(labels[item.feature]||item.feature||'其他')}</td><td>${calls}</td><td>${Number(item.users)||0}</td><td><span class="admin-status ${rate>=90?'ok':'warn'}">${rate}%</span></td><td>${Number(item.credits)||0}</td></tr>`;}).join('')||'<tr><td colspan="5">暂无使用记录</td></tr>';
+  document.getElementById('admin-recent-rows').innerHTML=(data.recent||[]).map(item=>`<tr><td>${escapeHtml(item.username||'-')}</td><td>${item.isGuest?'访客':'正式'}</td><td>${Number(item.calls)||0}</td><td>${Number(item.credits)||0}</td><td>${Number(item.balance)||0}</td><td>${item.lastActive?new Date(item.lastActive).toLocaleString('zh-CN'):'-'}</td></tr>`).join('')||'<tr><td colspan="6">暂无活跃用户</td></tr>';
+  content.classList.remove('hidden');loading.style.display='none';
+ }catch(error){loading.style.display='block';loading.textContent=error.message;}
+}
+window.loadAdminDashboard=loadAdminDashboard;
+function renderAccountPanel(account){
+ document.getElementById('account-name').textContent=account.user.isGuest?'访客账户':account.user.username;
+ document.getElementById('account-type').textContent=account.user.isGuest?'免费试用账户 · 平台提供模型服务':'正式账户';
+ document.getElementById('account-credits').textContent=account.wallet.balance;
+ document.getElementById('account-register-btn').style.display=account.user.isGuest?'inline-flex':'none';
+ document.getElementById('account-redeem-wrap').style.display=account.user.isGuest?'none':'';
+ const labels={guest_trial:'访客体验积分',registration_bonus:'注册赠送积分',consume:'功能消耗',refund:'失败退回',purchase:'购买积分',redeem:'兑换码充值'};
+ document.getElementById('credit-history').innerHTML=(account.transactions||[]).length?(account.transactions||[]).map(item=>`<div class="credit-row"><span>${escapeHtml(labels[item.feature]||labels[item.type]||'积分变动')}</span><span style="color:${item.amount>=0?'#65c18c':'#e0746a'}">${item.amount>0?'+':''}${item.amount}</span></div>`).join(''):'<p style="color:var(--text-muted);font-size:12px">暂无积分记录</p>';
+}
+async function openAccountPanel(){document.getElementById('account-overlay').classList.add('open');await loadAccountSummary(true);}
+function closeAccountPanel(){document.getElementById('account-overlay').classList.remove('open');}
+async function toggleCreditProducts(){
+ const wrap=document.getElementById('credit-products-wrap');wrap.classList.toggle('hidden');if(wrap.classList.contains('hidden'))return;
+ try{const response=await apiFetch(API_BASE+'/billing/products');const data=await response.json();if(!response.ok||!data.success)throw new Error(data.error||'套餐加载失败');
+  document.getElementById('credit-products').innerHTML=data.data.products.map(product=>`<button class="credit-product" onclick="purchaseCredits('${product.id}')"><strong>${escapeHtml(product.name)} · ${product.credits}积分</strong><span>¥${(product.price_cents/100).toFixed(2)}</span></button>`).join('');
+  document.getElementById('payment-note').textContent=currentAccount?.user?.isGuest?'请先注册正式账户再购买积分。':data.data.simulationEnabled?'当前为开发环境，创建订单后可模拟支付完成。':'当前生产环境未接入真实支付，订单只能创建为待支付。';
+ }catch(error){document.getElementById('payment-note').textContent=error.message;}
+}
+async function purchaseCredits(productId){
+ if(currentAccount?.user?.isGuest){showRegistrationFromGuest();return;}
+ try{let response=await apiFetch(API_BASE+'/billing/orders',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({productId})});let data=await response.json();if(!response.ok||!data.success)throw new Error(data.error||'订单创建失败');
+  if(!currentAccount?.simulationEnabled){alert(`订单 ${data.data.order.order_no} 已创建。真实支付通道将在后续版本接入。`);return;}
+  if(!confirm('开发环境：是否模拟支付成功并立即增加积分？'))return;
+  response=await apiFetch(`${API_BASE}/billing/orders/${encodeURIComponent(data.data.order.id)}/simulate-pay`,{method:'POST'});data=await response.json();if(!response.ok||!data.success)throw new Error(data.error||'模拟支付失败');await loadAccountSummary(true);alert('支付成功，积分已到账');
+ }catch(error){alert(error.message);}
+}
+async function redeemCredits(){
+ const input=document.getElementById('redemption-code'),button=document.getElementById('redeem-code-btn'),status=document.getElementById('redeem-status');
+ const code=input?.value.trim();
+ if(!code){status.className='redeem-status error';status.textContent='请先输入兑换码';input?.focus();return;}
+ const original=button.textContent;button.disabled=true;button.textContent='兑换中…';status.className='redeem-status';status.textContent='正在验证兑换码，请稍候';
+ try{
+  const response=await apiFetch(API_BASE+'/billing/redeem',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code})});
+  const data=await response.json();
+  if(!response.ok||!data.success)throw new Error(data.error||'兑换失败');
+  input.value='';await loadAccountSummary(true);const refreshedStatus=document.getElementById('redeem-status');refreshedStatus.className='redeem-status success';refreshedStatus.textContent=`兑换成功，${data.data.credits} 积分已到账`;
+ }catch(error){status.className='redeem-status error';status.textContent=error.message;}
+ finally{button.disabled=false;button.textContent=original;}
+}
+function showRegistrationFromGuest(){closeAccountPanel();document.getElementById('auth-overlay').style.display='flex';document.getElementById('auth-status').style.color='#e0746a';document.getElementById('auth-status').textContent='注册后将保留当前剩余积分和创作记录';}
 
 let creationRecordsCache = [];
 let latestCreationsCache = {};
@@ -342,6 +442,96 @@ let selectedTrendingArticles = new Set();
 let currentTrendingReport = '';
 let hasTrendingInsightResult = false;
 
+const TEXT_PROVIDER_PRESETS = {
+ aliyun: {
+  provider: 'aliyun', billingMode: 'pay_as_you_go', apiUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions',
+  modelPlaceholder: '例如 qwen3.5-plus'
+ },
+ aliyun_token_plan: {
+  provider: 'aliyun', billingMode: 'token_plan', apiUrl: 'https://token-plan.cn-beijing.maas.aliyuncs.com/compatible-mode/v1/chat/completions',
+  modelPlaceholder: '例如 qwen3.5-plus'
+ },
+ volcengine: {
+  provider: 'volcengine', billingMode: 'pay_as_you_go', apiUrl: 'https://ark.cn-beijing.volces.com/api/v3/chat/completions',
+  modelPlaceholder: '输入模型或 Endpoint ID'
+ },
+ volcengine_token_plan: {
+  provider: 'volcengine', billingMode: 'token_plan', apiUrl: 'https://ark.cn-beijing.volces.com/api/plan/v3/chat/completions',
+  modelPlaceholder: '输入模型或 Endpoint ID'
+ },
+ custom: { provider: 'custom', billingMode: 'custom', apiUrl: '', modelPlaceholder: '输入模型名称' }
+};
+
+const IMAGE_PROVIDER_PRESETS = {
+ aliyun: {
+  provider: 'aliyun', billingMode: 'pay_as_you_go', apiUrl: 'https://dashscope.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation',
+  modelPlaceholder: '例如 qwen-image-2.0'
+ },
+ aliyun_token_plan: {
+  provider: 'aliyun', billingMode: 'token_plan', apiUrl: 'https://token-plan.cn-beijing.maas.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation',
+  modelPlaceholder: '例如 qwen-image-2.0'
+ },
+ volcengine: {
+  provider: 'volcengine', billingMode: 'pay_as_you_go', apiUrl: 'https://ark.cn-beijing.volces.com/api/v3/images/generations',
+  modelPlaceholder: '例如 doubao-seedream-5.0-lite'
+ },
+ volcengine_token_plan: {
+  provider: 'volcengine', billingMode: 'token_plan', apiUrl: 'https://ark.cn-beijing.volces.com/api/plan/v3/images/generations',
+  modelPlaceholder: '例如 doubao-seedream-5.0-lite'
+ },
+ custom: { provider: 'custom', billingMode: 'custom', apiUrl: '', modelPlaceholder: '输入模型名称' }
+};
+
+function inferTextProvider(apiUrl = '') {
+ const value = apiUrl.toLowerCase();
+ if (value.includes('aliyuncs.com')) return value.includes('token-plan.') ? 'aliyun_token_plan' : 'aliyun';
+ if (value.includes('volces.com')) return value.includes('/api/plan/') ? 'volcengine_token_plan' : 'volcengine';
+ return 'custom';
+}
+
+function handleTextProviderChange(applyDefault = false) {
+ const provider = document.getElementById('text-provider')?.value || 'custom';
+ const preset = TEXT_PROVIDER_PRESETS[provider] || TEXT_PROVIDER_PRESETS.custom;
+ if (applyDefault) document.getElementById('text-api-url').value = preset.apiUrl || '';
+ document.getElementById('text-model-name').placeholder = preset.modelPlaceholder;
+ const hint = document.getElementById('text-provider-hint');
+ if (hint) {
+  hint.textContent = provider === 'custom'
+   ? '支持 DeepSeek、MiniMax、Kimi、智谱 GLM 等兼容 Chat Completions 的接口，请填写完整 API URL。'
+   : '';
+ }
+}
+
+function restoreTextProviderControls(provider, billingMode, apiUrl) {
+ const resolvedProvider = apiUrl ? inferTextProvider(apiUrl) : (billingMode === 'token_plan' ? `${provider}_token_plan` : provider) || 'custom';
+ document.getElementById('text-provider').value = resolvedProvider;
+ document.getElementById('text-model-name').placeholder = (TEXT_PROVIDER_PRESETS[resolvedProvider] || TEXT_PROVIDER_PRESETS.custom).modelPlaceholder;
+ handleTextProviderChange(false);
+}
+
+function inferImageProvider(apiUrl = '') {
+ const value = apiUrl.toLowerCase();
+ if (value.includes('aliyuncs.com')) return value.includes('token-plan.') ? 'aliyun_token_plan' : 'aliyun';
+ if (value.includes('volces.com')) return value.includes('/api/plan/') ? 'volcengine_token_plan' : 'volcengine';
+ return 'custom';
+}
+
+function handleImageProviderChange(applyDefault = false) {
+ const provider = document.getElementById('image-provider')?.value || 'custom';
+ const preset = IMAGE_PROVIDER_PRESETS[provider] || IMAGE_PROVIDER_PRESETS.custom;
+ const urlInput = document.getElementById('image-api-url');
+ const modelInput = document.getElementById('image-model-name');
+ if (applyDefault && urlInput) urlInput.value = preset.apiUrl || '';
+ if (modelInput) modelInput.placeholder = preset.modelPlaceholder;
+}
+
+function restoreImageProviderControls(provider, billingMode, apiUrl) {
+ const resolvedProvider = apiUrl ? inferImageProvider(apiUrl) : (billingMode === 'token_plan' ? `${provider}_token_plan` : provider) || 'custom';
+ document.getElementById('image-provider').value = resolvedProvider;
+ const preset = IMAGE_PROVIDER_PRESETS[resolvedProvider] || IMAGE_PROVIDER_PRESETS.custom;
+ document.getElementById('image-model-name').placeholder = preset.modelPlaceholder;
+}
+
 // 设置管理（保存到 localStorage + 后端）
 const SETTINGS_KEY = 'wechat_assistant_settings';
 localStorage.removeItem(SETTINGS_KEY); // 密钥不再保存在浏览器
@@ -356,13 +546,17 @@ async function loadSettings() {
  if (response.status === 401) return;
  const result = await response.json(); const data = result.data || {};
  document.getElementById('text-api-url').value = data.text?.apiUrl || '';
+ restoreTextProviderControls(data.text?.provider, data.text?.billingMode, data.text?.apiUrl);
  document.getElementById('text-api-key').value = '';
  document.getElementById('text-api-key').placeholder = data.text?.apiKeyConfigured ? '已配置，留空表示保留' : '输入 API Key';
  document.getElementById('text-model-name').value = data.text?.model || '';
+ if(data.text?.usingPlatform)document.getElementById('text-provider-hint').textContent='未配置个人 API，当前使用平台模型服务。';
  document.getElementById('image-api-url').value = data.image?.apiUrl || '';
+ restoreImageProviderControls(data.image?.provider, data.image?.billingMode, data.image?.apiUrl);
  document.getElementById('image-api-key').value = '';
  document.getElementById('image-api-key').placeholder = data.image?.apiKeyConfigured ? '已配置，留空表示保留' : '输入 API Key';
  document.getElementById('image-model-name').value = data.image?.model || '';
+ if(document.getElementById('image-provider-hint'))document.getElementById('image-provider-hint').textContent=data.image?.usingPlatform?'未配置个人 API，当前使用平台模型服务。':'';
  document.getElementById('wechat-app-id').value = data.wechatAppId || '';
  document.getElementById('wechat-app-secret').placeholder = data.wechatAppSecretConfigured ? '已配置，留空表示保留' : '输入 AppSecret';
  document.getElementById('tavily-api-key').placeholder = data.tavilyApiKeyConfigured ? '已配置，留空表示保留' : '输入 Tavily API Key';
@@ -374,9 +568,11 @@ async function loadSettings() {
  document.getElementById('text-api-url').value = localSettings.textApiUrl || '';
  document.getElementById('text-api-key').value = localSettings.textApiKey || '';
  document.getElementById('text-model-name').value = localSettings.textModelName || '';
+ restoreTextProviderControls(localSettings.textProvider, localSettings.textBillingMode, localSettings.textApiUrl);
  document.getElementById('image-api-url').value = localSettings.imageApiUrl || '';
  document.getElementById('image-api-key').value = localSettings.imageApiKey || '';
  document.getElementById('image-model-name').value = localSettings.imageModelName || '';
+ restoreImageProviderControls(localSettings.imageProvider, localSettings.imageBillingMode, localSettings.imageApiUrl);
  }
 
  try {
@@ -393,12 +589,14 @@ async function loadSettings() {
  document.getElementById('text-api-url').value = textData.data.apiUrl || '';
  document.getElementById('text-api-key').value = textData.data.apiKey || '';
  document.getElementById('text-model-name').value = textData.data.model || '';
+ restoreTextProviderControls(textData.data.provider, textData.data.billingMode, textData.data.apiUrl);
  }
 
  if (imageData.success && imageData.data) {
  document.getElementById('image-api-url').value = imageData.data.apiUrl || '';
  document.getElementById('image-api-key').value = imageData.data.apiKey || '';
  document.getElementById('image-model-name').value = imageData.data.model || '';
+ restoreImageProviderControls(imageData.data.provider, imageData.data.billingMode, imageData.data.apiUrl);
  }
 
  console.log('✅ 配置已从后端加载');
@@ -415,16 +613,22 @@ async function saveAllSettings() {
  const textUrl = document.getElementById('text-api-url').value.trim();
  const textKey = document.getElementById('text-api-key').value.trim();
  const textModel = document.getElementById('text-model-name').value.trim();
+ const textSelection = TEXT_PROVIDER_PRESETS[document.getElementById('text-provider').value] || TEXT_PROVIDER_PRESETS.custom;
+ const textProvider = textSelection.provider;
+ const textBillingMode = textSelection.billingMode;
 
  const imageUrl = document.getElementById('image-api-url').value.trim();
  const imageKey = document.getElementById('image-api-key').value.trim();
  const imageModel = document.getElementById('image-model-name').value.trim();
+ const imageSelection = IMAGE_PROVIDER_PRESETS[document.getElementById('image-provider').value] || IMAGE_PROVIDER_PRESETS.custom;
+ const imageProvider = imageSelection.provider;
+ const imageBillingMode = imageSelection.billingMode;
 
  const wechatAppId = document.getElementById('wechat-app-id').value.trim();
  const wechatAppSecret = document.getElementById('wechat-app-secret').value.trim();
  const tavilyApiKey = document.getElementById('tavily-api-key').value.trim();
  try {
-  const response = await apiFetch(API_BASE + '/settings', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ text:{apiUrl:textUrl,apiKey:textKey,model:textModel}, image:{apiUrl:imageUrl,apiKey:imageKey,model:imageModel}, wechatAppId, wechatAppSecret, tavilyApiKey }) });
+  const response = await apiFetch(API_BASE + '/settings', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ text:{provider:textProvider,billingMode:textBillingMode,apiUrl:textUrl,apiKey:textKey,model:textModel}, image:{provider:imageProvider,billingMode:imageBillingMode,apiUrl:imageUrl,apiKey:imageKey,model:imageModel}, wechatAppId, wechatAppSecret, tavilyApiKey }) });
   const data = await response.json(); if (!response.ok || !data.success) throw new Error(data.error || '保存失败');
   showSettingsStatus('配置已按当前用户加密保存', 'success'); await loadSettings(); return;
  } catch (error) { showSettingsStatus(error.message, 'warning'); return; }
@@ -434,9 +638,13 @@ async function saveAllSettings() {
  textApiUrl: textUrl,
  textApiKey: textKey,
  textModelName: textModel,
+ textProvider,
+ textBillingMode,
  imageApiUrl: imageUrl,
  imageApiKey: imageKey,
- imageModelName: imageModel
+ imageModelName: imageModel,
+ imageProvider,
+ imageBillingMode
  };
  localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
 
@@ -1872,8 +2080,8 @@ async function waitForInsightTask(taskId) {
   if(!response.ok||!data.success)throw new Error(data.error||'查询热点洞察进度失败');
   const task=data.data||{};
   renderInsightProgress(task.progress,task.message);
-  if(task.status==='complete')return task.result;
-  if(task.status==='failed')throw new Error(task.error||'热点洞察生成失败');
+  if(task.status==='complete'){loadAccountSummary(false);return task.result;}
+  if(task.status==='failed'){loadAccountSummary(false);throw new Error(task.error||'热点洞察生成失败');}
   await new Promise(resolve=>setTimeout(resolve,750));
  }
 }

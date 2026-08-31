@@ -164,6 +164,52 @@
  .settings-group h3 { font-size: 14px; font-weight: 700; margin-bottom: 12px; color: var(--text-primary); }
  .auth-overlay { position:fixed; inset:0; z-index:1000; background:var(--bg-body); display:flex; align-items:center; justify-content:center; padding:20px; }
  .auth-card { width:min(420px,100%); background:var(--bg-card); border:1px solid var(--border); border-radius:14px; padding:30px; box-shadow:var(--shadow); }
+ .account-overlay { position:fixed;inset:0;z-index:1100;background:rgba(8,12,20,.54);display:none;align-items:center;justify-content:center;padding:20px;backdrop-filter:blur(4px); }
+ .account-overlay.open { display:flex; }
+ .account-card { width:min(560px,100%);max-height:min(760px,90vh);overflow:auto;background:var(--bg-card);border:1px solid var(--border);border-radius:16px;box-shadow:0 24px 70px rgba(0,0,0,.25);padding:24px; }
+ .account-head,.account-balance,.account-actions { display:flex;align-items:center;justify-content:space-between;gap:14px; }
+ .account-close { border:0;background:transparent;color:var(--text-secondary);font-size:24px;cursor:pointer; }
+ .account-balance { margin:18px 0;padding:18px;border-radius:12px;background:var(--bg-input);border:1px solid var(--border); }
+ .account-balance strong { font-size:32px;color:var(--gold); }
+ .credit-products { display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:12px 0 18px; }
+ .credit-product { padding:14px 10px;border:1px solid var(--border);border-radius:10px;background:var(--bg-input);text-align:left;cursor:pointer;color:var(--text-primary); }
+ .credit-product:hover { border-color:var(--gold);transform:translateY(-1px); }
+ .credit-product strong,.credit-product span { display:block; }.credit-product span{margin-top:5px;color:var(--gold);}
+ .credit-history { display:grid;gap:8px;margin-top:10px; }.credit-row{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--border);font-size:12px;color:var(--text-secondary)}
+ .redeem-card { position:relative;overflow:hidden;margin:16px 0 20px;padding:18px;border:1px solid color-mix(in srgb,var(--gold) 34%,var(--border));border-radius:14px;background:linear-gradient(135deg,color-mix(in srgb,var(--gold) 10%,var(--bg-card)),var(--bg-input)); }
+ .redeem-card::after { content:'';position:absolute;right:-32px;top:-44px;width:128px;height:128px;border:22px solid color-mix(in srgb,var(--gold) 10%,transparent);border-radius:50%;pointer-events:none; }
+ .redeem-head { position:relative;z-index:1;display:flex;align-items:center;gap:12px;margin-bottom:14px; }
+ .redeem-icon { flex:0 0 40px;width:40px;height:40px;display:grid;place-items:center;border-radius:11px;background:var(--gold);color:#151515;box-shadow:0 8px 20px color-mix(in srgb,var(--gold) 24%,transparent); }
+ .redeem-icon svg { width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round; }
+ .redeem-copy { min-width:0; }.redeem-copy h3{font-size:15px;margin:0 0 3px;color:var(--text-primary)}.redeem-copy p{margin:0;color:var(--text-muted);font-size:12px;line-height:1.5}
+ .redeem-row { position:relative;z-index:1;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:9px; }
+ .redeem-input-wrap { position:relative;display:flex;align-items:center; }
+ .redeem-row input { width:100%;height:44px;padding:10px 14px;text-transform:uppercase;letter-spacing:.08em;font-weight:650;border-color:color-mix(in srgb,var(--gold) 26%,var(--border));background:var(--bg-card);color:var(--text-primary) !important;caret-color:var(--gold);-webkit-text-fill-color:var(--text-primary); }
+ .redeem-row input::placeholder { color:var(--text-muted);opacity:1;-webkit-text-fill-color:var(--text-muted); }
+ .redeem-row input:focus { border-color:var(--gold);box-shadow:0 0 0 3px color-mix(in srgb,var(--gold) 14%,transparent); }
+ .redeem-row .btn { min-width:92px;height:44px;justify-content:center; }
+ .redeem-status { position:relative;z-index:1;min-height:18px;margin:9px 2px 0;font-size:12px;color:var(--text-muted); }
+ .redeem-status.success { color:#43a66d; }.redeem-status.error { color:#d8635a; }
+ .admin-toolbar { display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px;padding:11px 13px;background:var(--bg-input);border-radius:11px; }
+ .admin-toolbar-copy strong{display:block;font-size:13px}.admin-toolbar-copy small{display:block;margin-top:3px;color:var(--text-muted);font-size:11px}
+ .admin-toolbar select { width:auto;min-width:120px;padding:8px 34px 8px 12px;background:var(--bg-input);border:1px solid var(--border);border-radius:8px;color:var(--text-primary); }
+ .admin-overview{margin-bottom:16px;padding:15px 17px;border-radius:12px;background:linear-gradient(110deg,color-mix(in srgb,var(--gold) 12%,var(--bg-input)),var(--bg-input));color:var(--text-secondary);font-size:13px;line-height:1.7}.admin-overview strong{color:var(--text-primary)}
+ .admin-metrics { display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:12px; }
+ .admin-metric { --metric:#c9973d;position:relative;overflow:hidden;padding:17px;background:var(--bg-input);border:1px solid var(--border);border-radius:13px;box-shadow:0 7px 22px rgba(0,0,0,.035); }
+ .admin-metric::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--metric)}
+ .admin-metric:nth-child(2){--metric:#4f8fd6}.admin-metric:nth-child(3){--metric:#52a878}.admin-metric:nth-child(4){--metric:#db7d54}
+ .admin-metric small { display:block;margin-bottom:8px;color:var(--text-muted);font-size:12px; }.admin-metric strong{display:block;font-size:26px;line-height:1.1;color:var(--text-primary)}.admin-metric span{display:block;margin-top:8px;font-size:12px;color:var(--text-muted)}
+ .admin-change{font-weight:700}.admin-change.up{color:#42a56c}.admin-change.down{color:#db6b61}.admin-change.flat{color:var(--text-muted)}
+ .admin-secondary{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:17px}.admin-secondary-item{padding:12px 14px;border-radius:10px;background:color-mix(in srgb,var(--bg-input) 82%,transparent);color:var(--text-muted);font-size:12px}.admin-secondary-item b{float:right;color:var(--text-primary);font-size:15px}
+ .admin-grid { display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:16px;margin-bottom:16px; }
+ .admin-card { padding:18px;background:var(--bg-input);border:1px solid var(--border);border-radius:13px;min-width:0;box-shadow:0 8px 24px rgba(0,0,0,.035) }.admin-card h3{font-size:14px;margin-bottom:4px}.admin-card-sub{display:block;margin-bottom:14px;color:var(--text-muted);font-size:11px}
+ .admin-bars { display:flex;align-items:flex-end;gap:7px;height:170px;padding-top:12px; }.admin-bar-item{flex:1;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:6px}.admin-bar{width:min(30px,75%);min-height:3px;border-radius:5px 5px 2px 2px;background:linear-gradient(180deg,var(--gold),color-mix(in srgb,var(--gold) 50%,var(--text-primary)))}.admin-bar-item span{font-size:10px;color:var(--text-muted);white-space:nowrap}.admin-bar-item b{font-size:10px;color:var(--text-secondary)}
+ .admin-table-wrap { overflow:auto; }.admin-table{width:100%;border-collapse:collapse;font-size:12px}.admin-table th,.admin-table td{padding:10px 8px;text-align:left;border-bottom:1px solid var(--border);white-space:nowrap}.admin-table th{color:var(--text-muted);font-weight:600}.admin-table td{color:var(--text-secondary)}.admin-table td:first-child{color:var(--text-primary);font-weight:600}
+ .admin-table tbody tr:hover{background:color-mix(in srgb,var(--gold) 5%,transparent)}.admin-status{display:inline-flex;padding:3px 7px;border-radius:999px;font-size:10px}.admin-status.ok{background:rgba(65,164,106,.12);color:#42a56c}.admin-status.warn{background:rgba(219,107,97,.12);color:#d96860}
+ .admin-funnel{display:grid;gap:12px;margin-top:16px}.admin-funnel-row{display:grid;grid-template-columns:82px 1fr 34px;align-items:center;gap:9px;font-size:11px;color:var(--text-secondary)}.admin-funnel-track{height:9px;border-radius:99px;background:var(--border);overflow:hidden}.admin-funnel-fill{height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--gold),#e7bd68)}
+ .sidebar-user { cursor:pointer; }.sidebar-user:hover{background:var(--bg-input);}
+ @media(max-width:900px){.admin-metrics{grid-template-columns:repeat(2,1fr)}.admin-grid{grid-template-columns:1fr}}
+ @media(max-width:600px){.credit-products{grid-template-columns:1fr}.account-actions{align-items:stretch;flex-direction:column}.account-actions .btn{width:100%}.redeem-card{padding:15px}.redeem-row{grid-template-columns:1fr}.redeem-row .btn{width:100%}.admin-metrics,.admin-secondary{grid-template-columns:1fr}.admin-toolbar{align-items:stretch;flex-direction:column}.admin-toolbar select{width:100%}}
  .loading { text-align: center; padding: 30px; color: var(--text-secondary); }
  .loading::after { content: ''; display: inline-block; width: 18px; height: 18px; border: 2px solid var(--border); border-top-color: var(--gold); border-radius: 50%; animation: spin 0.8s linear infinite; margin-left: 8px; }
  @keyframes spin { to { transform: rotate(360deg); } }
@@ -293,7 +339,21 @@
  </style>
 </head>
 <body>
-<div id="auth-overlay" class="auth-overlay"><div class="auth-card"><h2 style="margin-bottom:6px">登录运营助手</h2><p style="color:var(--text-secondary);margin-bottom:20px">配置将按用户独立加密保存</p><div class="form-group"><label>用户名</label><input id="auth-username" autocomplete="username"></div><div class="form-group"><label>密码</label><input id="auth-password" type="password" autocomplete="current-password"></div><div style="display:flex;gap:10px"><button class="btn btn-primary" onclick="login()">登录</button><button class="btn" onclick="register()">注册</button></div><div id="auth-status" style="margin-top:12px;color:#e0746a"></div></div></div>
+<div id="auth-overlay" class="auth-overlay"><div class="auth-card"><h2 style="margin-bottom:6px">登录运营助手</h2><p style="color:var(--text-secondary);margin-bottom:20px">配置将按用户独立加密保存</p><div class="form-group"><label>用户名</label><input id="auth-username" autocomplete="username"></div><div class="form-group"><label>密码</label><input id="auth-password" type="password" autocomplete="current-password"></div><div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn btn-primary" onclick="login()">登录</button><button class="btn" onclick="register()">注册</button><button class="btn btn-ghost" onclick="enterGuestMode()">免费试用</button></div><p style="margin-top:12px;color:var(--text-muted);font-size:12px">访客获得 10 个体验积分；注册正式账户赠送 200 积分。</p><div id="auth-status" style="margin-top:12px;color:#e0746a"></div></div></div>
+
+<div id="account-overlay" class="account-overlay" onclick="if(event.target===this)closeAccountPanel()"><div class="account-card">
+ <div class="account-head"><div><h2 id="account-name">账户</h2><p id="account-type" style="color:var(--text-muted);font-size:12px;margin-top:4px"></p></div><button class="account-close" onclick="closeAccountPanel()" aria-label="关闭">×</button></div>
+ <div class="account-balance"><div><div style="color:var(--text-secondary);font-size:12px">当前积分</div><strong id="account-credits">0</strong></div><button class="btn btn-primary" id="account-buy-toggle" onclick="toggleCreditProducts()" style="display:none">购买积分</button></div>
+ <p style="margin:-7px 0 16px;color:var(--text-muted);font-size:12px;line-height:1.7">文本生成 1积分 · 深度热点 2积分 · AI生图 3积分；失败自动退回。</p>
+ <div id="credit-products-wrap" class="hidden"><h3 style="font-size:14px">选择积分套餐</h3><div id="credit-products" class="credit-products"></div><p id="payment-note" style="font-size:12px;color:var(--text-muted)"></p></div>
+ <div id="account-redeem-wrap" class="redeem-card">
+  <div class="redeem-head"><div class="redeem-icon"><svg viewBox="0 0 24 24"><path d="M20 12v8H4v-8M2 7h20v5H2zM12 7v13M12 7H7.5a2.5 2.5 0 1 1 2.1-3.86L12 7Zm0 0h4.5a2.5 2.5 0 1 0-2.1-3.86L12 7Z"/></svg></div><div class="redeem-copy"><h3>兑换积分</h3><p>输入开发者发放的兑换码，积分即时到账</p></div></div>
+  <div class="redeem-row"><div class="redeem-input-wrap"><input id="redemption-code" autocomplete="off" spellcheck="false" placeholder="请输入兑换码" onkeydown="if(event.key==='Enter')redeemCredits()"></div><button class="btn btn-primary" id="redeem-code-btn" onclick="redeemCredits()">立即兑换</button></div>
+  <p id="redeem-status" class="redeem-status">兑换码不区分大小写，每个兑换码仅可使用一次</p>
+ </div>
+ <div><h3 style="font-size:14px">最近积分记录</h3><div id="credit-history" class="credit-history"></div></div>
+ <div class="account-actions" style="margin-top:18px"><button class="btn" id="account-register-btn" onclick="showRegistrationFromGuest()">注册正式账户</button><button class="btn" onclick="logout()">退出登录</button></div>
+</div></div>
 
 <aside class="sidebar">
  <div class="sidebar-brand">
@@ -308,11 +368,12 @@
  <div class="nav-item" data-tab="image"><svg viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="20" rx="2"/><circle cx="8.5" cy="8.5" r="2.5"/><path d="M21 15l-5-5L5 21"/></svg><span>AI生图</span></div>
  <div class="nav-item" data-tab="creations"><svg viewBox="0 0 24 24"><path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3l-5.6 2.9 1.1-6.2L3 9.6l6.2-.9L12 3z"/></svg><span>创作记录</span></div>
  <div class="nav-item" data-tab="publish"><svg viewBox="0 0 24 24"><path d="M12 2v12"/><path d="M16 6l-4-4-4 4"/><path d="M22 16v4a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-4"/></svg><span>发布公众号</span></div>
+ <div class="nav-item" data-tab="admin" style="display:none"><svg viewBox="0 0 24 24"><path d="M4 19V9M10 19V5M16 19v-7M22 19V3"/><path d="M2 19h22"/></svg><span>运营数据</span></div>
  <div class="nav-item" data-tab="settings"><svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1.08-1.5 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6h.08A1.65 1.65 0 0 0 10 3.09V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.12.6.65 1.03 1.27 1H21a2 2 0 1 1 0 4h-.09A1.65 1.65 0 0 0 19.4 15z"/></svg><span>设置</span></div>
  </nav>
  <div class="sidebar-footer">
  <div class="theme-toggle" id="themeToggle"><span class="label">主题</span><div class="toggle-track"><div class="thumb"></div></div></div>
- <div class="sidebar-user"><div class="user-avatar">AI</div><div class="user-info"><div class="name">创作者</div><div class="role">Pro</div></div></div>
+ <div class="sidebar-user" onclick="openAccountPanel()" title="查看账户与积分"><div class="user-avatar">AI</div><div class="user-info"><div class="name" id="sidebar-account-name">创作者</div><div class="role" id="sidebar-account-role">账户</div></div></div>
  </div>
 </aside>
 
@@ -595,13 +656,41 @@
  <div id="publish-result" class="result-box hidden"></div>
 </section>
 
+<section id="admin-panel" class="panel">
+ <div class="panel-header"><div class="title-group"><h2>运营数据</h2><span class="en-sub">Admin · Insights</span></div><p>查看用户活跃度、功能使用和积分消耗</p></div>
+ <div class="admin-toolbar"><div class="admin-toolbar-copy"><strong id="admin-range-note">最近7天数据</strong><small id="admin-updated-at">等待加载</small></div><div><select id="admin-range" onchange="loadAdminDashboard()"><option value="7">最近7天</option><option value="30">最近30天</option><option value="90">最近90天</option></select><button type="button" class="btn btn-sm btn-ghost" onclick="loadAdminDashboard()">刷新</button></div></div>
+ <div id="admin-loading" class="loading">正在加载运营数据</div>
+ <div id="admin-content" class="hidden">
+  <div id="admin-overview" class="admin-overview"></div>
+  <div class="admin-metrics">
+   <div class="admin-metric"><small>活跃用户</small><strong id="admin-active">0</strong><span id="admin-active-change" class="admin-change flat">— 较上一周期</span></div>
+   <div class="admin-metric"><small>功能调用</small><strong id="admin-calls">0</strong><span id="admin-calls-change" class="admin-change flat">— 较上一周期</span></div>
+   <div class="admin-metric"><small>积分消耗</small><strong id="admin-consumed">0</strong><span id="admin-consumed-change" class="admin-change flat">— 较上一周期</span></div>
+   <div class="admin-metric"><small>新增正式用户</small><strong id="admin-new-users">0</strong><span>累计 <b id="admin-registered">0</b> 位正式用户</span></div>
+  </div>
+  <div class="admin-secondary"><div class="admin-secondary-item">调用成功率 <b id="admin-success-rate">0%</b></div><div class="admin-secondary-item">失败并退回 <b id="admin-failed">0</b></div><div class="admin-secondary-item">兑换积分 <b><span id="admin-redeemed">0</span> / <span id="admin-redeemed-codes">0</span>码</b></div></div>
+  <div class="admin-grid">
+   <div class="admin-card"><h3>每日使用趋势</h3><small class="admin-card-sub">柱高代表当天功能调用次数</small><div id="admin-daily" class="admin-bars"></div></div>
+   <div class="admin-card"><h3>用户构成</h3><small class="admin-card-sub">按统计周期内实际使用功能的账户计算</small><div id="admin-audience" class="admin-funnel"></div></div>
+  </div>
+  <div class="admin-grid">
+   <div class="admin-card"><h3>功能使用排行</h3><small class="admin-card-sub">快速识别高频功能和异常失败</small><div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>功能</th><th>调用</th><th>用户</th><th>成功率</th><th>积分</th></tr></thead><tbody id="admin-feature-rows"></tbody></table></div></div>
+   <div class="admin-card"><h3>最近活跃用户</h3><small class="admin-card-sub">最多显示最近15位</small><div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>用户</th><th>类型</th><th>调用</th><th>消耗</th><th>余额</th><th>最后使用</th></tr></thead><tbody id="admin-recent-rows"></tbody></table></div></div>
+  </div>
+ </div>
+</section>
+
 <section id="settings-panel" class="panel">
  <div class="panel-header"><div class="title-group"><h2>设置</h2><span class="en-sub">Settings · API</span></div><p>配置文本与生图模型参数</p></div>
  <div class="settings-group"><h3>文本模型</h3>
+ <div class="form-group"><label>服务供应商</label><select id="text-provider" onchange="handleTextProviderChange(true)"><option value="volcengine">火山方舟</option><option value="volcengine_token_plan">火山方舟 Token Plan</option><option value="aliyun">阿里云百炼</option><option value="aliyun_token_plan">阿里云百炼 Token Plan</option><option value="custom">自定义兼容接口</option></select></div>
+ <p id="text-provider-hint" style="margin:-4px 0 12px;color:var(--text-muted);font-size:12px;line-height:1.7;"></p>
  <div class="form-group"><label>API URL</label><input type="text" id="text-api-url" value="https://ark.cn-beijing.volces.com/api/plan/v3/chat/completions"></div>
  <div class="form-group"><label>API Key</label><input type="password" id="text-api-key" placeholder="输入 API Key"></div>
  <div class="form-group"><label>模型名称</label><input type="text" id="text-model-name" placeholder="模型名"></div></div>
  <div class="settings-group"><h3>生图模型</h3>
+ <div class="form-group"><label>服务供应商</label><select id="image-provider" onchange="handleImageProviderChange(true)"><option value="volcengine">火山方舟</option><option value="volcengine_token_plan">火山方舟 Token Plan</option><option value="aliyun">阿里云百炼</option><option value="aliyun_token_plan">阿里云百炼 Token Plan</option><option value="custom">自定义兼容接口</option></select></div>
+ <p id="image-provider-hint" style="margin:-4px 0 12px;color:var(--text-muted);font-size:12px;line-height:1.7;"></p>
  <div class="form-group"><label>API URL</label><input type="text" id="image-api-url" placeholder="API URL"></div>
  <div class="form-group"><label>API Key</label><input type="password" id="image-api-key" placeholder="API Key"></div>
  <div class="form-group"><label>模型名称</label><input type="text" id="image-model-name" placeholder="模型名"></div></div>
@@ -629,10 +718,10 @@ document.getElementById('themeToggle').addEventListener('click', toggleTheme);
 
 // 导航
 const navItems=document.querySelectorAll('.nav-item');
-const panels={trending:document.getElementById('trending-panel'),write:document.getElementById('write-panel'),revise:document.getElementById('revise-panel'),format:document.getElementById('format-panel'),image:document.getElementById('image-panel'),creations:document.getElementById('creations-panel'),publish:document.getElementById('publish-panel'),settings:document.getElementById('settings-panel')};
-navItems.forEach(item=>{item.addEventListener('click',function(){const tab=this.dataset.tab;navItems.forEach(n=>n.classList.remove('active'));this.classList.add('active');Object.keys(panels).forEach(k=>panels[k].classList.toggle('active',k===tab));if(tab==='publish'&&window.loadMaterials)window.loadMaterials(true);if(tab==='creations'&&window.loadCreationRecords)window.loadCreationRecords();})});
+const panels={trending:document.getElementById('trending-panel'),write:document.getElementById('write-panel'),revise:document.getElementById('revise-panel'),format:document.getElementById('format-panel'),image:document.getElementById('image-panel'),creations:document.getElementById('creations-panel'),publish:document.getElementById('publish-panel'),admin:document.getElementById('admin-panel'),settings:document.getElementById('settings-panel')};
+navItems.forEach(item=>{item.addEventListener('click',function(){const tab=this.dataset.tab;navItems.forEach(n=>n.classList.remove('active'));this.classList.add('active');Object.keys(panels).forEach(k=>panels[k].classList.toggle('active',k===tab));if(tab==='publish'&&window.loadMaterials)window.loadMaterials(true);if(tab==='creations'&&window.loadCreationRecords)window.loadCreationRecords();if(tab==='admin'&&window.loadAdminDashboard)window.loadAdminDashboard();})});
 </script>
 <script src="js/poster-renderer.js?v=202608181430"></script>
-<script src="js/app.js?v=202608282140"></script>
+<script src="js/app.js?v=202608312130"></script>
 </body>
 </html>

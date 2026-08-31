@@ -65,9 +65,14 @@
 ### 用户与设置
 
 - 用户注册、登录和退出
+- 访客模式提供 10 个体验积分，生成失败自动退回
+- 左下角账户面板展示余额、积分流水和积分套餐
+- 正式用户可输入开发者发布的单次兑换码获得积分
+- 支持开发环境模拟支付，订单到账具备幂等保护
 - 按用户 ID 隔离设置
 - 保存文本模型、图片模型、Tavily 和微信公众号配置
 - 敏感配置在服务端加密保存
+- 内置管理员运营看板，查看活跃用户、功能调用、积分消耗、兑换情况和每日趋势
 
 ## 技术栈
 
@@ -77,7 +82,7 @@
 | 后端 | Node.js、Express |
 | 网络请求 | node-fetch、FormData |
 | 文件上传 | Multer |
-| 用户数据 | 本地 JSON 文件（当前版本） |
+| 用户与计费数据 | Node.js 内置 SQLite（WAL 模式） |
 | 配置保护 | 服务端对称加密、HttpOnly 会话 Cookie |
 | 字体 | 本地化开源中文 Web Fonts |
 | 部署 | Node.js + PM2/systemd + Nginx |
@@ -95,7 +100,7 @@ Express 服务
   ├─ 文本模型 / 图片模型
   ├─ Tavily 热点搜索
   ├─ 微信公众号 API 代理
-  └─ 本地 JSON 数据与提示词文件
+  └─ SQLite 数据、创作记录与提示词文件
 ```
 
 ## 项目结构
@@ -109,10 +114,15 @@ wechat-helper/
 │  ├─ js/poster-renderer.js        # Canvas 海报渲染器
 │  └─ index.html                   # 单页应用入口
 ├─ server/
+│  ├─ config/                      # 访客/正式用户平台模型配置
+│  │  ├─ guest-text.json           # 访客文本模型配置（不提交 Git）
+│  │  ├─ guest-image.json          # 访客生图模型配置（不提交 Git）
+│  │  ├─ member-text.json          # 正式用户默认文本配置（不提交 Git）
+│  │  └─ member-image.json         # 正式用户默认生图配置（不提交 Git）
 │  ├─ data/                        # 用户数据与主密钥（不提交 Git）
+│  ├─ billing.js                   # SQLite、钱包、订单与积分结算
 │  ├─ server.js                    # Express 服务、API 和静态文件服务
-│  ├─ textConfig.json              # 本地文本模型配置（不提交 Git）
-│  └─ imageConfig.json             # 本地图片模型配置（不提交 Git）
+│  └─ tavilyConfig.json            # 平台热点搜索配置（不提交 Git）
 ├─ skills/                         # 可维护的业务提示词与设计规范
 │  ├─ event-notice/                # 活动发布提示词
 │  ├─ format/                      # 文章排版提示词
@@ -135,7 +145,7 @@ wechat-helper/
 
 ## 运行要求
 
-- Node.js 20 或更高版本
+- Node.js 22.5 或更高版本（使用内置 SQLite）
 - npm 10 或兼容版本
 - 现代浏览器（Chrome、Edge 等）
 - 使用公众号功能时，需要可用的微信公众号 AppID 和 AppSecret
@@ -171,6 +181,7 @@ CONFIG_ENCRYPTION_KEY=replace-with-a-long-random-secret
 SESSION_SECRET=replace-with-another-long-random-secret
 NODE_ENV=production
 PORT=3000
+ADMIN_USERNAMES=sheltonzz
 ```
 
 项目当前不会自动读取 `.env` 文件。开发环境可以在启动进程前设置变量，生产环境建议通过 PM2、systemd、Docker 或云平台控制台注入。
@@ -181,6 +192,7 @@ Linux/macOS：
 export CONFIG_ENCRYPTION_KEY="你的固定随机密钥"
 export SESSION_SECRET="另一个固定随机密钥"
 export NODE_ENV="production"
+export ADMIN_USERNAMES="sheltonzz"
 npm start
 ```
 
@@ -190,6 +202,7 @@ Windows PowerShell：
 $env:CONFIG_ENCRYPTION_KEY="你的固定随机密钥"
 $env:SESSION_SECRET="另一个固定随机密钥"
 $env:NODE_ENV="production"
+$env:ADMIN_USERNAMES="sheltonzz"
 npm.cmd start
 ```
 
@@ -220,6 +233,18 @@ npm start
 
 这些配置按用户 ID 保存，不需要写入前端代码。
 
+访客无需填写 API 信息，文本和生图请求分别读取 `server/config/guest-text.json` 与 `server/config/guest-image.json`。正式用户未配置完整个人 API 时，分别读取 `server/config/member-text.json` 与 `server/config/member-image.json`；填写完整个人 API 后优先使用保存在 SQLite 中的加密个人配置。热点搜索继续读取个人 Tavily Key，未配置时回退 `server/tavilyConfig.json`。可复制对应的 `*.example.json` 后填写真实配置，真实配置文件不会提交到 Git。
+
+### 6. 生成积分兑换码
+
+兑换码仅限正式用户使用，每个兑换码全局只能成功兑换一次。开发者在服务器执行：
+
+```bash
+npm run code:create -- --credits 100 --count 10 --days 30
+```
+
+以上命令生成 10 个兑换码，每个可兑换 100 积分，30 天后过期。数据库只保存兑换码哈希，明文只在生成命令执行时显示一次。
+
 ## 环境变量
 
 | 变量 | 必填 | 默认值 | 说明 |
@@ -228,6 +253,8 @@ npm start
 | `SESSION_SECRET` | 生产必填 | 无可靠生产默认值 | 会话相关密钥，应与加密密钥不同 |
 | `NODE_ENV` | 建议 | 开发模式 | 设置为 `production` 后 Cookie 增加 `Secure` 属性 |
 | `PORT` | 否 | `3000` | HTTP 服务监听端口 |
+| `TAVILY_API_KEY` | 否 | `server/tavilyConfig.json` | 平台 Tavily Key；环境变量优先级更高 |
+| `ADMIN_USERNAMES` | 建议 | 空 | 可进入“运营数据”的正式用户名，多个用户名用英文逗号分隔 |
 
 > `CONFIG_ENCRYPTION_KEY` 不应在已有生产数据后更换，否则原有加密配置可能无法解密。
 
@@ -238,6 +265,8 @@ npm start
 | 健康检查 | `GET /health` | 检查服务状态 |
 | 用户认证 | `/api/auth/*` | 注册、登录、退出、获取当前用户 |
 | 用户设置 | `/api/settings` | 读取和保存当前用户配置 |
+| 积分兑换 | `POST /api/billing/redeem` | 正式用户使用单次兑换码增加积分 |
+| 运营统计 | `GET /api/admin/stats?days=7` | 仅管理员读取近 7/30/90 天运营数据 |
 | 热点搜索 | `POST /api/trending/search` | 搜索热点并整理来源和时间 |
 | AI 写作 | `POST /api/ai/write` | 选题及文章生成 |
 | 风格改写 | `POST /api/ai/revise` | 白话或通用改写 |
@@ -253,15 +282,14 @@ npm start
 
 - `.env`
 - `server/data/`
-- `server/textConfig.json`
-- `server/imageConfig.json`
+- `server/tavilyConfig.json`
 - `server/config/*.json`
 - `node_modules/`
 - `server.log`
 
 生产环境应重点保护：
 
-1. `server/data/users.json`：用户及加密配置数据。
+1. `server/data/app.db`：用户、钱包、订单、积分流水和使用记录；旧版 `users.json` 会在首次启动时自动导入。
 2. `CONFIG_ENCRYPTION_KEY` 或 `server/data/master.key`：解密用户配置所需的主密钥。
 3. `SESSION_SECRET`：登录会话密钥。
 4. Nginx、PM2 或 systemd 中配置的环境变量。
@@ -279,7 +307,7 @@ npm start
 基本步骤：
 
 1. 创建带固定公网 IPv4 的阿里云 ECS。
-2. 安装 Git、Node.js 20、Nginx 和 PM2。
+2. 安装 Git、Node.js 22.5 或更高版本、Nginx 和 PM2。
 3. 克隆仓库并执行 `npm install --omit=dev`。
 4. 设置生产环境变量，尤其是两个固定随机密钥。
 5. 使用 PM2 启动 `npm start` 并设置开机自启。
@@ -336,9 +364,9 @@ npm.cmd start
 
 ## 当前限制与后续计划
 
-- 当前用户数据使用本地 JSON 文件，不适合多实例并发部署
+- 当前使用单机 SQLite，适合单实例部署，不适合多实例同时写入
 - 登录会话保存在内存中，重启后会失效
-- 支付、订单、会员权益和支付回调尚待实现
+- 第一版仅提供开发环境模拟支付；真实微信支付、退款和对账尚待接入
 - 尚未建立完整的自动化测试体系
 - 后续可迁移到 MySQL/PostgreSQL 和 Redis，并增加对象存储、任务队列与审计日志
 

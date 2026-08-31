@@ -1,0 +1,288 @@
+const path = require('path');
+const crypto = require('crypto');
+const { DatabaseSync } = require('node:sqlite');
+
+const DB_PATH = process.env.APP_DB_PATH ? path.resolve(process.env.APP_DB_PATH) : path.join(__dirname, 'data', 'app.db');
+const db = new DatabaseSync(DB_PATH);
+db.exec('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;');
+db.exec(`
+ CREATE TABLE IF NOT EXISTS users (
+  id TEXT PRIMARY KEY, username TEXT NOT NULL UNIQUE COLLATE NOCASE,
+  password_salt TEXT, password_hash TEXT, encrypted_config TEXT,
+  is_guest INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT
+ );
+ CREATE TABLE IF NOT EXISTS guest_sessions (
+  id TEXT PRIMARY KEY, user_id TEXT NOT NULL, fingerprint_hash TEXT,
+  created_at TEXT NOT NULL, expires_at TEXT NOT NULL,
+  FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+ );
+ CREATE TABLE IF NOT EXISTS wallets (
+  user_id TEXT PRIMARY KEY, balance INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL,
+  FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+ );
+ CREATE TABLE IF NOT EXISTS credit_transactions (
+  id TEXT PRIMARY KEY, user_id TEXT NOT NULL, amount INTEGER NOT NULL,
+  type TEXT NOT NULL, status TEXT NOT NULL, feature TEXT, reservation_id TEXT,
+  order_id TEXT, balance_after INTEGER NOT NULL, created_at TEXT NOT NULL,
+  FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+ );
+ CREATE UNIQUE INDEX IF NOT EXISTS idx_credit_reservation_type ON credit_transactions(reservation_id,type) WHERE reservation_id IS NOT NULL;
+ CREATE TABLE IF NOT EXISTS usage_records (
+  id TEXT PRIMARY KEY, user_id TEXT NOT NULL, feature TEXT NOT NULL,
+  cost INTEGER NOT NULL, status TEXT NOT NULL, reservation_id TEXT,
+  created_at TEXT NOT NULL, completed_at TEXT,
+  FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+ );
+ CREATE TABLE IF NOT EXISTS products (
+  id TEXT PRIMARY KEY, name TEXT NOT NULL, credits INTEGER NOT NULL,
+  price_cents INTEGER NOT NULL, active INTEGER NOT NULL DEFAULT 1, sort_order INTEGER NOT NULL DEFAULT 0
+ );
+ CREATE TABLE IF NOT EXISTS orders (
+  id TEXT PRIMARY KEY, order_no TEXT NOT NULL UNIQUE, user_id TEXT NOT NULL,
+  product_id TEXT NOT NULL, amount_cents INTEGER NOT NULL, credits INTEGER NOT NULL,
+  status TEXT NOT NULL, payment_method TEXT, created_at TEXT NOT NULL, paid_at TEXT,
+  FOREIGN KEY(user_id) REFERENCES users(id), FOREIGN KEY(product_id) REFERENCES products(id)
+ );
+ CREATE TABLE IF NOT EXISTS payment_callbacks (
+  id TEXT PRIMARY KEY, order_id TEXT NOT NULL, provider TEXT NOT NULL,
+  payload TEXT, processed INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL,
+  FOREIGN KEY(order_id) REFERENCES orders(id)
+ );
+ CREATE TABLE IF NOT EXISTS redemption_codes (
+  id TEXT PRIMARY KEY, code_hash TEXT NOT NULL UNIQUE, credits INTEGER NOT NULL,
+  status TEXT NOT NULL DEFAULT 'active', created_at TEXT NOT NULL, expires_at TEXT NOT NULL,
+  redeemed_by TEXT, redeemed_at TEXT,
+  FOREIGN KEY(redeemed_by) REFERENCES users(id)
+ );
+ CREATE INDEX IF NOT EXISTS idx_redemption_codes_status ON redemption_codes(status,expires_at);
+`);
+
+const productSeed = [
+ ['credits_100','体验包',100,990,1],
+ ['credits_500','标准包',500,3900,2],
+ ['credits_1500','专业包',1500,9900,3]
+];
+const seedProduct = db.prepare('INSERT OR IGNORE INTO products(id,name,credits,price_cents,active,sort_order) VALUES(?,?,?,?,1,?)');
+for (const item of productSeed) seedProduct.run(...item);
+
+function now() { return new Date().toISOString(); }
+function parseConfig(value) { try { return value ? JSON.parse(value) : null; } catch { return null; } }
+function serializeConfig(value) { return value ? JSON.stringify(value) : null; }
+function rowToUser(row) {
+ if (!row) return null;
+ return { id:row.id, username:row.username, passwordSalt:row.password_salt, passwordHash:row.password_hash,
+  encryptedConfig:parseConfig(row.encrypted_config), isGuest:Boolean(row.is_guest), createdAt:row.created_at, updatedAt:row.updated_at };
+}
+function listUsers() { return db.prepare('SELECT * FROM users ORDER BY created_at').all().map(rowToUser); }
+function getUser(id) { return rowToUser(db.prepare('SELECT * FROM users WHERE id=?').get(id)); }
+function getUserByUsername(username) { return rowToUser(db.prepare('SELECT * FROM users WHERE username=? COLLATE NOCASE').get(username)); }
+function saveUsers(users) {
+ const upsert = db.prepare(`INSERT INTO users(id,username,password_salt,password_hash,encrypted_config,is_guest,created_at,updated_at)
+  VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET username=excluded.username,password_salt=excluded.password_salt,
+  password_hash=excluded.password_hash,encrypted_config=excluded.encrypted_config,is_guest=excluded.is_guest,updated_at=excluded.updated_at`);
+ db.exec('BEGIN IMMEDIATE');
+ try {
+  for (const user of users) {
+   upsert.run(user.id,user.username,user.passwordSalt||null,user.passwordHash||null,serializeConfig(user.encryptedConfig),user.isGuest?1:0,user.createdAt||now(),user.updatedAt||null);
+   db.prepare('INSERT OR IGNORE INTO wallets(user_id,balance,updated_at) VALUES(?,?,?)').run(user.id,user.isGuest?10:0,now());
+  }
+  db.exec('COMMIT');
+ } catch (error) { db.exec('ROLLBACK'); throw error; }
+}
+function migrateUsers(users) { if (db.prepare('SELECT COUNT(*) count FROM users').get().count === 0 && users.length) saveUsers(users); }
+function createGuest(fingerprintHash) {
+ if(fingerprintHash){const existing=db.prepare(`SELECT u.* FROM guest_sessions g JOIN users u ON u.id=g.user_id
+  WHERE g.fingerprint_hash=? AND g.expires_at>? ORDER BY g.created_at DESC LIMIT 1`).get(fingerprintHash,now());if(existing)return rowToUser(existing);}
+ const userId=crypto.randomUUID(), guestId=crypto.randomUUID(), created=now(), expires=new Date(Date.now()+30*86400000).toISOString();
+ db.exec('BEGIN IMMEDIATE');
+ try {
+  db.prepare('INSERT INTO users(id,username,is_guest,created_at) VALUES(?,?,1,?)').run(userId,`访客-${userId.slice(0,8)}`,created);
+  db.prepare('INSERT INTO guest_sessions(id,user_id,fingerprint_hash,created_at,expires_at) VALUES(?,?,?,?,?)').run(guestId,userId,fingerprintHash||null,created,expires);
+  db.prepare('INSERT INTO wallets(user_id,balance,updated_at) VALUES(?,?,?)').run(userId,10,created);
+  db.prepare('INSERT INTO credit_transactions(id,user_id,amount,type,status,feature,balance_after,created_at) VALUES(?,?,?,?,?,?,?,?)')
+   .run(crypto.randomUUID(),userId,10,'grant','settled','guest_trial',10,created);
+  db.exec('COMMIT'); return getUser(userId);
+ } catch(error) { db.exec('ROLLBACK'); throw error; }
+}
+function wallet(userId) { return db.prepare('SELECT balance,updated_at FROM wallets WHERE user_id=?').get(userId) || {balance:0,updated_at:null}; }
+function ensureWallet(userId, initial=0) { db.prepare('INSERT OR IGNORE INTO wallets(user_id,balance,updated_at) VALUES(?,?,?)').run(userId,initial,now()); return wallet(userId); }
+function grantRegistrationCredits(userId, credits=200) {
+ const amount=Math.max(0,Number.parseInt(credits,10)||0),created=now();
+ if(!amount)return wallet(userId);
+ db.exec('BEGIN IMMEDIATE');
+ try {
+  ensureWallet(userId,0);
+  const granted=db.prepare("SELECT 1 FROM credit_transactions WHERE user_id=? AND type='grant' AND feature='registration_bonus' LIMIT 1").get(userId);
+  if(!granted){
+   db.prepare('UPDATE wallets SET balance=balance+?,updated_at=? WHERE user_id=?').run(amount,created,userId);
+   const balance=wallet(userId).balance;
+   db.prepare('INSERT INTO credit_transactions(id,user_id,amount,type,status,feature,balance_after,created_at) VALUES(?,?,?,?,?,?,?,?)')
+    .run(crypto.randomUUID(),userId,amount,'grant','settled','registration_bonus',balance,created);
+  }
+  db.exec('COMMIT');return wallet(userId);
+ } catch(error){db.exec('ROLLBACK');throw error;}
+}
+function reserveCredits(userId, cost, feature) {
+ if (!cost) return null;
+ const reservationId=crypto.randomUUID(), usageId=crypto.randomUUID(), created=now();
+ db.exec('BEGIN IMMEDIATE');
+ try {
+  ensureWallet(userId,0);
+  const result=db.prepare('UPDATE wallets SET balance=balance-?,updated_at=? WHERE user_id=? AND balance>=?').run(cost,created,userId,cost);
+  if (!result.changes) { const balance=wallet(userId).balance; throw Object.assign(new Error(`积分不足：本次需要 ${cost} 积分，当前剩余 ${balance} 积分`),{code:'INSUFFICIENT_CREDITS',status:402}); }
+  const balance=wallet(userId).balance;
+  db.prepare('INSERT INTO credit_transactions(id,user_id,amount,type,status,feature,reservation_id,balance_after,created_at) VALUES(?,?,?,?,?,?,?,?,?)')
+   .run(crypto.randomUUID(),userId,-cost,'consume','reserved',feature,reservationId,balance,created);
+  db.prepare('INSERT INTO usage_records(id,user_id,feature,cost,status,reservation_id,created_at) VALUES(?,?,?,?,?,?,?)')
+   .run(usageId,userId,feature,cost,'reserved',reservationId,created);
+  db.exec('COMMIT'); return {reservationId,userId,cost,feature};
+ } catch(error) { db.exec('ROLLBACK'); throw error; }
+}
+function settleCredits(reservation, success) {
+ if (!reservation) return;
+ const existing=db.prepare('SELECT status FROM usage_records WHERE reservation_id=?').get(reservation.reservationId);
+ if (!existing || existing.status !== 'reserved') return;
+ db.exec('BEGIN IMMEDIATE');
+ try {
+  if (success) {
+   db.prepare("UPDATE credit_transactions SET status='settled' WHERE reservation_id=? AND type='consume'").run(reservation.reservationId);
+   db.prepare("UPDATE usage_records SET status='settled',completed_at=? WHERE reservation_id=?").run(now(),reservation.reservationId);
+  } else {
+   db.prepare('UPDATE wallets SET balance=balance+?,updated_at=? WHERE user_id=?').run(reservation.cost,now(),reservation.userId);
+   const balance=wallet(reservation.userId).balance;
+   db.prepare("UPDATE credit_transactions SET status='refunded' WHERE reservation_id=? AND type='consume'").run(reservation.reservationId);
+   db.prepare('INSERT INTO credit_transactions(id,user_id,amount,type,status,feature,reservation_id,balance_after,created_at) VALUES(?,?,?,?,?,?,?,?,?)')
+    .run(crypto.randomUUID(),reservation.userId,reservation.cost,'refund','settled',reservation.feature,reservation.reservationId,balance,now());
+   db.prepare("UPDATE usage_records SET status='refunded',completed_at=? WHERE reservation_id=?").run(now(),reservation.reservationId);
+  }
+  db.exec('COMMIT');
+ } catch(error) { db.exec('ROLLBACK'); throw error; }
+}
+function transactions(userId, limit=20) { return db.prepare('SELECT * FROM credit_transactions WHERE user_id=? ORDER BY created_at DESC LIMIT ?').all(userId,Math.min(100,Math.max(1,limit))); }
+function products() { return db.prepare('SELECT id,name,credits,price_cents FROM products WHERE active=1 ORDER BY sort_order').all(); }
+function createOrder(userId, productId) {
+ const product=db.prepare('SELECT * FROM products WHERE id=? AND active=1').get(productId); if(!product) throw new Error('积分套餐不存在');
+ const id=crypto.randomUUID(), orderNo=`WH${Date.now()}${crypto.randomInt(1000,9999)}`;
+ db.prepare('INSERT INTO orders(id,order_no,user_id,product_id,amount_cents,credits,status,created_at) VALUES(?,?,?,?,?,?,?,?)')
+  .run(id,orderNo,userId,product.id,product.price_cents,product.credits,'pending',now());
+ return db.prepare('SELECT * FROM orders WHERE id=?').get(id);
+}
+function simulatePay(userId, orderId) {
+ db.exec('BEGIN IMMEDIATE');
+ try {
+  const order=db.prepare('SELECT * FROM orders WHERE id=? AND user_id=?').get(orderId,userId); if(!order) throw new Error('订单不存在');
+  if(order.status==='paid'){db.exec('COMMIT');return order;}
+  if(order.status!=='pending')throw new Error('订单当前状态不能支付');
+  const paidAt=now(); db.prepare("UPDATE orders SET status='paid',payment_method='simulated',paid_at=? WHERE id=?").run(paidAt,orderId);
+  ensureWallet(userId,0); db.prepare('UPDATE wallets SET balance=balance+?,updated_at=? WHERE user_id=?').run(order.credits,paidAt,userId);
+  const balance=wallet(userId).balance;
+  db.prepare('INSERT INTO credit_transactions(id,user_id,amount,type,status,feature,order_id,balance_after,created_at) VALUES(?,?,?,?,?,?,?,?,?)')
+   .run(crypto.randomUUID(),userId,order.credits,'purchase','settled','credit_purchase',orderId,balance,paidAt);
+  db.exec('COMMIT'); return db.prepare('SELECT * FROM orders WHERE id=?').get(orderId);
+ } catch(error){db.exec('ROLLBACK');throw error;}
+}
+function transferGuest(guestId, userId) {
+ if(!guestId||guestId===userId)return;
+ db.exec('BEGIN IMMEDIATE');
+ try {
+  ensureWallet(userId,0); const remaining=wallet(guestId).balance;
+  if(remaining>0){db.prepare('UPDATE wallets SET balance=balance+?,updated_at=? WHERE user_id=?').run(remaining,now(),userId);db.prepare('UPDATE wallets SET balance=0,updated_at=? WHERE user_id=?').run(now(),guestId);}
+  db.prepare('UPDATE credit_transactions SET user_id=? WHERE user_id=?').run(userId,guestId);
+  db.prepare('UPDATE usage_records SET user_id=? WHERE user_id=?').run(userId,guestId);
+  db.exec('COMMIT');
+ }catch(error){db.exec('ROLLBACK');throw error;}
+}
+
+function normalizeRedemptionCode(code) { return String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+function redemptionCodeHash(code) { return crypto.createHash('sha256').update(normalizeRedemptionCode(code)).digest('hex'); }
+function generateReadableCode() {
+ const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+ let raw='';
+ for(let index=0;index<16;index+=1)raw+=alphabet[crypto.randomInt(0,alphabet.length)];
+ return `WH-${raw.slice(0,4)}-${raw.slice(4,8)}-${raw.slice(8,12)}-${raw.slice(12,16)}`;
+}
+function createRedemptionCodes({credits,count=1,days=30}) {
+ const amount=Number.parseInt(credits,10),quantity=Number.parseInt(count,10),validDays=Number.parseInt(days,10);
+ if(!Number.isInteger(amount)||amount<1||amount>100000)throw new Error('积分必须为 1-100000 的整数');
+ if(!Number.isInteger(quantity)||quantity<1||quantity>1000)throw new Error('数量必须为 1-1000 的整数');
+ if(!Number.isInteger(validDays)||validDays<1||validDays>3650)throw new Error('有效天数必须为 1-3650 的整数');
+ const created=now(),expires=new Date(Date.now()+validDays*86400000).toISOString(),codes=[];
+ const insert=db.prepare('INSERT INTO redemption_codes(id,code_hash,credits,status,created_at,expires_at) VALUES(?,?,?,\'active\',?,?)');
+ db.exec('BEGIN IMMEDIATE');
+ try {
+  while(codes.length<quantity){
+   const code=generateReadableCode();
+   try{insert.run(crypto.randomUUID(),redemptionCodeHash(code),amount,created,expires);codes.push(code);}catch(error){if(!/UNIQUE/i.test(error.message))throw error;}
+  }
+  db.exec('COMMIT');
+  return {codes,credits:amount,expiresAt:expires};
+ } catch(error){db.exec('ROLLBACK');throw error;}
+}
+function redeemCode(userId, code) {
+ const normalized=normalizeRedemptionCode(code);
+ if(normalized.length!==18||!normalized.startsWith('WH'))throw new Error('兑换码格式不正确');
+ const hash=redemptionCodeHash(normalized),redeemedAt=now();
+ db.exec('BEGIN IMMEDIATE');
+ try {
+  const record=db.prepare('SELECT * FROM redemption_codes WHERE code_hash=?').get(hash);
+  if(!record)throw new Error('兑换码无效');
+  if(record.status!=='active'||record.redeemed_by)throw new Error('兑换码已被使用');
+  if(new Date(record.expires_at).getTime()<=Date.now())throw new Error('兑换码已过期');
+  ensureWallet(userId,0);
+  const claimed=db.prepare("UPDATE redemption_codes SET status='redeemed',redeemed_by=?,redeemed_at=? WHERE id=? AND status='active' AND redeemed_by IS NULL").run(userId,redeemedAt,record.id);
+  if(!claimed.changes)throw new Error('兑换码已被使用');
+  db.prepare('UPDATE wallets SET balance=balance+?,updated_at=? WHERE user_id=?').run(record.credits,redeemedAt,userId);
+  const balance=wallet(userId).balance;
+  db.prepare('INSERT INTO credit_transactions(id,user_id,amount,type,status,feature,balance_after,created_at) VALUES(?,?,?,?,?,?,?,?)')
+   .run(crypto.randomUUID(),userId,record.credits,'redeem','settled','redemption_code',balance,redeemedAt);
+  db.exec('COMMIT');
+  return {credits:record.credits,balance,redeemedAt};
+ } catch(error){db.exec('ROLLBACK');throw error;}
+}
+
+function adminStats(days=7) {
+ const range=Math.min(90,Math.max(1,Number.parseInt(days,10)||7));
+ const nowMs=Date.now(),since=new Date(nowMs-range*86400000).toISOString(),previousSince=new Date(nowMs-range*2*86400000).toISOString();
+ const users=db.prepare(`SELECT COUNT(*) totalUsers,
+  SUM(CASE WHEN is_guest=0 THEN 1 ELSE 0 END) registeredUsers,
+  SUM(CASE WHEN is_guest=1 THEN 1 ELSE 0 END) guestUsers,
+  SUM(CASE WHEN is_guest=0 AND created_at>=? THEN 1 ELSE 0 END) newUsers FROM users`).get(since);
+ const usage=db.prepare(`SELECT COUNT(*) totalCalls,
+  COUNT(DISTINCT user_id) activeUsers,
+  SUM(CASE WHEN status='settled' THEN 1 ELSE 0 END) successfulCalls,
+  SUM(CASE WHEN status='refunded' THEN 1 ELSE 0 END) failedCalls,
+  COALESCE(SUM(CASE WHEN status='settled' THEN cost ELSE 0 END),0) creditsConsumed
+  FROM usage_records WHERE created_at>=?`).get(since);
+ const previousUsage=db.prepare(`SELECT COUNT(*) totalCalls,COUNT(DISTINCT user_id) activeUsers,
+  SUM(CASE WHEN status='settled' THEN 1 ELSE 0 END) successfulCalls,
+  SUM(CASE WHEN status='refunded' THEN 1 ELSE 0 END) failedCalls,
+  COALESCE(SUM(CASE WHEN status='settled' THEN cost ELSE 0 END),0) creditsConsumed
+  FROM usage_records WHERE created_at>=? AND created_at<?`).get(previousSince,since);
+ const audience=db.prepare(`SELECT
+  COUNT(DISTINCT CASE WHEN u.is_guest=0 THEN r.user_id END) activeRegistered,
+  COUNT(DISTINCT CASE WHEN u.is_guest=1 THEN r.user_id END) activeGuests,
+  SUM(CASE WHEN u.is_guest=0 THEN 1 ELSE 0 END) registeredCalls,
+  SUM(CASE WHEN u.is_guest=1 THEN 1 ELSE 0 END) guestCalls
+  FROM usage_records r JOIN users u ON u.id=r.user_id WHERE r.created_at>=?`).get(since);
+ const newAudience=db.prepare(`SELECT
+  SUM(CASE WHEN is_guest=0 AND created_at>=? THEN 1 ELSE 0 END) newRegistered,
+  SUM(CASE WHEN is_guest=1 AND created_at>=? THEN 1 ELSE 0 END) newGuests
+  FROM users`).get(since,since);
+ const redemption=db.prepare(`SELECT COUNT(*) redeemedCodes,COALESCE(SUM(credits),0) redeemedCredits
+  FROM redemption_codes WHERE status='redeemed' AND redeemed_at>=?`).get(since);
+ const features=db.prepare(`SELECT feature,COUNT(*) calls,COUNT(DISTINCT user_id) users,
+  SUM(CASE WHEN status='settled' THEN 1 ELSE 0 END) successful,
+  SUM(CASE WHEN status='refunded' THEN 1 ELSE 0 END) failed,
+  COALESCE(SUM(CASE WHEN status='settled' THEN cost ELSE 0 END),0) credits
+  FROM usage_records WHERE created_at>=? GROUP BY feature ORDER BY calls DESC,feature LIMIT 20`).all(since);
+ const daily=db.prepare(`SELECT substr(created_at,1,10) date,COUNT(*) calls,COUNT(DISTINCT user_id) activeUsers,
+  COALESCE(SUM(CASE WHEN status='settled' THEN cost ELSE 0 END),0) credits
+  FROM usage_records WHERE created_at>=? GROUP BY substr(created_at,1,10) ORDER BY date`).all(since);
+ const recent=db.prepare(`SELECT u.username,u.is_guest isGuest,w.balance,MAX(r.created_at) lastActive,
+  COUNT(r.id) calls,SUM(CASE WHEN r.status='settled' THEN r.cost ELSE 0 END) credits
+  FROM usage_records r JOIN users u ON u.id=r.user_id LEFT JOIN wallets w ON w.user_id=u.id
+  WHERE r.created_at>=? GROUP BY r.user_id ORDER BY lastActive DESC LIMIT 15`).all(since);
+ return {range,since,generatedAt:new Date(nowMs).toISOString(),summary:{...users,...usage,...redemption},previous:previousUsage,audience:{...audience,...newAudience},features,daily,recent};
+}
+
+module.exports={db,listUsers,getUser,getUserByUsername,saveUsers,migrateUsers,createGuest,wallet,ensureWallet,grantRegistrationCredits,reserveCredits,settleCredits,transactions,products,createOrder,simulatePay,transferGuest,createRedemptionCodes,redeemCode,adminStats};

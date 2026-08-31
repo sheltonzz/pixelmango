@@ -1,0 +1,7 @@
+{
+  "provider": "aliyun",
+  "billingMode": "token_plan",
+  "apiUrl": "https://token-plan.cn-beijing.maas.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation",
+  "apiKey": "填写平台生图API Key",
+  "model": "填写生图模型名称"
+}
