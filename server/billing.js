@@ -81,10 +81,13 @@ db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_users_phone ON users(phone) WHERE
 
 const productSeed = [
  ['credits_100','体验包',100,990,1],
- ['credits_500','标准包',500,3900,2],
- ['credits_1500','专业包',1500,9900,3]
+ ['credits_500','标准包',500,4990,2],
+ ['credits_1000','进阶包',1000,9990,3]
 ];
-const seedProduct = db.prepare('INSERT OR IGNORE INTO products(id,name,credits,price_cents,active,sort_order) VALUES(?,?,?,?,1,?)');
+db.exec("UPDATE products SET active=0 WHERE id NOT IN ('credits_100','credits_500','credits_1000')");
+const seedProduct = db.prepare(`INSERT INTO products(id,name,credits,price_cents,active,sort_order)
+ VALUES(?,?,?,?,1,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,credits=excluded.credits,
+ price_cents=excluded.price_cents,active=1,sort_order=excluded.sort_order`);
 for (const item of productSeed) seedProduct.run(...item);
 
 function now() { return new Date().toISOString(); }

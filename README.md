@@ -1,4 +1,4 @@
-# 微信公众号运营助手（wechat-helper）
+# 像素芒果 Pixel Mango（wechat-helper）
 
 一个面向微信公众号运营场景的 AI 内容工作台，将热点检索、选题策划、文章写作、风格改写、微信排版、AI 生图、海报设计和公众号发布整合在同一个 Web 应用中。
 
@@ -187,7 +187,7 @@ SMTP_PORT=465
 SMTP_SECURE=true
 SMTP_USER=no-reply@example.com
 SMTP_PASS=邮箱SMTP授权码
-SMTP_FROM="运营助手 <no-reply@example.com>"
+SMTP_FROM="像素芒果 <no-reply@example.com>"
 ```
 
 项目当前不会自动读取 `.env` 文件。开发环境可以在启动进程前设置变量，生产环境建议通过 PM2、systemd、Docker 或云平台控制台注入。

@@ -37,7 +37,7 @@ async function login() { try { await authRequest('/auth/login', { username:docum
 function showForgotPasswordHelp(){showAuthError('请联系开发者重置密码，获得临时密码后登录并立即修改。');}
 let registrationMode=false,emailCodeCountdown=null;
 function showRegistrationForm(){registrationMode=true;document.getElementById('auth-card').classList.add('registering');document.getElementById('auth-title').textContent='注册正式账户';document.getElementById('auth-subtitle').textContent='完成邮箱验证后创建账户';document.getElementById('auth-register-fields').classList.remove('hidden');document.getElementById('auth-login-actions').classList.add('hidden');document.getElementById('auth-register-actions').classList.remove('hidden');document.getElementById('auth-register-actions').style.display='flex';document.getElementById('auth-status').textContent='';}
-function hideRegistrationForm(){registrationMode=false;document.getElementById('auth-card').classList.remove('registering');document.getElementById('auth-title').textContent='登录运营助手';document.getElementById('auth-subtitle').textContent='配置将按用户独立加密保存';document.getElementById('auth-register-fields').classList.add('hidden');document.getElementById('auth-login-actions').classList.remove('hidden');document.getElementById('auth-register-actions').classList.add('hidden');document.getElementById('auth-register-actions').style.display='none';document.getElementById('auth-status').textContent='';}
+function hideRegistrationForm(){registrationMode=false;document.getElementById('auth-card').classList.remove('registering');document.getElementById('auth-title').textContent='登录像素芒果';document.getElementById('auth-subtitle').textContent='配置将按用户独立加密保存';document.getElementById('auth-register-fields').classList.add('hidden');document.getElementById('auth-login-actions').classList.remove('hidden');document.getElementById('auth-register-actions').classList.add('hidden');document.getElementById('auth-register-actions').style.display='none';document.getElementById('auth-status').textContent='';}
 async function sendRegistrationEmailCode(){const email=document.getElementById('auth-email').value.trim(),button=document.getElementById('send-email-code-btn');if(!email){showAuthError('请先输入邮箱');return;}try{button.disabled=true;const data=await authRequest('/auth/email-code',{email});document.getElementById('auth-status').style.color='#65c18c';document.getElementById('auth-status').textContent=data.message||'验证码已发送';let seconds=60;clearInterval(emailCodeCountdown);button.textContent=`${seconds}秒后重发`;emailCodeCountdown=setInterval(()=>{seconds-=1;if(seconds<=0){clearInterval(emailCodeCountdown);button.disabled=false;button.textContent='发送验证码';}else button.textContent=`${seconds}秒后重发`;},1000);}catch(error){button.disabled=false;button.textContent='发送验证码';showAuthError(error.message);}}
 async function register() { try { const data=await authRequest('/auth/register', { username:document.getElementById('auth-username').value.trim(), password:document.getElementById('auth-password').value,email:document.getElementById('auth-email').value.trim(),emailCode:document.getElementById('auth-email-code').value.trim(),phone:document.getElementById('auth-phone').value.trim() }); if(data.autoLogin){if(!data.registrationBonusGranted)alert(data.message);await initializeAccountSession();return;} document.getElementById('auth-status').style.color='#65c18c';document.getElementById('auth-status').textContent=data.message||'注册成功，请登录'; } catch(e) { showAuthError(e.message); } }
 async function enterGuestMode(){try{await authRequest('/auth/guest');await initializeAccountSession();}catch(e){document.getElementById('auth-status').textContent=e.message;}}
@@ -116,7 +116,7 @@ function closeAccountPanel(){document.getElementById('account-overlay').classLis
 async function toggleCreditProducts(){
  const wrap=document.getElementById('credit-products-wrap');wrap.classList.toggle('hidden');if(wrap.classList.contains('hidden'))return;
  try{const response=await apiFetch(API_BASE+'/billing/products');const data=await response.json();if(!response.ok||!data.success)throw new Error(data.error||'套餐加载失败');
-  document.getElementById('credit-products').innerHTML=data.data.products.map(product=>`<button class="credit-product" onclick="purchaseCredits('${product.id}')"><strong>${escapeHtml(product.name)} · ${product.credits}积分</strong><span>¥${(product.price_cents/100).toFixed(2)}</span></button>`).join('');
+  document.getElementById('credit-products').innerHTML=data.data.products.map(product=>`<button class="credit-product" onclick="purchaseCredits('${product.id}')"><strong>${escapeHtml(product.name)} · ${product.credits}积分</strong><span>¥${product.price_cents/100}</span></button>`).join('');
   document.getElementById('payment-note').textContent=currentAccount?.user?.isGuest?'请先注册正式账户。':'选择套餐后请联系开发者兑换。';
  }catch(error){document.getElementById('payment-note').textContent=error.message;}
 }
@@ -266,7 +266,10 @@ function restoreCurrentWritingResult() {
   if(khazixResult)khazixResult.style.display='block';
  }else{
   const content=document.getElementById('article-content');
-  if(content)content.innerHTML=record.output?.html||'';
+  if(articleType==='title_gen'){
+   const input=document.getElementById('title-content');if(input)input.value=record.input?.content||record.input?.topic||'';
+   renderGeneratedTitles(record.output?.titles||[]);
+  }else if(content)content.innerHTML=record.output?.html||'';
   document.getElementById('article-result')?.classList.remove('hidden');
  }
 }
@@ -879,6 +882,10 @@ function toggleArticleType() {
  const titleSelection = document.getElementById('title-selection');
  const topicLabel = document.getElementById('article-topic-label');
  const topicInput = document.getElementById('article-topic');
+ const titleContentGroup = document.getElementById('title-content-group');
+ if(titleContentGroup)titleContentGroup.classList.toggle('hidden',type!=='title_gen');
+ const articleActions=document.querySelector('#article-result .result-header > div');
+ if(articleActions)articleActions.style.display=type==='title_gen'?'none':'flex';
 
  if (topicLabel) topicLabel.textContent = type === 'topic_gen' ? '选题方向' : '文章主题';
  if (topicInput) topicInput.placeholder = type === 'topic_gen'
@@ -890,6 +897,12 @@ function toggleArticleType() {
  if (eventFields) eventFields.style.display = 'block';
  if (khazixPanel) khazixPanel.style.display = 'none';
  if (generateBtn) generateBtn.style.display = 'none';
+ } else if (type === 'title_gen') {
+ if(topicGroup)topicGroup.style.display='none';
+ if(referenceGroup)referenceGroup.style.display='none';
+ if(eventFields)eventFields.style.display='none';
+ if(khazixPanel)khazixPanel.style.display='none';
+ if(generateBtn)generateBtn.style.display='inline-block';
  } else if (type === 'opinion_khazix') {
  if (topicGroup) topicGroup.style.display = 'none';
  if (referenceGroup) referenceGroup.style.display = 'none';
@@ -907,7 +920,7 @@ function toggleArticleType() {
  }
  if (generateBtn && type !== 'opinion_khazix') {
  generateBtn.disabled = false;
- generateBtn.textContent = type === 'topic_gen' ? '生成选题' : (type === 'event' ? '生成活动亮点' : '生成文章');
+ generateBtn.textContent = type === 'topic_gen' ? '生成选题' : (type === 'title_gen' ? '生成标题' : (type === 'event' ? '生成活动亮点' : '生成文章'));
  }
  if (type === 'event' && referenceGroup) referenceGroup.style.display = 'block';
  restoreCurrentWritingResult();
@@ -1403,6 +1416,7 @@ let saveTimeout = null;
 function saveDraft() {
  const draft = {
  topic: document.getElementById('article-topic')?.value || '',
+ titleContent: document.getElementById('title-content')?.value || '',
  reference: document.getElementById('article-reference')?.value || '',
  type: document.getElementById('article-type')?.value || 'opinion',
  eventLocation: document.getElementById('event-location')?.value || '',
@@ -1427,6 +1441,7 @@ function loadDraft() {
  if (document.getElementById('article-topic')) {
  document.getElementById('article-topic').value = draft.topic || '';
  }
+ if(document.getElementById('title-content'))document.getElementById('title-content').value=draft.titleContent||'';
  if (document.getElementById('article-reference')) document.getElementById('article-reference').value = draft.reference || '';
  if (document.getElementById('article-type')) {
  document.getElementById('article-type').value = draft.type || 'opinion';
@@ -1472,7 +1487,7 @@ function clearDraft() {
 
 // 输入监听 - 防抖保存
 function setupAutoSave() {
- const inputs = ['article-topic', 'article-reference', 'article-type', 'event-location', 'event-price', 'event-target'];
+ const inputs = ['article-topic', 'title-content', 'article-reference', 'article-type', 'event-location', 'event-price', 'event-target'];
  const queueDraftSave = () => {
   if (saveTimeout) clearTimeout(saveTimeout);
   saveTimeout = setTimeout(saveDraft, 1500);
@@ -1642,12 +1657,14 @@ async function generateArticle() {
  const type = document.getElementById('article-type')?.value || 'opinion';
  const originalText = btn?.textContent || (type === 'topic_gen' ? '生成选题' : '生成文章');
  try {
- const topic = document.getElementById('article-topic')?.value.trim();
+ const topic = type==='title_gen'
+  ? document.getElementById('title-content')?.value.trim()
+  : document.getElementById('article-topic')?.value.trim();
  const reference = document.getElementById('article-reference')?.value.trim() || '';
  console.log('📝 主题:', topic, '类型:', type);
 
  if (!topic) {
- alert(type === 'topic_gen' ? '请输入选题方向' : '请输入文章主题');
+ alert(type === 'topic_gen' ? '请输入选题方向' : (type==='title_gen' ? '请粘贴文章内容' : '请输入文章主题'));
  return;
  }
 
@@ -1669,7 +1686,7 @@ async function generateArticle() {
  // 显示加载状态
  if (titleSelection) titleSelection.classList.add('hidden');
  resultBox.classList.remove('hidden');
- contentDiv.innerHTML = `<div class="loading">AI 正在${type === 'topic_gen' ? '生成选题' : '生成文章'}，请稍候...</div>`;
+ contentDiv.innerHTML = `<div class="loading">AI 正在${type === 'topic_gen' ? '生成选题' : (type==='title_gen' ? '生成标题' : '生成文章')}，请稍候...</div>`;
  console.log('🔄 加载状态已显示');
 
  // 获取活动信息（仅当类型为 event 时）
@@ -1718,12 +1735,12 @@ async function generateArticle() {
  console.log('📦 响应数据:', data);
 
  if (data.success) {
- contentDiv.innerHTML = data.data.content;
+ if(type==='title_gen')renderGeneratedTitles(data.data.titles||[]);else contentDiv.innerHTML = data.data.content;
  const text = contentDiv.innerText || '';
  const count = text.replace(/\s/g, '').length;
  if (wordCountSpan) wordCountSpan.textContent = `（${count}字）`;
  saveDraft();
- await saveLatestCreation('writing', topic || (type === 'topic_gen' ? '选题生成' : 'AI写作'), { topic, reference }, { articleType:type }, { html:data.data.content, topics:data.data.topics || [] });
+ await saveLatestCreation('writing', type==='title_gen'?'标题生成':(topic || (type === 'topic_gen' ? '选题生成' : 'AI写作')), type==='title_gen'?{content:topic}:{ topic, reference }, { articleType:type }, { html:data.data.content||'', topics:data.data.topics || [], titles:data.data.titles||[] });
  if (type === 'event') currentEventInfo = eventInfo;
  } else {
  contentDiv.innerHTML = `<div class="message message-error">❌ 生成失败：${data.error || '未知错误'}</div>`;
@@ -1792,6 +1809,23 @@ async function generateArticleWithTitle(selectedTitle) {
  console.error(err);
  if (contentDiv) contentDiv.innerHTML = '<div class="message message-error">生成失败：' + err.message + '</div>';
  }
+}
+
+let generatedWritingTitles=[];
+function renderGeneratedTitles(titles) {
+ generatedWritingTitles=(Array.isArray(titles)?titles:[]).map(value=>String(value||'').trim()).filter(Boolean).slice(0,3);
+ const content=document.getElementById('article-content');if(!content)return;
+ content.innerHTML=generatedWritingTitles.length?generatedWritingTitles.map((title,index)=>`<div class="title-generation-item" style="display:flex;align-items:center;justify-content:space-between;gap:14px;padding:16px 0;border-bottom:1px solid var(--border)"><div style="display:flex;gap:12px;align-items:flex-start"><strong style="color:var(--gold)">${index+1}</strong><span>${escapeHtml(title)}</span></div><div style="display:flex;gap:6px;flex-shrink:0"><button type="button" class="btn btn-sm btn-ghost" onclick="copyGeneratedTitle(${index})">复制</button><button type="button" class="btn btn-sm btn-primary" onclick="useGeneratedTitleForWriting(${index})">用作写作</button></div></div>`).join(''):'<div class="message message-error">未生成有效标题，请重试</div>';
+}
+function copyGeneratedTitle(index){const title=generatedWritingTitles[index];if(!title)return;copyToClipboard(title).then(()=>alert('标题已复制'));
+}
+function useGeneratedTitleForWriting(index){
+ const title=generatedWritingTitles[index];if(!title)return;
+ const original=document.getElementById('title-content')?.value.trim()||'';
+ const selector=document.getElementById('article-type');if(selector)selector.value='opinion';toggleArticleType();
+ const topic=document.getElementById('article-topic');if(topic)topic.value=title;
+ const reference=document.getElementById('article-reference');if(reference&&original)reference.value=original;
+ topic?.focus();window.scrollTo({top:0,behavior:'smooth'});
 }
 
 // 复制文章
@@ -2410,7 +2444,7 @@ async function diagnoseWechat() {
  } catch (err) { box.innerHTML = `<div class="message message-error">检测失败：${escapeHtml(err.message)}</div>`; }
 }
 
-console.log('公众号运营助手已加载');
+console.log('像素芒果 Pixel Mango 已加载');
 
 // ==================== 排版助手 ====================
 
@@ -2458,7 +2492,7 @@ function renderFormatImageManager() {
   const item=pendingFormatArticleImages[slot.id];
   const canDefault=['opening','ending'].includes(slot.id);const isDefault=canDefault&&defaults[slot.id]?.id===item?.id;
   const defaultActions=canDefault&&item?`<button type="button" class="btn btn-sm btn-ghost" onclick="${isDefault?'clearFormatDefaultImage':'setFormatDefaultImage'}('${slot.id}')">${isDefault?'取消默认':'设为默认'}</button>`:'';
-  return `<div class="format-image-option" style="margin-bottom:10px"><div class="format-image-option-head"><span class="format-image-option-title">${escapeHtml(slot.label)}${isDefault?' <small style="color:var(--gold)">默认</small>':''}</span><div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn btn-sm btn-ghost" onclick="openFormatMaterialPicker('${escapeHtml(slot.id)}')">${item?'更换':'素材库选择'}</button>${defaultActions}${item?`<button type="button" class="btn btn-sm btn-ghost" onclick="clearFormatImage('${escapeHtml(slot.id)}')">删除</button>`:''}</div></div>${item?`<div class="format-image-preview" style="display:flex"><img src="${escapeHtml(item.url)}" alt="${escapeHtml(item.name||'图片')}"><span>${escapeHtml(item.name||'未命名素材')}</span></div>`:'<small style="color:var(--text-muted)">暂不使用图片</small>'}</div>`;
+  return `<div class="format-image-option" style="margin-bottom:10px"><div class="format-image-option-head"><span class="format-image-option-title">${escapeHtml(slot.label)}${isDefault?' <small style="color:var(--gold)">默认</small>':''}</span><div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn btn-sm btn-ghost" onclick="openFormatMaterialPicker('${escapeHtml(slot.id)}')">${item?'素材库更换':'素材库选择'}</button><button type="button" class="btn btn-sm btn-ghost" onclick="chooseLocalFormatImage('${escapeHtml(slot.id)}')">本地上传</button>${defaultActions}${item?`<button type="button" class="btn btn-sm btn-ghost" onclick="clearFormatImage('${escapeHtml(slot.id)}')">删除</button>`:''}</div></div>${item?`<div class="format-image-preview" style="display:flex"><img src="${escapeHtml(item.url)}" alt="${escapeHtml(item.name||'图片')}"><span>${escapeHtml(item.name||'未命名素材')}</span></div>`:'<small style="color:var(--text-muted)">暂不使用图片</small>'}</div>`;
  }).join('');
 }
 function openFormatImageManager() {
@@ -2471,7 +2505,36 @@ function openFormatImageManager() {
  document.getElementById('format-material-modal').style.display='flex';
 }
 function clearFormatImage(position) {pendingFormatArticleImages[position]=null;renderFormatImageManager();}
+async function ensureFormatWechatConfigured(){
+ try{
+  const response=await apiFetch(API_BASE+'/settings',{cache:'no-store'});const data=await response.json();
+  if(response.ok&&data.success&&data.data?.wechatAppId&&data.data?.wechatAppSecretConfigured)return true;
+ }catch(_){ }
+ alert('请先在设置中配置微信公众号 AppID 和 AppSecret');return false;
+}
+async function chooseLocalFormatImage(position){
+ if(!await ensureFormatWechatConfigured())return;
+ formatMaterialTarget=position;
+ const input=document.getElementById('format-local-upload');if(!input)return;
+ input.value='';input.click();
+}
+async function uploadLocalFormatImage(event){
+ const input=event?.target,file=input?.files?.[0];if(!file)return;
+ const slot=getFormatImageSlots().find(item=>item.id===formatMaterialTarget);
+ const title=document.getElementById('format-material-title');const previous=title?.textContent||'图片管理';
+ if(title)title.textContent=`正在上传${slot?.label||'图片'}…`;
+ try{
+  const body=new FormData();body.append('media',file,file.name);
+  const response=await apiFetch(API_BASE+'/wechat/upload',{method:'POST',body});const data=await response.json();
+  if(!response.ok||!data.success)throw new Error(data.error||`上传失败（HTTP ${response.status}）`);
+  const mediaId=data.data?.media_id;if(!mediaId)throw new Error('公众号素材库未返回图片编号');
+  pendingFormatArticleImages[formatMaterialTarget]={id:mediaId,url:`${API_BASE}/wechat/material/${encodeURIComponent(mediaId)}`,sourceUrl:data.data?.url||'',name:file.name};
+  renderFormatImageManager();
+ }catch(error){alert(`上传失败：${error.message}`);}
+ finally{if(title)title.textContent=previous;if(input)input.value='';}
+}
 async function openFormatMaterialPicker(position) {
+ if(!await ensureFormatWechatConfigured())return;
  formatMaterialTarget=position;
  const slot=getFormatImageSlots().find(item=>item.id===position);
  document.getElementById('format-material-title').textContent=`选择${slot?.label||'文章图片'}`;
@@ -2784,6 +2847,20 @@ function useReviseForFormat() {
  document.querySelector('.nav-item[data-tab="format"]')?.click();
  formatInput?.focus();
  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+function useWritingForRevise(source='article') {
+ const output=source==='khazix'?document.getElementById('khazix-article'):document.getElementById('article-content');
+ const text=(output?.innerText||output?.textContent||'').trim();
+ if(!text)return alert('没有可用于改写的写作结果');
+ const reviseInput=document.getElementById('revise-input');if(reviseInput)reviseInput.value=text;
+ openPanel('revise');reviseInput?.focus();window.scrollTo({top:0,behavior:'smooth'});
+}
+
+function clearFormatInput(){
+ const input=document.getElementById('format-input');if(!input||!input.value)return;
+ if(!confirm('确定清除输入文本吗？'))return;
+ input.value='';input.focus();
 }
 
 function useWritingForFormat(source = 'article') {
@@ -3560,6 +3637,10 @@ window.copyArticle = copyArticle;
 window.copyReviseResult = copyReviseResult;
 window.useReviseForFormat = useReviseForFormat;
 window.useWritingForFormat = useWritingForFormat;
+window.useWritingForRevise = useWritingForRevise;
+window.clearFormatInput = clearFormatInput;
+window.copyGeneratedTitle = copyGeneratedTitle;
+window.useGeneratedTitleForWriting = useGeneratedTitleForWriting;
 
 window.copyFormatResult = copyFormatResult;
 window.useFormatForPublish = useFormatForPublish;
@@ -3594,6 +3675,8 @@ window.backToFormatImageManager = backToFormatImageManager;
 window.selectFormatMaterial = selectFormatMaterial;
 window.loadMoreFormatMaterials = loadMoreFormatMaterials;
 window.clearFormatImage = clearFormatImage;
+window.chooseLocalFormatImage = chooseLocalFormatImage;
+window.uploadLocalFormatImage = uploadLocalFormatImage;
 window.setFormatDefaultImage = setFormatDefaultImage;
 window.clearFormatDefaultImage = clearFormatDefaultImage;
 window.applyFormatImageManagement = applyFormatImageManagement;

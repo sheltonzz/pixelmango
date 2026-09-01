@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 52 52" role="img" aria-labelledby="title desc">
+  <title id="title">Pixel Mango 像素芒果</title>
+  <desc id="desc">黄色切角像素方框中的芒果图标</desc>
+  <path fill="#F4B83F" d="M8 0h36v8h8v36h-8v8H8v-8H0V8h8z"/>
+  <path fill="#111827" d="M31 7h10v7h5v7H34v-7h-3z"/>
+  <path fill="#4F8A55" d="M34 10h10v7H34z"/>
+  <path d="M27 18c8-2 14 4 14 12 0 9-5 14-13 14-9 0-14-6-14-14 0-7 5-12 11-12h2Z" fill="none" stroke="#111827" stroke-width="4" stroke-linejoin="round"/>
+  <foreignObject x="0" y="0" width="52" height="52">
+    <div xmlns="http://www.w3.org/1999/xhtml" class="logo"><div class="mango"></div></div>
+    <style>
+      *{box-sizing:border-box}.logo{width:52px;height:52px;position:relative;background:#F4B83F;clip-path:polygon(0 8px,8px 8px,8px 0,44px 0,44px 8px,52px 8px,52px 44px,44px 44px,44px 52px,8px 52px,8px 44px,0 44px)}
+      .mango{position:absolute;left:15px;top:16px;width:23px;height:25px;border:4px solid #111827;border-radius:55% 45% 50% 50%;transform:rotate(-8deg)}
+      .mango:before{content:"";position:absolute;left:12px;top:-10px;width:10px;height:7px;background:#4F8A55;box-shadow:3px -3px 0 #111827}
+    </style>
+  </foreignObject>
+</svg>

@@ -3,7 +3,7 @@
 <head>
  <meta charset="UTF-8" />
  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
- <title>运营助手 · AI 创作平台</title>
+ <title>像素芒果 Pixel Mango · AI 创作平台</title>
  <style>
  @import url('assets/fonts/noto-sans-sc/400.css');
  @import url('assets/fonts/noto-sans-sc/700.css');
@@ -138,8 +138,8 @@
  .creation-search-icon { width:16px;height:16px;flex:0 0 auto;color:var(--text-muted); }
  .creation-search { flex:1;min-width:0;padding:6px 2px !important;background:transparent !important;border:0 !important;border-radius:0 !important;box-shadow:none !important;font-size:13px; }
  .creation-search:focus { outline:none !important;box-shadow:none !important; }
- .creation-refresh { width:32px;height:32px;padding:0 !important;display:inline-flex;align-items:center;justify-content:center;border:0 !important;background:transparent !important;color:var(--text-muted) !important; }
- .creation-refresh:hover { background:var(--bg-card-hover) !important;color:var(--text-primary) !important; }
+ .creation-refresh { width:32px;height:32px;padding:0 !important;display:inline-flex;align-items:center;justify-content:center;border:0 !important;background:transparent !important;color:var(--text-muted) !important;box-shadow:none !important; }
+ .creation-refresh:hover { background:var(--bg-card-hover) !important;color:var(--text-primary) !important;box-shadow:none !important;transform:none !important; }
  .creation-load-more { display:none;text-align:center;margin-top:16px; }
  .format-image-options { display:grid;grid-template-columns:1fr 1fr;gap:12px; }
  .format-image-option { padding:12px;background:var(--bg-input);border:1px solid var(--border);border-radius:9px; }
@@ -342,10 +342,118 @@
  .selected-cover { margin-top: 10px; padding: 10px; border: 1px solid var(--gold); border-radius: 8px; display: flex; flex-direction: column; align-items: flex-start; }
  .selected-cover img { max-width: 100%; max-height: 200px; border-radius: 4px; }
  .selected-cover p { font-size: 12px; color: var(--text-muted); margin-top: 6px; }
+
+ /* Pixel Mango 品牌视觉层：只覆盖样式，不改变现有交互结构 */
+ :root { --pixel-mango:#f4b83f;--pixel-mango-deep:#c88718;--pixel-leaf:#4f8a55;--pixel-ink:#111827;--pixel-outline:2px;--pixel-shadow:4px 4px 0 var(--pixel-ink);--pixel-input-border:#dcd3c1;--pixel-input-focus-shadow:#f6dda1; }
+ [data-theme="dark"] { --bg-body:#0b101a;--sidebar-bg:#111827;--gold:#f4b83f;--gold-dim:rgba(244,184,63,.15);--gold-gradient:linear-gradient(135deg,#f4b83f,#dda12c); }
+ [data-theme="light"] { --gold:#c88718;--gold-dim:rgba(200,135,24,.13);--gold-gradient:linear-gradient(135deg,#f4b83f,#dda12c);--sidebar-bg:rgba(255,255,255,.96); }
+ .brand-icon { width:52px;height:52px;padding:0;background:transparent;border-radius:0;filter:drop-shadow(4px 4px 0 #374151); }
+ .brand-icon img { display:block;width:52px;height:52px;image-rendering:pixelated; }
+ .brand-text h2,#auth-title,.panel-header h2 { font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif;letter-spacing:0; }
+ .brand-text h2 { font-size:19px;font-weight:800; }
+ .brand-text .sub,.panel-header .en-sub { font-family:inherit;font-weight:600;color:var(--pixel-mango-deep)!important; }
+ .brand-text .sub { letter-spacing:2px; }
+ .auth-card::before { content:'';display:block;width:58px;height:58px;margin:0 auto 18px;background:url('assets/brand/pixel-mango-logo.svg') center/contain no-repeat;filter:drop-shadow(4px 4px 0 rgba(17,24,39,.28)); }
+ #auth-title,#auth-subtitle { text-align:center; }
+ .auth-card { border:2px solid var(--pixel-ink);border-radius:8px;box-shadow:8px 8px 0 var(--pixel-ink); }
+ [data-theme="dark"] .auth-card { border-color:#050910;box-shadow:8px 8px 0 #050910; }
+ .sidebar { border-right:2px solid var(--gold); }
+ .nav-item { position:relative;border-radius:8px; }
+ .nav-item.active { box-shadow:inset 4px 0 0 var(--gold); }
+ .nav-item.active::after { content:'';position:absolute;right:8px;top:8px;width:8px;height:8px;background:var(--gold);clip-path:polygon(0 0,100% 0,100% 100%,50% 100%,50% 50%,0 50%); }
+ .user-avatar { border-radius:2px;background:var(--gold);box-shadow:3px 3px 0 rgba(17,24,39,.45);font-family:inherit;font-weight:900; }
+ .btn { border-radius:4px;transition:transform .12s ease,box-shadow .12s ease,background .2s ease,color .2s ease; }
+ .btn-primary { border:var(--pixel-outline) solid var(--pixel-ink);background:var(--pixel-mango);color:var(--pixel-ink);box-shadow:var(--pixel-shadow); }
+ .btn-primary:hover { transform:translate(2px,2px);box-shadow:2px 2px 0 var(--pixel-ink);background:#f6c65e; }
+ .btn-primary:active { transform:translate(4px,4px);box-shadow:none; }
+ [data-theme="dark"] .btn-primary { border-color:#050910;box-shadow:4px 4px 0 #050910; }
+ [data-theme="dark"] .btn-primary:hover { color:var(--pixel-ink); }
+ .btn:not(.btn-primary):not(.btn-ghost) { border:var(--pixel-outline) solid var(--pixel-ink);background:var(--pixel-leaf);color:#fff;box-shadow:var(--pixel-shadow);font-weight:700; }
+ .btn:not(.btn-primary):not(.btn-ghost):hover { transform:translate(2px,2px);box-shadow:2px 2px 0 var(--pixel-ink);background:var(--pixel-leaf);color:#fff; }
+ .btn:not(.btn-primary):not(.btn-ghost):active { transform:translate(4px,4px);box-shadow:none;color:#fff; }
+ .btn-primary:hover,.btn-primary:active { color:var(--pixel-ink); }
+ .btn-ghost:hover { color:var(--text-secondary); }
+ .style-card { position:relative;border-radius:8px; }
+ .style-option input:checked + .style-card { border:var(--pixel-outline) solid var(--gold);background:var(--gold-dim);box-shadow:4px 4px 0 var(--gold);transform:translate(-2px,-2px); }
+ .style-option input:checked + .style-card::after { content:'■';position:absolute;right:7px;top:4px;color:var(--gold);font-size:10px; }
+ .loading::after { content:'';display:inline-block;width:7px;height:7px;margin-left:12px;border:0;border-radius:0;background:var(--gold);box-shadow:12px 0 0 var(--gold),24px 0 0 var(--gold);animation:pixelMangoLoading 1s steps(1,end) infinite;vertical-align:middle; }
+ @keyframes pixelMangoLoading { 0%{opacity:1;box-shadow:12px 0 0 rgba(243,184,63,.25),24px 0 0 rgba(243,184,63,.25)}33%{box-shadow:12px 0 0 var(--gold),24px 0 0 rgba(243,184,63,.25)}66%{box-shadow:12px 0 0 var(--gold),24px 0 0 var(--gold)} }
+ .insight-progress-track { height:9px;border-radius:0;background:repeating-linear-gradient(90deg,var(--border) 0 14px,transparent 14px 18px); }
+ .insight-progress-bar { border-radius:0;background:repeating-linear-gradient(90deg,var(--gold) 0 14px,transparent 14px 18px); }
+ .khazix-loader-dot { width:8px;height:8px;border-radius:0;animation:pixelMangoDot 1s steps(2,end) infinite; }
+ @keyframes pixelMangoDot { 0%,100%{opacity:.25;transform:none}50%{opacity:1;transform:translateY(-3px)} }
+ .message-success { position:relative;border:var(--pixel-outline) solid var(--pixel-leaf);border-radius:8px;box-shadow:4px 4px 0 var(--pixel-leaf);padding-left:42px; }
+ .message-success::before { content:'✓';position:absolute;left:13px;top:50%;width:18px;height:18px;display:grid;place-items:center;transform:translateY(-50%);background:var(--pixel-leaf);color:#fff;font:bold 13px/1 monospace; }
+ .message-error { position:relative;border:var(--pixel-outline) solid #d6534d;border-radius:8px;box-shadow:4px 4px 0 #d6534d;padding-left:42px; }
+ .message-error::before { content:'×';position:absolute;left:13px;top:50%;width:18px;height:18px;display:grid;place-items:center;transform:translateY(-50%);background:#d6534d;color:#fff;font:bold 15px/1 monospace; }
+ .message-warning { position:relative;border:var(--pixel-outline) solid var(--pixel-mango);border-radius:8px;box-shadow:4px 4px 0 var(--pixel-mango);padding-left:42px; }
+ .message-warning::before { content:'!';position:absolute;left:13px;top:50%;width:18px;height:18px;display:grid;place-items:center;transform:translateY(-50%);background:var(--pixel-mango);color:var(--pixel-ink);font:bold 14px/1 monospace; }
+ .message:not(.message-error):not(.message-success) { border-radius:8px;border:1px dashed var(--border); }
+ .creation-list:empty::after,.material-grid:empty::after { content:'□ 这里还是空的';display:block;padding:24px;color:var(--text-muted);font-family:inherit;text-align:center;border:2px dashed var(--border);border-radius:8px; }
+ .account-balance { justify-content:flex-start;border-radius:8px;border:var(--pixel-outline) solid var(--pixel-ink);box-shadow:var(--pixel-shadow); }
+ .account-balance strong { font-family:inherit;color:var(--pixel-mango)!important; }
+ [data-theme="light"] .account-balance strong { color:var(--pixel-mango-deep)!important; }
+ .redeem-icon { background:var(--pixel-mango)!important; }
+ [data-theme="dark"] .event-info-block,[data-theme="dark"] .event-info-block p,[data-theme="dark"] .event-info-block strong { color:#fff!important; }
+ .account-balance::before { display:none;content:none; }
+ .account-balance #account-buy-toggle { margin-left:auto; }
+ .panel { border:var(--pixel-outline) solid var(--pixel-ink);border-radius:0;box-shadow:var(--pixel-shadow); }
+ .result-box,.settings-group,.creation-card,.format-image-option,.material-toolbar,.format-material-dialog,.account-card,.credit-product,.password-form,.redeem-card,.insight-progress,.trending-card-list,.admin-metric,.selected-cover,.material-item { border:var(--pixel-outline) solid var(--pixel-ink);border-radius:8px;box-shadow:var(--pixel-shadow); }
+ input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),textarea,select,.code-input { border:var(--pixel-outline) solid var(--pixel-input-border)!important;border-radius:0!important;box-shadow:none!important; }
+ input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus,textarea:focus,select:focus,.code-input:focus { border-color:var(--pixel-mango)!important;outline:none;box-shadow:4px 4px 0 var(--pixel-input-focus-shadow)!important; }
+ [data-theme="dark"] .panel,[data-theme="dark"] .result-box,[data-theme="dark"] .settings-group,[data-theme="dark"] .creation-card,[data-theme="dark"] .format-image-option,[data-theme="dark"] .material-toolbar,[data-theme="dark"] .format-material-dialog,[data-theme="dark"] .account-card,[data-theme="dark"] .credit-product,[data-theme="dark"] .password-form,[data-theme="dark"] .redeem-card,[data-theme="dark"] .insight-progress,[data-theme="dark"] .trending-card-list { border-color:#050910!important;box-shadow:4px 4px 0 #050910!important; }
+ [data-theme="dark"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),[data-theme="dark"] textarea,[data-theme="dark"] select,[data-theme="dark"] .code-input { border-color:#42506a!important;box-shadow:none!important; }
+ [data-theme="dark"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus,[data-theme="dark"] textarea:focus,[data-theme="dark"] select:focus,[data-theme="dark"] .code-input:focus { border-color:var(--pixel-mango)!important;box-shadow:4px 4px 0 var(--pixel-input-focus-shadow)!important; }
+ /* 热点结果：整体像素外框，内部保持清爽列表 */
+ .trending-card-list { overflow:hidden;background:var(--bg-card); }
+ .trending-card { border:0!important;border-bottom:1px solid var(--border)!important;border-radius:0!important;box-shadow:none!important;transition:background .16s ease,box-shadow .16s ease; }
+ .trending-card:last-child { border-bottom:0!important; }
+ .trending-card:hover { border-color:var(--border)!important;background:var(--gold-dim);box-shadow:inset 4px 0 0 var(--pixel-mango)!important;transform:none; }
+ .trending-card:hover .trending-card-title { color:var(--text-primary); }
+ .trending-card-actions { opacity:.58;transition:opacity .16s ease; }
+ .trending-card:hover .trending-card-actions,.trending-card:focus-within .trending-card-actions { opacity:1; }
+ .trending-card:has(.trending-select-check:checked) { background:var(--gold-dim);box-shadow:inset 4px 0 0 var(--pixel-mango)!important; }
+ .trending-card-rank { width:28px!important;height:28px!important;display:grid!important;place-items:center!important;background:var(--bg-input)!important;border:2px solid var(--border);color:var(--text-muted);font:800 12px/1 Consolas,monospace; }
+ .trending-card-rank.rank-1 { background:#d6534d!important;border-color:#d6534d;color:#fff; }
+ .trending-card-rank.rank-2 { background:var(--pixel-mango)!important;border-color:var(--pixel-mango);color:var(--pixel-ink); }
+ .trending-card-rank.rank-3 { background:var(--pixel-leaf)!important;border-color:var(--pixel-leaf);color:#fff; }
+ .trending-card-meta { font-size:11px; }
+ .trending-card-score { font-size:17px; }
+ .trending-card-score small { font-size:10px; }
+ .trending-summary-toggle { padding:3px 0;border:0!important;background:transparent!important;color:var(--gold)!important;box-shadow:none!important;font-size:11px; }
+ .trending-summary-toggle:hover { color:var(--gold)!important;text-decoration:underline;transform:none!important; }
+ /* 来源筛选：小型像素标签 */
+ .trending-source-filter label { position:relative;border:2px solid var(--border);border-radius:4px;background:var(--bg-input);box-shadow:none;transition:background .15s ease,border-color .15s ease,color .15s ease; }
+ .trending-source-filter label:hover { border-color:var(--pixel-leaf);color:var(--pixel-leaf); }
+ .trending-source-filter label:has(input:checked) { border-color:var(--pixel-leaf);background:var(--pixel-leaf);color:#fff;box-shadow:3px 3px 0 var(--pixel-ink); }
+ .trending-source-filter input { position:absolute;opacity:0;pointer-events:none; }
+ /* 页签：短像素横线，不使用圆润滑块 */
+ .trending-mode-btn::after { left:0;right:auto;bottom:-2px;width:0;height:4px;border-radius:0;background:var(--pixel-mango);transition:width .18s ease; }
+ .trending-mode-btn.active::after { left:0;right:auto;width:28px; }
+ .trending-mode-btn.active::before { content:'';position:absolute;left:32px;bottom:-2px;width:4px;height:4px;background:var(--pixel-mango); }
+ @media(max-width:768px){.trending-card-actions{opacity:1}.trending-card-rank{width:24px!important;height:24px!important}.trending-source-filter label{padding:7px 9px}}
+ /* 弹窗关闭：统一方形像素按钮 */
+ .account-close,.format-material-dialog-head > button:last-child { width:36px;height:36px;min-width:36px;padding:0!important;display:grid;place-items:center;border:2px solid var(--pixel-ink)!important;border-radius:0!important;background:var(--pixel-mango)!important;color:var(--pixel-ink)!important;box-shadow:3px 3px 0 var(--pixel-ink)!important;font-size:18px;line-height:1; }
+ .format-material-dialog-head > button:last-child { font-size:0; }
+ .format-material-dialog-head > button:last-child::before { content:'×';font-size:20px;line-height:1; }
+ .account-close:hover,.format-material-dialog-head > button:last-child:hover { transform:translate(2px,2px);box-shadow:1px 1px 0 var(--pixel-ink)!important;color:var(--pixel-ink)!important; }
+ /* 移动端：减少阴影占位，主操作优先，结果操作横向滚动 */
+ @media(max-width:768px){
+  .panel{box-shadow:none!important;margin-right:0}
+  .panel > .btn-primary{display:block;width:100%;margin-right:0}
+  .result-header{align-items:flex-start;gap:10px}
+  .result-header > div:last-child,.image-actions,.format-result-actions{max-width:100%;overflow-x:auto;overflow-y:hidden;flex-wrap:nowrap!important;padding:2px 3px 7px;scrollbar-width:thin}
+  .result-header > div:last-child .btn,.image-actions .btn,.format-result-actions .btn{flex:0 0 auto;white-space:nowrap}
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),textarea,select,.code-input{box-shadow:none!important}
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus,textarea:focus,select:focus,.code-input:focus{box-shadow:3px 3px 0 var(--pixel-input-focus-shadow)!important}
+  [data-theme="dark"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),[data-theme="dark"] textarea,[data-theme="dark"] select,[data-theme="dark"] .code-input{box-shadow:none!important}
+  [data-theme="dark"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus,[data-theme="dark"] textarea:focus,[data-theme="dark"] select:focus,[data-theme="dark"] .code-input:focus{border-color:var(--pixel-mango)!important;box-shadow:3px 3px 0 var(--pixel-input-focus-shadow)!important}
+ }
+ @media(max-width:768px){.brand-icon,.brand-icon img{width:46px;height:46px}.sidebar{border-right:2px solid var(--gold);padding-left:8px;padding-right:8px}.sidebar-brand{gap:7px}.sidebar-nav{gap:3px}.nav-item{padding-left:10px;padding-right:10px}.nav-item.active::after{right:5px;top:5px;width:7px;height:7px}.btn-primary{box-shadow:3px 3px 0 var(--pixel-ink)}}
  </style>
 </head>
 <body>
-<div id="auth-overlay" class="auth-overlay"><div id="auth-card" class="auth-card"><h2 id="auth-title" style="margin-bottom:6px">登录运营助手</h2><p id="auth-subtitle" style="color:var(--text-secondary);margin-bottom:20px">配置将按用户独立加密保存</p><div class="form-group"><label>用户名</label><input id="auth-username" autocomplete="username"></div><div class="form-group"><label>密码</label><input id="auth-password" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter'&&!registrationMode)login()"></div><div id="auth-register-fields" class="auth-register-fields hidden"><div class="form-group"><label>邮箱</label><div class="auth-email-row"><input id="auth-email" type="email" autocomplete="email" placeholder="用于接收注册验证码"><button id="send-email-code-btn" type="button" class="btn btn-sm" onclick="sendRegistrationEmailCode()">发送验证码</button></div></div><div class="form-group"><label>邮箱验证码</label><input id="auth-email-code" inputmode="numeric" maxlength="6" placeholder="6位验证码"></div><div class="form-group"><label>手机号</label><input id="auth-phone" type="tel" autocomplete="tel" maxlength="11" placeholder="中国大陆手机号"></div></div><div id="auth-login-actions" style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn btn-primary" onclick="login()">登录</button><button class="btn" onclick="showRegistrationForm()">注册</button><button class="btn btn-ghost" onclick="enterGuestMode()">免费试用</button></div><div id="auth-register-actions" class="hidden" style="gap:10px;flex-wrap:wrap"><button class="btn btn-primary" onclick="register()">创建账户</button><button class="btn" onclick="hideRegistrationForm()">返回登录</button></div><div class="auth-help">忘记密码？<button type="button" onclick="showForgotPasswordHelp()">查看处理方式</button></div><p style="margin-top:12px;color:var(--text-muted);font-size:12px">访客获得 10 个体验积分；每台设备仅首次注册可获 200 积分。</p><div id="auth-status" class="auth-status" style="margin-top:12px;color:#e0746a"></div></div></div>
+<div id="auth-overlay" class="auth-overlay"><div id="auth-card" class="auth-card"><h2 id="auth-title" style="margin-bottom:6px">登录像素芒果</h2><p id="auth-subtitle" style="color:var(--text-secondary);margin-bottom:20px">配置将按用户独立加密保存</p><div class="form-group"><label>用户名</label><input id="auth-username" autocomplete="username"></div><div class="form-group"><label>密码</label><input id="auth-password" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter'&&!registrationMode)login()"></div><div id="auth-register-fields" class="auth-register-fields hidden"><div class="form-group"><label>邮箱</label><div class="auth-email-row"><input id="auth-email" type="email" autocomplete="email" placeholder="用于接收注册验证码"><button id="send-email-code-btn" type="button" class="btn btn-sm" onclick="sendRegistrationEmailCode()">发送验证码</button></div></div><div class="form-group"><label>邮箱验证码</label><input id="auth-email-code" inputmode="numeric" maxlength="6" placeholder="6位验证码"></div><div class="form-group"><label>手机号</label><input id="auth-phone" type="tel" autocomplete="tel" maxlength="11" placeholder="中国大陆手机号"></div></div><div id="auth-login-actions" style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn btn-primary" onclick="login()">登录</button><button class="btn" onclick="showRegistrationForm()">注册</button><button class="btn btn-ghost" onclick="enterGuestMode()">免费试用</button></div><div id="auth-register-actions" class="hidden" style="gap:10px;flex-wrap:wrap"><button class="btn btn-primary" onclick="register()">创建账户</button><button class="btn" onclick="hideRegistrationForm()">返回登录</button></div><div class="auth-help">忘记密码？<button type="button" onclick="showForgotPasswordHelp()">查看处理方式</button></div><p style="margin-top:12px;color:var(--text-muted);font-size:12px">访客获得 10 个体验积分；每台设备仅首次注册可获 200 积分。</p><div id="auth-status" class="auth-status" style="margin-top:12px;color:#e0746a"></div></div></div>
 
 <div id="account-overlay" class="account-overlay" onclick="if(event.target===this)closeAccountPanel()"><div class="account-card">
  <div class="account-head"><div><h2 id="account-name">账户</h2><p id="account-type" style="color:var(--text-muted);font-size:12px;margin-top:4px"></p></div><button class="account-close" onclick="closeAccountPanel()" aria-label="关闭">×</button></div>
@@ -365,8 +473,8 @@
 <button type="button" class="mobile-menu-btn" onclick="toggleMobileSidebar()" aria-label="打开导航"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><div id="mobile-sidebar-backdrop" class="mobile-sidebar-backdrop" onclick="closeMobileSidebar()"></div>
 <aside class="sidebar">
  <div class="sidebar-brand">
- <div class="brand-icon"><svg viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></div>
- <div class="brand-text"><h2>运营助手</h2><div class="sub">AI Studio</div></div>
+ <div class="brand-icon"><img src="assets/brand/pixel-mango-logo.svg" alt="Pixel Mango 像素芒果"></div>
+ <div class="brand-text"><h2>像素芒果</h2><div class="sub">PIXEL MANGO</div></div>
  </div>
  <nav class="sidebar-nav">
  <div class="nav-item active" data-tab="trending"><svg viewBox="0 0 24 24"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg><span>热点追踪</span></div>
@@ -409,8 +517,9 @@
 
 <section id="write-panel" class="panel">
  <div class="panel-header"><div class="title-group"><h2>AI 写作</h2><span class="en-sub">Write · Generate</span></div><p>输入主题，AI 为你生成文章</p></div>
- <div class="form-group"><label>文章类型</label><select id="article-type" onchange="toggleArticleType()"><option value="topic_gen">选题生成</option><option value="opinion">通用模板</option><option value="opinion_khazix">观点评论</option><option value="event">活动发布</option></select></div>
+ <div class="form-group"><label>文章类型</label><select id="article-type" onchange="toggleArticleType()"><option value="topic_gen">选题生成</option><option value="title_gen">标题生成</option><option value="opinion">通用模板</option><option value="opinion_khazix">观点评论</option><option value="event">活动发布</option></select></div>
  <div class="form-group" id="article-topic-group"><label id="article-topic-label">文章主题</label><input type="text" id="article-topic" placeholder="例如：AI 技术发展趋势"></div>
+ <div class="form-group hidden" id="title-content-group"><label>文章内容</label><textarea id="title-content" rows="8" placeholder="粘贴需要生成标题的文章内容…"></textarea></div>
  <div class="form-group" id="article-reference-group"><label>参考资料 <span style="color:var(--text-muted);font-weight:400">（选填）</span></label><textarea id="article-reference" rows="4" placeholder="可粘贴摘要、事实、数据和来源链接，AI 将以此作为写作参考"></textarea></div>
 
  <!-- 卡兹克风格写作面板 -->
@@ -437,7 +546,7 @@
  </div>
  </div>
  <div id="khazix-result" class="result-box" style="display:none;">
- <div class="result-header"><h3>生成结果</h3><div style="display:flex;gap:8px;"><button class="btn btn-sm btn-primary" onclick="useWritingForFormat('khazix')">用作排版</button><button class="btn btn-sm btn-ghost" onclick="favoriteLatestCreation('writing')">收藏</button><button class="btn btn-sm btn-ghost" onclick="copyKhazixArticle()">复制</button></div></div>
+ <div class="result-header"><h3>生成结果</h3><div style="display:flex;gap:8px;"><button class="btn btn-sm btn-primary" onclick="useWritingForRevise('khazix')">用作改写</button><button class="btn btn-sm btn-primary" onclick="useWritingForFormat('khazix')">用作排版</button><button class="btn btn-sm btn-ghost" onclick="favoriteLatestCreation('writing')">收藏</button><button class="btn btn-sm btn-ghost" onclick="copyKhazixArticle()">复制</button></div></div>
  <div id="khazix-article" style="color:var(--text-primary);max-height:400px;overflow-y:auto;margin-bottom:15px;line-height:1.8;"></div>
  <div style="display:flex;gap:10px;flex-wrap:wrap;">
  <button id="khazix-review-btn" class="btn btn-sm btn-primary" onclick="khazixReview()">跑质检</button>
@@ -494,7 +603,7 @@
  </div>
 
  <button class="btn btn-primary" id="generate-btn" onclick="generateArticle()" style="display:inline-block;">生成文章</button>
- <div id="article-result" class="result-box hidden"><div class="result-header"><h3>生成结果 <span id="word-count" style="font-size:12px;font-weight:normal;color:var(--text-muted);"></span></h3><div style="display:flex;gap:8px"><button class="btn btn-sm btn-primary" onclick="useWritingForFormat('article')">用作排版</button><button class="btn btn-sm btn-ghost" onclick="favoriteLatestCreation('writing')">收藏</button><button class="btn btn-sm btn-ghost" onclick="copyArticle()">复制</button></div></div><div id="article-content" class="result-content"></div></div>
+ <div id="article-result" class="result-box hidden"><div class="result-header"><h3>生成结果 <span id="word-count" style="font-size:12px;font-weight:normal;color:var(--text-muted);"></span></h3><div style="display:flex;gap:8px"><button class="btn btn-sm btn-primary" onclick="useWritingForRevise('article')">用作改写</button><button class="btn btn-sm btn-primary" onclick="useWritingForFormat('article')">用作排版</button><button class="btn btn-sm btn-ghost" onclick="favoriteLatestCreation('writing')">收藏</button><button class="btn btn-sm btn-ghost" onclick="copyArticle()">复制</button></div></div><div id="article-content" class="result-content"></div></div>
 </section>
 
 <section id="revise-panel" class="panel">
@@ -511,7 +620,8 @@
 
 <section id="format-panel" class="panel">
  <div class="panel-header"><div class="title-group"><h2>排版助手</h2><span class="en-sub">Format · Style</span></div><p>选择排版风格，一键生成 HTML</p></div>
- <div class="form-group"><label>输入文本</label><textarea id="format-input" rows="5" placeholder="请输入需要排版的文本…"></textarea></div>
+ <div class="form-group"><div style="display:flex;align-items:center;justify-content:space-between;gap:12px"><label>输入文本</label><button type="button" class="btn btn-sm btn-ghost" onclick="clearFormatInput()">清除</button></div><textarea id="format-input" rows="5" placeholder="请输入需要排版的文本…"></textarea></div>
+ <input id="format-local-upload" class="hidden" type="file" accept="image/jpeg,image/png,image/gif" onchange="uploadLocalFormatImage(event)">
  <div class="form-group"><label>排版模板</label>
  <div class="style-options format-template-options">
  <label class="style-option"><input type="radio" name="format-template" value="general" checked onchange="updateFormatTemplateUI()" /><div class="style-card"><div class="style-preview general-template-preview"></div><span>通用排版</span><small>文章 · 观点 · 资讯</small></div></label>

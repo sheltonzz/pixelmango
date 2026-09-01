@@ -116,6 +116,10 @@ function smtpTransport(){
  if(!host||!user||!pass)throw new Error('邮箱验证服务尚未配置，请联系开发者');
  return nodemailer.createTransport({host,port:Number(process.env.SMTP_PORT)||465,secure:String(process.env.SMTP_SECURE||'true').toLowerCase()!=='false',auth:{user,pass}});
 }
+function renderEmailTemplate(fileName, values) {
+ const template=fs.readFileSync(path.join(__dirname,'templates',fileName),'utf8');
+ return Object.entries(values).reduce((content,[key,value])=>content.replaceAll(`{{${key}}}`,String(value)),template);
+}
 app.post('/api/auth/email-code',express.json(),async(req,res)=>{
  try{
   const email=normalizeEmail(req.body?.email);
@@ -125,7 +129,8 @@ app.post('/api/auth/email-code',express.json(),async(req,res)=>{
   const throttleKey=`${registrationIpHash(req)}:${email}`,last=verificationThrottle.get(throttleKey)||0;
   if(Date.now()-last<60000)return res.status(429).json({success:false,error:'验证码发送过于频繁，请稍后再试'});
   const code=String(crypto.randomInt(100000,1000000)),codeHash=securityHash(`${email}:${code}`),expiresAt=new Date(Date.now()+10*60000).toISOString();
-  await smtpTransport().sendMail({from:process.env.SMTP_FROM||process.env.SMTP_USER,to:email,subject:'运营助手注册验证码',text:`你的注册验证码是：${code}\n\n验证码10分钟内有效，请勿转发给他人。`,html:`<div style="font-family:Arial,sans-serif;line-height:1.8"><h2>运营助手邮箱验证</h2><p>你的注册验证码是：</p><p style="font-size:28px;font-weight:700;letter-spacing:6px">${code}</p><p>验证码10分钟内有效，请勿转发给他人。</p></div>`});
+  const mailValues={code,expiresMinutes:10};
+  await smtpTransport().sendMail({from:process.env.SMTP_FROM||process.env.SMTP_USER,to:email,subject:'像素芒果注册验证码',text:renderEmailTemplate('verification-email.txt',mailValues),html:renderEmailTemplate('verification-email.html',mailValues)});
   billing.createEmailVerification(email,codeHash,expiresAt);verificationThrottle.set(throttleKey,Date.now());registrationDevice(req,res);
   res.json({success:true,message:'验证码已发送'});
  }catch(error){console.error('邮箱验证码发送失败:',error);res.status(500).json({success:false,error:error.message||'验证码发送失败'});}
@@ -436,7 +441,7 @@ function generateEventHtml(data, eventInfo = {}) {
   ['活动时间', formatEventRange(eventInfo.time)], ['活动地点', eventInfo.location], ['活动费用', eventInfo.price || '免费'], ['面向人群', eventInfo.target || '不限']
  ].filter(([, value]) => value);
  html += heading('活动信息');
- html += `<section style="margin:0 20px 28px;text-align:center;">`;
+ html += `<section class="event-info-block" style="margin:0 20px 28px;text-align:center;">`;
  info.forEach(([label, value]) => {
   html += `<p style="margin:8px 0;color:#555;font-size:15px;line-height:1.8;text-align:center;"><strong style="color:#333;font-weight:650;">${clean(label)}｜</strong>${clean(value)}</p>`;
  });
@@ -824,6 +829,14 @@ app.post('/api/ai/write', async (req, res) => {
  return res.send(JSON.stringify({ success: false, error: '选题生成模板读取失败' }));
  }
  prompt = `${promptTemplate}\n\n## 本次用户提供的主题或 brief\n${topic}\n\n请严格按照以上要求生成 3-4 个明显不同的公众号选题方向，只返回模板规定的合法 JSON，不要 Markdown，不要先写文章，也不要替用户做选择。`;
+ } else if (type === 'title_gen') {
+ const promptFile = path.join(__dirname, '../skills/writing/title-prompts.md');
+ try {
+  prompt = fs.readFileSync(promptFile, 'utf8').replace(/\{\{content\}\}/g, topic);
+ } catch (e) {
+  console.error('读取标题生成 prompt 文件失败:', e);
+  return res.send(JSON.stringify({ success: false, error: '标题生成模板读取失败' }));
+ }
  } else if (type === 'event_highlights' && eventInfo) {
  const promptFile = path.join(__dirname, '../skills/event-notice/highlights-prompt.md');
  let promptTemplate = '';
@@ -914,6 +927,20 @@ app.post('/api/ai/write', async (req, res) => {
  } catch (e) {
  console.error('解析选题 JSON 失败:', e);
  return res.send(JSON.stringify({ success: false, error: '选题结果格式不正确，请重新生成' }));
+ }
+ }
+
+ if (type === 'title_gen') {
+ try {
+  const jsonText=extractFirstJsonObject(content);
+  if(!jsonText)throw new Error('模型未返回 JSON');
+  const parsed=JSON.parse(jsonText);
+  const titles=(Array.isArray(parsed?.titles)?parsed.titles:[]).map(value=>String(value||'').trim()).filter(Boolean).slice(0,3);
+  if(titles.length!==3)throw new Error('模型未返回 3 个标题');
+  return res.send(JSON.stringify({success:true,data:{titles}}));
+ } catch(e) {
+  console.error('解析标题生成结果失败:',e);
+  return res.send(JSON.stringify({success:false,error:'标题结果格式不正确，请重新生成'}));
  }
  }
 
