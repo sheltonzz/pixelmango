@@ -32,8 +32,14 @@ async function authRequest(path, body) {
  return data;
 }
 async function initializeAccountSession(){document.getElementById('auth-overlay').style.display='none';await loadAccountSummary(false);applyAccountMode();if(!currentAccount?.user?.isGuest)await loadSettings();await loadLatestCreations();if(!currentAccount?.user?.isGuest)await loadMaterials(true);}
-async function login() { try { await authRequest('/auth/login', { username:document.getElementById('auth-username').value.trim(), password:document.getElementById('auth-password').value }); await initializeAccountSession(); } catch(e) { document.getElementById('auth-status').textContent=e.message; } }
-async function register() { try { const data=await authRequest('/auth/register', { username:document.getElementById('auth-username').value.trim(), password:document.getElementById('auth-password').value }); if(data.autoLogin){await initializeAccountSession();return;} document.getElementById('auth-status').style.color='#65c18c';document.getElementById('auth-status').textContent='注册成功，请登录'; } catch(e) { document.getElementById('auth-status').textContent=e.message; } }
+function showAuthError(message){const status=document.getElementById('auth-status');status.textContent=message;status.classList.remove('shake');void status.offsetWidth;status.classList.add('shake');}
+async function login() { try { await authRequest('/auth/login', { username:document.getElementById('auth-username').value.trim(), password:document.getElementById('auth-password').value }); await initializeAccountSession(); } catch(e) { showAuthError(e.message); } }
+function showForgotPasswordHelp(){showAuthError('请联系开发者重置密码，获得临时密码后登录并立即修改。');}
+let registrationMode=false,emailCodeCountdown=null;
+function showRegistrationForm(){registrationMode=true;document.getElementById('auth-card').classList.add('registering');document.getElementById('auth-title').textContent='注册正式账户';document.getElementById('auth-subtitle').textContent='完成邮箱验证后创建账户';document.getElementById('auth-register-fields').classList.remove('hidden');document.getElementById('auth-login-actions').classList.add('hidden');document.getElementById('auth-register-actions').classList.remove('hidden');document.getElementById('auth-register-actions').style.display='flex';document.getElementById('auth-status').textContent='';}
+function hideRegistrationForm(){registrationMode=false;document.getElementById('auth-card').classList.remove('registering');document.getElementById('auth-title').textContent='登录运营助手';document.getElementById('auth-subtitle').textContent='配置将按用户独立加密保存';document.getElementById('auth-register-fields').classList.add('hidden');document.getElementById('auth-login-actions').classList.remove('hidden');document.getElementById('auth-register-actions').classList.add('hidden');document.getElementById('auth-register-actions').style.display='none';document.getElementById('auth-status').textContent='';}
+async function sendRegistrationEmailCode(){const email=document.getElementById('auth-email').value.trim(),button=document.getElementById('send-email-code-btn');if(!email){showAuthError('请先输入邮箱');return;}try{button.disabled=true;const data=await authRequest('/auth/email-code',{email});document.getElementById('auth-status').style.color='#65c18c';document.getElementById('auth-status').textContent=data.message||'验证码已发送';let seconds=60;clearInterval(emailCodeCountdown);button.textContent=`${seconds}秒后重发`;emailCodeCountdown=setInterval(()=>{seconds-=1;if(seconds<=0){clearInterval(emailCodeCountdown);button.disabled=false;button.textContent='发送验证码';}else button.textContent=`${seconds}秒后重发`;},1000);}catch(error){button.disabled=false;button.textContent='发送验证码';showAuthError(error.message);}}
+async function register() { try { const data=await authRequest('/auth/register', { username:document.getElementById('auth-username').value.trim(), password:document.getElementById('auth-password').value,email:document.getElementById('auth-email').value.trim(),emailCode:document.getElementById('auth-email-code').value.trim(),phone:document.getElementById('auth-phone').value.trim() }); if(data.autoLogin){if(!data.registrationBonusGranted)alert(data.message);await initializeAccountSession();return;} document.getElementById('auth-status').style.color='#65c18c';document.getElementById('auth-status').textContent=data.message||'注册成功，请登录'; } catch(e) { showAuthError(e.message); } }
 async function enterGuestMode(){try{await authRequest('/auth/guest');await initializeAccountSession();}catch(e){document.getElementById('auth-status').textContent=e.message;}}
 async function logout() { await authRequest('/auth/logout'); location.reload(); }
 async function checkAuth() { try { const r=await apiFetch(API_BASE+'/auth/me'); if (!r.ok) throw new Error(); await initializeAccountSession(); } catch { document.getElementById('auth-overlay').style.display='flex'; } }
@@ -82,39 +88,50 @@ async function loadAdminDashboard(){
   document.getElementById('admin-daily').innerHTML=chart.map((item,index)=>`<div class="admin-bar-item"><div class="admin-bar" style="height:${item.calls?Math.max(5,Math.round(item.calls/max*100)):2}%" title="${item.calls} 次"></div><b>${item.calls}</b><span>${days===90?'周'+(index+1):escapeHtml(item.date.slice(5))}</span></div>`).join('');
   const activeRegistered=Number(audience.activeRegistered)||0,activeGuests=Number(audience.activeGuests)||0,audienceMax=Math.max(1,activeRegistered,activeGuests,Number(audience.newRegistered)||0,Number(audience.newGuests)||0);
   document.getElementById('admin-audience').innerHTML=[['正式活跃',activeRegistered],['访客活跃',activeGuests],['新增正式',Number(audience.newRegistered)||0],['新增访客',Number(audience.newGuests)||0]].map(([label,value])=>`<div class="admin-funnel-row"><span>${label}</span><div class="admin-funnel-track"><div class="admin-funnel-fill" style="width:${Math.max(value?8:0,Math.round(value/audienceMax*100))}%"></div></div><b>${value}</b></div>`).join('');
-  const labels={ai_writing:'AI写作',format:'排版助手',revise:'风格改写',trending_report:'热点报告',trending_insight:'热点洞察',image_generation:'AI生图',poster_generation:'海报生成',khazix_writing:'观点评论'};
+  const labels={ai_writing:'AI写作',format:'排版助手',revise:'风格改写',trending_report:'热点报告',trending_insight:'热点洞察',trending_search:'关键词搜索',image_generation:'AI生图',image_prompt:'生图提示词',poster_generation:'海报生成',poster_plan:'海报方案',khazix_writing:'观点评论'};
   document.getElementById('admin-feature-rows').innerHTML=(data.features||[]).map(item=>{const calls=Number(item.calls)||0,rate=calls?Math.round((Number(item.successful)||0)/calls*100):0;return `<tr><td>${escapeHtml(labels[item.feature]||item.feature||'其他')}</td><td>${calls}</td><td>${Number(item.users)||0}</td><td><span class="admin-status ${rate>=90?'ok':'warn'}">${rate}%</span></td><td>${Number(item.credits)||0}</td></tr>`;}).join('')||'<tr><td colspan="5">暂无使用记录</td></tr>';
   document.getElementById('admin-recent-rows').innerHTML=(data.recent||[]).map(item=>`<tr><td>${escapeHtml(item.username||'-')}</td><td>${item.isGuest?'访客':'正式'}</td><td>${Number(item.calls)||0}</td><td>${Number(item.credits)||0}</td><td>${Number(item.balance)||0}</td><td>${item.lastActive?new Date(item.lastActive).toLocaleString('zh-CN'):'-'}</td></tr>`).join('')||'<tr><td colspan="6">暂无活跃用户</td></tr>';
-  content.classList.remove('hidden');loading.style.display='none';
+  content.classList.remove('hidden');loading.style.display='none';await loadAdminUsers(adminUsersPage);
  }catch(error){loading.style.display='block';loading.textContent=error.message;}
 }
 window.loadAdminDashboard=loadAdminDashboard;
+let adminUsersPage=1;
+async function loadAdminUsers(page=1){
+ if(!currentAccount?.user?.isAdmin)return;const query=document.getElementById('admin-user-search')?.value.trim()||'';
+ try{const response=await apiFetch(`${API_BASE}/admin/users?page=${Math.max(1,page)}&limit=20&query=${encodeURIComponent(query)}`,{cache:'no-store'}),payload=await response.json();if(!response.ok||!payload.success)throw new Error(payload.error||'用户明细加载失败');const data=payload.data,labels={ai_writing:'AI写作',format:'排版',revise:'改写',trending_report:'热点报告',trending_insight:'热点洞察',trending_search:'关键词搜索',image_generation:'生图',image_prompt:'提示词',poster_generation:'海报',poster_plan:'海报方案',khazix_writing:'观点评论'};adminUsersPage=data.page;const maskPhone=value=>value?value.replace(/^(\d{3})\d{4}(\d{4})$/,'$1****$2'):'-';document.getElementById('admin-user-rows').innerHTML=(data.users||[]).map(user=>{const features=(user.features||[]).map(item=>`${labels[item.feature]||item.feature} ${item.calls}次`).join(' · ')||'暂无使用';return `<tr><td>${escapeHtml(user.username)}</td><td>${escapeHtml(user.email||'-')}<br><small>${escapeHtml(maskPhone(user.phone))}</small></td><td>${new Date(user.createdAt).toLocaleDateString('zh-CN')}</td><td>${Number(user.redeemedCredits)||0}</td><td>${Number(user.totalGranted)||0}</td><td>${Number(user.consumedCredits)||0}</td><td>${Number(user.balance)||0}</td><td class="admin-user-features">${escapeHtml(features)}</td><td>${user.lastActive?new Date(user.lastActive).toLocaleString('zh-CN'):'-'}</td></tr>`;}).join('')||'<tr><td colspan="9">没有找到正式用户</td></tr>';document.getElementById('admin-users-page').textContent=`第 ${data.page} / ${data.pages} 页 · 共 ${data.total} 位`;document.getElementById('admin-users-prev').disabled=data.page<=1;document.getElementById('admin-users-next').disabled=data.page>=data.pages;}catch(error){document.getElementById('admin-user-rows').innerHTML=`<tr><td colspan="9">${escapeHtml(error.message)}</td></tr>`;}
+}
+window.loadAdminUsers=loadAdminUsers;
 function renderAccountPanel(account){
  document.getElementById('account-name').textContent=account.user.isGuest?'访客账户':account.user.username;
  document.getElementById('account-type').textContent=account.user.isGuest?'免费试用账户 · 平台提供模型服务':'正式账户';
  document.getElementById('account-credits').textContent=account.wallet.balance;
  document.getElementById('account-register-btn').style.display=account.user.isGuest?'inline-flex':'none';
+ document.getElementById('account-password-btn').style.display=account.user.isGuest?'none':'inline-flex';
  document.getElementById('account-redeem-wrap').style.display=account.user.isGuest?'none':'';
  const labels={guest_trial:'访客体验积分',registration_bonus:'注册赠送积分',consume:'功能消耗',refund:'失败退回',purchase:'购买积分',redeem:'兑换码充值'};
  document.getElementById('credit-history').innerHTML=(account.transactions||[]).length?(account.transactions||[]).map(item=>`<div class="credit-row"><span>${escapeHtml(labels[item.feature]||labels[item.type]||'积分变动')}</span><span style="color:${item.amount>=0?'#65c18c':'#e0746a'}">${item.amount>0?'+':''}${item.amount}</span></div>`).join(''):'<p style="color:var(--text-muted);font-size:12px">暂无积分记录</p>';
 }
 async function openAccountPanel(){document.getElementById('account-overlay').classList.add('open');await loadAccountSummary(true);}
-function closeAccountPanel(){document.getElementById('account-overlay').classList.remove('open');}
+function closeAccountPanel(){document.getElementById('account-overlay').classList.remove('open');togglePasswordForm(false);}
 async function toggleCreditProducts(){
  const wrap=document.getElementById('credit-products-wrap');wrap.classList.toggle('hidden');if(wrap.classList.contains('hidden'))return;
  try{const response=await apiFetch(API_BASE+'/billing/products');const data=await response.json();if(!response.ok||!data.success)throw new Error(data.error||'套餐加载失败');
   document.getElementById('credit-products').innerHTML=data.data.products.map(product=>`<button class="credit-product" onclick="purchaseCredits('${product.id}')"><strong>${escapeHtml(product.name)} · ${product.credits}积分</strong><span>¥${(product.price_cents/100).toFixed(2)}</span></button>`).join('');
-  document.getElementById('payment-note').textContent=currentAccount?.user?.isGuest?'请先注册正式账户再购买积分。':data.data.simulationEnabled?'当前为开发环境，创建订单后可模拟支付完成。':'当前生产环境未接入真实支付，订单只能创建为待支付。';
+  document.getElementById('payment-note').textContent=currentAccount?.user?.isGuest?'请先注册正式账户。':'选择套餐后请联系开发者兑换。';
  }catch(error){document.getElementById('payment-note').textContent=error.message;}
 }
 async function purchaseCredits(productId){
  if(currentAccount?.user?.isGuest){showRegistrationFromGuest();return;}
- try{let response=await apiFetch(API_BASE+'/billing/orders',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({productId})});let data=await response.json();if(!response.ok||!data.success)throw new Error(data.error||'订单创建失败');
-  if(!currentAccount?.simulationEnabled){alert(`订单 ${data.data.order.order_no} 已创建。真实支付通道将在后续版本接入。`);return;}
-  if(!confirm('开发环境：是否模拟支付成功并立即增加积分？'))return;
-  response=await apiFetch(`${API_BASE}/billing/orders/${encodeURIComponent(data.data.order.id)}/simulate-pay`,{method:'POST'});data=await response.json();if(!response.ok||!data.success)throw new Error(data.error||'模拟支付失败');await loadAccountSummary(true);alert('支付成功，积分已到账');
- }catch(error){alert(error.message);}
+ alert('请联系开发者兑换。');
 }
+function togglePasswordForm(show){const form=document.getElementById('password-form');form.classList.toggle('hidden',!show);document.getElementById('password-status').textContent='';if(show)document.getElementById('current-password').focus();}
+async function changePassword(){
+ const oldPassword=document.getElementById('current-password').value,newPassword=document.getElementById('new-password').value,confirmPassword=document.getElementById('confirm-password').value,status=document.getElementById('password-status');
+ if(newPassword!==confirmPassword){status.style.color='#e0746a';status.textContent='两次输入的新密码不一致';return;}
+ try{await authRequest('/auth/change-password',{oldPassword,newPassword});status.style.color='#65c18c';status.textContent='密码修改成功';['current-password','new-password','confirm-password'].forEach(id=>document.getElementById(id).value='');setTimeout(()=>togglePasswordForm(false),1000);}catch(error){status.style.color='#e0746a';status.textContent=error.message;}
+}
+function toggleMobileSidebar(){document.querySelector('.sidebar')?.classList.toggle('mobile-open');document.getElementById('mobile-sidebar-backdrop')?.classList.toggle('open');}
+function closeMobileSidebar(){document.querySelector('.sidebar')?.classList.remove('mobile-open');document.getElementById('mobile-sidebar-backdrop')?.classList.remove('open');}
 async function redeemCredits(){
  const input=document.getElementById('redemption-code'),button=document.getElementById('redeem-code-btn'),status=document.getElementById('redeem-status');
  const code=input?.value.trim();
@@ -128,7 +145,7 @@ async function redeemCredits(){
  }catch(error){status.className='redeem-status error';status.textContent=error.message;}
  finally{button.disabled=false;button.textContent=original;}
 }
-function showRegistrationFromGuest(){closeAccountPanel();document.getElementById('auth-overlay').style.display='flex';document.getElementById('auth-status').style.color='#e0746a';document.getElementById('auth-status').textContent='注册后将保留当前剩余积分和创作记录';}
+function showRegistrationFromGuest(){closeAccountPanel();document.getElementById('auth-overlay').style.display='flex';showRegistrationForm();document.getElementById('auth-status').style.color='#e0746a';document.getElementById('auth-status').textContent='注册后将保留当前剩余积分和创作记录';}
 
 let creationRecordsCache = [];
 let latestCreationsCache = {};

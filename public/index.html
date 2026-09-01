@@ -164,6 +164,8 @@
  .settings-group h3 { font-size: 14px; font-weight: 700; margin-bottom: 12px; color: var(--text-primary); }
  .auth-overlay { position:fixed; inset:0; z-index:1000; background:var(--bg-body); display:flex; align-items:center; justify-content:center; padding:20px; }
  .auth-card { width:min(420px,100%); background:var(--bg-card); border:1px solid var(--border); border-radius:14px; padding:30px; box-shadow:var(--shadow); }
+ .auth-help{margin-top:10px;font-size:12px;color:var(--text-muted)}.auth-help button{padding:0;border:0;background:transparent;color:var(--gold);cursor:pointer}.auth-status.shake{animation:authShake .34s ease-in-out}@keyframes authShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-7px)}50%{transform:translateX(6px)}75%{transform:translateX(-4px)}}
+ .auth-card.registering{width:min(500px,100%);max-height:calc(100vh - 32px);overflow:auto}.auth-email-row{display:grid;grid-template-columns:1fr auto;gap:8px}.auth-email-row .btn{white-space:nowrap}.auth-register-fields .form-group{margin-bottom:13px}
  .account-overlay { position:fixed;inset:0;z-index:1100;background:rgba(8,12,20,.54);display:none;align-items:center;justify-content:center;padding:20px;backdrop-filter:blur(4px); }
  .account-overlay.open { display:flex; }
  .account-card { width:min(560px,100%);max-height:min(760px,90vh);overflow:auto;background:var(--bg-card);border:1px solid var(--border);border-radius:16px;box-shadow:0 24px 70px rgba(0,0,0,.25);padding:24px; }
@@ -176,6 +178,7 @@
  .credit-product:hover { border-color:var(--gold);transform:translateY(-1px); }
  .credit-product strong,.credit-product span { display:block; }.credit-product span{margin-top:5px;color:var(--gold);}
  .credit-history { display:grid;gap:8px;margin-top:10px; }.credit-row{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--border);font-size:12px;color:var(--text-secondary)}
+ .password-form{margin-top:16px;padding:16px;background:var(--bg-input);border:1px solid var(--border);border-radius:11px}.password-form .form-group{margin-bottom:11px}.password-status{min-height:18px;margin-top:9px;font-size:12px;color:var(--text-muted)}
  .redeem-card { position:relative;overflow:hidden;margin:16px 0 20px;padding:18px;border:1px solid color-mix(in srgb,var(--gold) 34%,var(--border));border-radius:14px;background:linear-gradient(135deg,color-mix(in srgb,var(--gold) 10%,var(--bg-card)),var(--bg-input)); }
  .redeem-card::after { content:'';position:absolute;right:-32px;top:-44px;width:128px;height:128px;border:22px solid color-mix(in srgb,var(--gold) 10%,transparent);border-radius:50%;pointer-events:none; }
  .redeem-head { position:relative;z-index:1;display:flex;align-items:center;gap:12px;margin-bottom:14px; }
@@ -206,20 +209,23 @@
  .admin-bars { display:flex;align-items:flex-end;gap:7px;height:170px;padding-top:12px; }.admin-bar-item{flex:1;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:6px}.admin-bar{width:min(30px,75%);min-height:3px;border-radius:5px 5px 2px 2px;background:linear-gradient(180deg,var(--gold),color-mix(in srgb,var(--gold) 50%,var(--text-primary)))}.admin-bar-item span{font-size:10px;color:var(--text-muted);white-space:nowrap}.admin-bar-item b{font-size:10px;color:var(--text-secondary)}
  .admin-table-wrap { overflow:auto; }.admin-table{width:100%;border-collapse:collapse;font-size:12px}.admin-table th,.admin-table td{padding:10px 8px;text-align:left;border-bottom:1px solid var(--border);white-space:nowrap}.admin-table th{color:var(--text-muted);font-weight:600}.admin-table td{color:var(--text-secondary)}.admin-table td:first-child{color:var(--text-primary);font-weight:600}
  .admin-table tbody tr:hover{background:color-mix(in srgb,var(--gold) 5%,transparent)}.admin-status{display:inline-flex;padding:3px 7px;border-radius:999px;font-size:10px}.admin-status.ok{background:rgba(65,164,106,.12);color:#42a56c}.admin-status.warn{background:rgba(219,107,97,.12);color:#d96860}
+ .admin-users-card{margin-top:16px}.admin-users-tools{display:flex;gap:8px;align-items:center;margin:12px 0}.admin-users-tools input{max-width:280px;padding:9px 12px;background:var(--bg-card);border:1px solid var(--border);border-radius:8px;color:var(--text-primary)}.admin-user-features{max-width:260px;white-space:normal!important;line-height:1.6}.admin-pagination{display:flex;justify-content:flex-end;align-items:center;gap:10px;margin-top:12px;color:var(--text-muted);font-size:12px}
  .admin-funnel{display:grid;gap:12px;margin-top:16px}.admin-funnel-row{display:grid;grid-template-columns:82px 1fr 34px;align-items:center;gap:9px;font-size:11px;color:var(--text-secondary)}.admin-funnel-track{height:9px;border-radius:99px;background:var(--border);overflow:hidden}.admin-funnel-fill{height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--gold),#e7bd68)}
  .sidebar-user { cursor:pointer; }.sidebar-user:hover{background:var(--bg-input);}
+ .mobile-menu-btn,.mobile-sidebar-backdrop{display:none}
  @media(max-width:900px){.admin-metrics{grid-template-columns:repeat(2,1fr)}.admin-grid{grid-template-columns:1fr}}
  @media(max-width:600px){.credit-products{grid-template-columns:1fr}.account-actions{align-items:stretch;flex-direction:column}.account-actions .btn{width:100%}.redeem-card{padding:15px}.redeem-row{grid-template-columns:1fr}.redeem-row .btn{width:100%}.admin-metrics,.admin-secondary{grid-template-columns:1fr}.admin-toolbar{align-items:stretch;flex-direction:column}.admin-toolbar select{width:100%}}
  .loading { text-align: center; padding: 30px; color: var(--text-secondary); }
  .loading::after { content: ''; display: inline-block; width: 18px; height: 18px; border: 2px solid var(--border); border-top-color: var(--gold); border-radius: 50%; animation: spin 0.8s linear infinite; margin-left: 8px; }
  @keyframes spin { to { transform: rotate(360deg); } }
  @media (max-width: 768px) {
- .sidebar { width: 60px; min-width: 60px; padding: 12px 8px; }
- .brand-text, .nav-item span, .sidebar-user, .theme-toggle .label { display: none; }
- .nav-item { justify-content: center; padding: 10px; }
- .main-wrapper { padding: 16px; }
- .panel { padding: 20px; }
- .style-options { grid-template-columns: 1fr; }
+ body{display:block;min-width:0}.sidebar{position:fixed;left:0;top:0;bottom:0;width:min(280px,82vw);min-width:0;height:100dvh;padding:18px;transform:translateX(-105%);transition:transform .24s ease,background .3s;box-shadow:18px 0 50px rgba(0,0,0,.35);z-index:950}.sidebar.mobile-open{transform:translateX(0)}
+ .brand-text,.nav-item span,.sidebar-user,.theme-toggle .label{display:block}.nav-item{justify-content:flex-start;padding:10px 14px}.sidebar-user{display:flex}
+ .mobile-menu-btn{display:grid;place-items:center;position:fixed;left:12px;top:12px;z-index:900;width:42px;height:42px;padding:0;border:1px solid var(--border);border-radius:11px;background:color-mix(in srgb,var(--bg-card) 92%,transparent);color:var(--text-primary);box-shadow:var(--shadow);backdrop-filter:blur(10px)}.mobile-menu-btn svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+ .mobile-sidebar-backdrop{position:fixed;inset:0;z-index:940;background:rgba(4,8,15,.58);backdrop-filter:blur(2px)}.mobile-sidebar-backdrop.open{display:block}
+ .main-wrapper{width:100%;max-height:none;min-height:100vh;padding:68px 10px 20px;overflow:visible}.container{width:100%;max-width:none}.panel{width:100%;padding:20px 16px;margin-bottom:16px;border-radius:11px;overflow:hidden}.panel-header h2{font-size:22px}
+ .result-box,.image-result{min-width:0;padding:14px 12px;overflow:hidden}.result-header{align-items:flex-start;gap:9px;flex-wrap:wrap}.result-header>div{max-width:100%;flex-wrap:wrap}.result-content,.code-output,.code-input{max-width:100%;overflow-x:auto;overflow-wrap:anywhere;word-break:break-word}.format-preview,.preview-frame,iframe{max-width:100%}.style-options{grid-template-columns:1fr}.format-result-header{grid-template-columns:1fr}.format-result-header .tab-switch{grid-row:auto;grid-column:auto;justify-self:start}.format-result-actions{justify-self:start;flex-wrap:wrap}
+ [style*="grid-template-columns:1fr 1fr"]{grid-template-columns:1fr!important}
  }
 
  /* 热点追踪卡片式 */
@@ -339,11 +345,11 @@
  </style>
 </head>
 <body>
-<div id="auth-overlay" class="auth-overlay"><div class="auth-card"><h2 style="margin-bottom:6px">登录运营助手</h2><p style="color:var(--text-secondary);margin-bottom:20px">配置将按用户独立加密保存</p><div class="form-group"><label>用户名</label><input id="auth-username" autocomplete="username"></div><div class="form-group"><label>密码</label><input id="auth-password" type="password" autocomplete="current-password"></div><div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn btn-primary" onclick="login()">登录</button><button class="btn" onclick="register()">注册</button><button class="btn btn-ghost" onclick="enterGuestMode()">免费试用</button></div><p style="margin-top:12px;color:var(--text-muted);font-size:12px">访客获得 10 个体验积分；注册正式账户赠送 200 积分。</p><div id="auth-status" style="margin-top:12px;color:#e0746a"></div></div></div>
+<div id="auth-overlay" class="auth-overlay"><div id="auth-card" class="auth-card"><h2 id="auth-title" style="margin-bottom:6px">登录运营助手</h2><p id="auth-subtitle" style="color:var(--text-secondary);margin-bottom:20px">配置将按用户独立加密保存</p><div class="form-group"><label>用户名</label><input id="auth-username" autocomplete="username"></div><div class="form-group"><label>密码</label><input id="auth-password" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter'&&!registrationMode)login()"></div><div id="auth-register-fields" class="auth-register-fields hidden"><div class="form-group"><label>邮箱</label><div class="auth-email-row"><input id="auth-email" type="email" autocomplete="email" placeholder="用于接收注册验证码"><button id="send-email-code-btn" type="button" class="btn btn-sm" onclick="sendRegistrationEmailCode()">发送验证码</button></div></div><div class="form-group"><label>邮箱验证码</label><input id="auth-email-code" inputmode="numeric" maxlength="6" placeholder="6位验证码"></div><div class="form-group"><label>手机号</label><input id="auth-phone" type="tel" autocomplete="tel" maxlength="11" placeholder="中国大陆手机号"></div></div><div id="auth-login-actions" style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn btn-primary" onclick="login()">登录</button><button class="btn" onclick="showRegistrationForm()">注册</button><button class="btn btn-ghost" onclick="enterGuestMode()">免费试用</button></div><div id="auth-register-actions" class="hidden" style="gap:10px;flex-wrap:wrap"><button class="btn btn-primary" onclick="register()">创建账户</button><button class="btn" onclick="hideRegistrationForm()">返回登录</button></div><div class="auth-help">忘记密码？<button type="button" onclick="showForgotPasswordHelp()">查看处理方式</button></div><p style="margin-top:12px;color:var(--text-muted);font-size:12px">访客获得 10 个体验积分；每台设备仅首次注册可获 200 积分。</p><div id="auth-status" class="auth-status" style="margin-top:12px;color:#e0746a"></div></div></div>
 
 <div id="account-overlay" class="account-overlay" onclick="if(event.target===this)closeAccountPanel()"><div class="account-card">
  <div class="account-head"><div><h2 id="account-name">账户</h2><p id="account-type" style="color:var(--text-muted);font-size:12px;margin-top:4px"></p></div><button class="account-close" onclick="closeAccountPanel()" aria-label="关闭">×</button></div>
- <div class="account-balance"><div><div style="color:var(--text-secondary);font-size:12px">当前积分</div><strong id="account-credits">0</strong></div><button class="btn btn-primary" id="account-buy-toggle" onclick="toggleCreditProducts()" style="display:none">购买积分</button></div>
+ <div class="account-balance"><div><div style="color:var(--text-secondary);font-size:12px">当前积分</div><strong id="account-credits">0</strong></div><button class="btn btn-primary" id="account-buy-toggle" onclick="toggleCreditProducts()">购买积分</button></div>
  <p style="margin:-7px 0 16px;color:var(--text-muted);font-size:12px;line-height:1.7">文本生成 1积分 · 深度热点 2积分 · AI生图 3积分；失败自动退回。</p>
  <div id="credit-products-wrap" class="hidden"><h3 style="font-size:14px">选择积分套餐</h3><div id="credit-products" class="credit-products"></div><p id="payment-note" style="font-size:12px;color:var(--text-muted)"></p></div>
  <div id="account-redeem-wrap" class="redeem-card">
@@ -352,9 +358,11 @@
   <p id="redeem-status" class="redeem-status">兑换码不区分大小写，每个兑换码仅可使用一次</p>
  </div>
  <div><h3 style="font-size:14px">最近积分记录</h3><div id="credit-history" class="credit-history"></div></div>
- <div class="account-actions" style="margin-top:18px"><button class="btn" id="account-register-btn" onclick="showRegistrationFromGuest()">注册正式账户</button><button class="btn" onclick="logout()">退出登录</button></div>
+ <div id="password-form" class="password-form hidden"><h3 style="font-size:14px;margin-bottom:12px">修改密码</h3><div class="form-group"><label>当前密码</label><input id="current-password" type="password" autocomplete="current-password"></div><div class="form-group"><label>新密码</label><input id="new-password" type="password" autocomplete="new-password" placeholder="至少8位"></div><div class="form-group"><label>确认新密码</label><input id="confirm-password" type="password" autocomplete="new-password"></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-sm btn-primary" onclick="changePassword()">确认修改</button><button class="btn btn-sm" onclick="togglePasswordForm(false)">取消</button></div><p id="password-status" class="password-status"></p></div>
+ <div class="account-actions" style="margin-top:18px"><button class="btn" id="account-register-btn" onclick="showRegistrationFromGuest()">注册正式账户</button><button class="btn" id="account-password-btn" onclick="togglePasswordForm(true)">修改密码</button><button class="btn" onclick="logout()">退出登录</button></div>
 </div></div>
 
+<button type="button" class="mobile-menu-btn" onclick="toggleMobileSidebar()" aria-label="打开导航"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><div id="mobile-sidebar-backdrop" class="mobile-sidebar-backdrop" onclick="closeMobileSidebar()"></div>
 <aside class="sidebar">
  <div class="sidebar-brand">
  <div class="brand-icon"><svg viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></div>
@@ -677,6 +685,7 @@
    <div class="admin-card"><h3>功能使用排行</h3><small class="admin-card-sub">快速识别高频功能和异常失败</small><div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>功能</th><th>调用</th><th>用户</th><th>成功率</th><th>积分</th></tr></thead><tbody id="admin-feature-rows"></tbody></table></div></div>
    <div class="admin-card"><h3>最近活跃用户</h3><small class="admin-card-sub">最多显示最近15位</small><div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>用户</th><th>类型</th><th>调用</th><th>消耗</th><th>余额</th><th>最后使用</th></tr></thead><tbody id="admin-recent-rows"></tbody></table></div></div>
   </div>
+  <div class="admin-card admin-users-card"><h3>正式用户明细</h3><small class="admin-card-sub">查看用户积分、兑换情况与功能使用；手机号默认脱敏</small><div class="admin-users-tools"><input id="admin-user-search" placeholder="搜索用户名、邮箱或手机号" onkeydown="if(event.key==='Enter')loadAdminUsers(1)"><button class="btn btn-sm" onclick="loadAdminUsers(1)">搜索</button></div><div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>用户</th><th>联系方式</th><th>注册时间</th><th>兑换积分</th><th>累计获得</th><th>累计消耗</th><th>余额</th><th>使用功能</th><th>最后活跃</th></tr></thead><tbody id="admin-user-rows"></tbody></table></div><div class="admin-pagination"><button id="admin-users-prev" class="btn btn-sm" onclick="loadAdminUsers(adminUsersPage-1)">上一页</button><span id="admin-users-page">第1页</span><button id="admin-users-next" class="btn btn-sm" onclick="loadAdminUsers(adminUsersPage+1)">下一页</button></div></div>
  </div>
 </section>
 
@@ -719,9 +728,9 @@ document.getElementById('themeToggle').addEventListener('click', toggleTheme);
 // 导航
 const navItems=document.querySelectorAll('.nav-item');
 const panels={trending:document.getElementById('trending-panel'),write:document.getElementById('write-panel'),revise:document.getElementById('revise-panel'),format:document.getElementById('format-panel'),image:document.getElementById('image-panel'),creations:document.getElementById('creations-panel'),publish:document.getElementById('publish-panel'),admin:document.getElementById('admin-panel'),settings:document.getElementById('settings-panel')};
-navItems.forEach(item=>{item.addEventListener('click',function(){const tab=this.dataset.tab;navItems.forEach(n=>n.classList.remove('active'));this.classList.add('active');Object.keys(panels).forEach(k=>panels[k].classList.toggle('active',k===tab));if(tab==='publish'&&window.loadMaterials)window.loadMaterials(true);if(tab==='creations'&&window.loadCreationRecords)window.loadCreationRecords();if(tab==='admin'&&window.loadAdminDashboard)window.loadAdminDashboard();})});
+navItems.forEach(item=>{item.addEventListener('click',function(){const tab=this.dataset.tab;navItems.forEach(n=>n.classList.remove('active'));this.classList.add('active');Object.keys(panels).forEach(k=>panels[k].classList.toggle('active',k===tab));if(tab==='publish'&&window.loadMaterials)window.loadMaterials(true);if(tab==='creations'&&window.loadCreationRecords)window.loadCreationRecords();if(tab==='admin'&&window.loadAdminDashboard)window.loadAdminDashboard();if(window.closeMobileSidebar)window.closeMobileSidebar();})});
 </script>
 <script src="js/poster-renderer.js?v=202608181430"></script>
-<script src="js/app.js?v=202608312130"></script>
+<script src="js/app.js?v=202609011130"></script>
 </body>
 </html>

@@ -4,12 +4,14 @@ const fs = require('fs');
 const http = require('http');
 const https = require('https');
 const crypto = require('crypto');
+const nodemailer = require('nodemailer');
 const { AsyncLocalStorage } = require('async_hooks');
 const { detectImageProvider, detectImageBillingMode, generateWithImageAdapter } = require('./adapters/image');
 const { detectTextProvider, detectTextBillingMode, requestTextModel } = require('./adapters/text');
 const billing = require('./billing');
 
 const app = express();
+app.set('trust proxy', 1);
 const requestContext = new AsyncLocalStorage();
 const DATA_DIR = path.join(__dirname, 'data');
 const USER_DB_PATH = path.join(DATA_DIR, 'users.json');
@@ -77,6 +79,15 @@ function encryptionKey() {
 function encryptConfig(value) { const iv = crypto.randomBytes(12); const cipher = crypto.createCipheriv('aes-256-gcm', encryptionKey(), iv); const data = Buffer.concat([cipher.update(JSON.stringify(value), 'utf8'), cipher.final()]); return { iv: iv.toString('base64'), tag: cipher.getAuthTag().toString('base64'), data: data.toString('base64') }; }
 function decryptConfig(value) { if (!value) return {}; const decipher = crypto.createDecipheriv('aes-256-gcm', encryptionKey(), Buffer.from(value.iv, 'base64')); decipher.setAuthTag(Buffer.from(value.tag, 'base64')); return JSON.parse(Buffer.concat([decipher.update(Buffer.from(value.data, 'base64')), decipher.final()]).toString('utf8')); }
 function cookies(req) { return Object.fromEntries((req.headers.cookie || '').split(';').filter(Boolean).map(v => { const i = v.indexOf('='); return [v.slice(0, i).trim(), decodeURIComponent(v.slice(i + 1))]; })); }
+function securityHash(value) { return crypto.createHmac('sha256',encryptionKey()).update(String(value||'')).digest('hex'); }
+function registrationIpHash(req) { return securityHash(req.ip||req.socket?.remoteAddress||''); }
+function deviceCookieSignature(id) { return crypto.createHmac('sha256',encryptionKey()).update(id).digest('base64url'); }
+function registrationDevice(req,res) {
+ const raw=String(cookies(req).registration_device||''),[id,signature]=raw.split('.');
+ let deviceId=id;
+ if(!id||!signature||signature!==deviceCookieSignature(id)){deviceId=crypto.randomBytes(24).toString('base64url');const value=`${deviceId}.${deviceCookieSignature(deviceId)}`;res.append('Set-Cookie',`registration_device=${value}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${365*86400}${process.env.NODE_ENV==='production'?'; Secure':''}`);}
+ return securityHash(deviceId);
+}
 function currentUser() { return requestContext.getStore()?.user || null; }
 function isAdminUser(user=currentUser()) {
  const names=String(process.env.ADMIN_USERNAMES||'').split(',').map(value=>value.trim().toLowerCase()).filter(Boolean);
@@ -87,7 +98,7 @@ function updateCurrentConfig(patch) { const user = currentUser(); if (!user) thr
 
 function createSession(res, userId) {
  const token = crypto.randomBytes(32).toString('base64url'); sessions.set(token, { userId, expiresAt: Date.now() + SESSION_TTL });
- res.setHeader('Set-Cookie', `session=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${SESSION_TTL / 1000}${process.env.NODE_ENV === 'production' ? '; Secure' : ''}`);
+ res.append('Set-Cookie', `session=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${SESSION_TTL / 1000}${process.env.NODE_ENV === 'production' ? '; Secure' : ''}`);
  return token;
 }
 function migrateCreationOwner(fromUserId, toUserId) {
@@ -98,17 +109,47 @@ function migrateCreationOwner(fromUserId, toUserId) {
  writeCreations(data);
 }
 
+const verificationThrottle=new Map();
+function normalizeEmail(value){return String(value||'').trim().toLowerCase();}
+function smtpTransport(){
+ const host=String(process.env.SMTP_HOST||'').trim(),user=String(process.env.SMTP_USER||'').trim(),pass=String(process.env.SMTP_PASS||'');
+ if(!host||!user||!pass)throw new Error('邮箱验证服务尚未配置，请联系开发者');
+ return nodemailer.createTransport({host,port:Number(process.env.SMTP_PORT)||465,secure:String(process.env.SMTP_SECURE||'true').toLowerCase()!=='false',auth:{user,pass}});
+}
+app.post('/api/auth/email-code',express.json(),async(req,res)=>{
+ try{
+  const email=normalizeEmail(req.body?.email);
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return res.status(400).json({success:false,error:'请输入有效的邮箱地址'});
+  if(billing.listUsers().some(user=>!user.isGuest&&user.email.toLowerCase()===email))return res.status(409).json({success:false,error:'该邮箱已注册'});
+  const ipStatus=billing.registrationIpStatus(registrationIpHash(req));if(!ipStatus.allowed)return res.status(429).json({success:false,error:ipStatus.error});
+  const throttleKey=`${registrationIpHash(req)}:${email}`,last=verificationThrottle.get(throttleKey)||0;
+  if(Date.now()-last<60000)return res.status(429).json({success:false,error:'验证码发送过于频繁，请稍后再试'});
+  const code=String(crypto.randomInt(100000,1000000)),codeHash=securityHash(`${email}:${code}`),expiresAt=new Date(Date.now()+10*60000).toISOString();
+  await smtpTransport().sendMail({from:process.env.SMTP_FROM||process.env.SMTP_USER,to:email,subject:'运营助手注册验证码',text:`你的注册验证码是：${code}\n\n验证码10分钟内有效，请勿转发给他人。`,html:`<div style="font-family:Arial,sans-serif;line-height:1.8"><h2>运营助手邮箱验证</h2><p>你的注册验证码是：</p><p style="font-size:28px;font-weight:700;letter-spacing:6px">${code}</p><p>验证码10分钟内有效，请勿转发给他人。</p></div>`});
+  billing.createEmailVerification(email,codeHash,expiresAt);verificationThrottle.set(throttleKey,Date.now());registrationDevice(req,res);
+  res.json({success:true,message:'验证码已发送'});
+ }catch(error){console.error('邮箱验证码发送失败:',error);res.status(500).json({success:false,error:error.message||'验证码发送失败'});}
+});
+
 app.post('/api/auth/register', express.json(), (req, res) => {
  const username = String(req.body.username || '').trim(); const password = String(req.body.password || '');
+ const email=normalizeEmail(req.body.email),phone=String(req.body.phone||'').trim(),emailCode=String(req.body.emailCode||'').trim();
  if (!/^[\w\u4e00-\u9fa5.-]{3,32}$/.test(username)) return res.status(400).json({ success: false, error: '用户名需为 3-32 个字符' });
  if (password.length < 8) return res.status(400).json({ success: false, error: '密码至少 8 位' });
+ if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return res.status(400).json({success:false,error:'请输入有效的邮箱地址'});
+ if(!/^1[3-9]\d{9}$/.test(phone))return res.status(400).json({success:false,error:'请输入有效的中国大陆手机号'});
  const db = readUsers(); if (db.users.some(u => u.username.toLowerCase() === username.toLowerCase())) return res.status(409).json({ success: false, error: '用户名已存在' });
+ if(db.users.some(u=>!u.isGuest&&u.email.toLowerCase()===email))return res.status(409).json({success:false,error:'该邮箱已注册'});
+ if(db.users.some(u=>!u.isGuest&&u.phone===phone))return res.status(409).json({success:false,error:'该手机号已注册'});
+ const ipHash=registrationIpHash(req),ipStatus=billing.registrationIpStatus(ipHash);if(!ipStatus.allowed)return res.status(429).json({success:false,error:ipStatus.error});
+ try{billing.consumeEmailVerification(email,securityHash(`${email}:${emailCode}`));}catch(error){return res.status(400).json({success:false,error:error.message});}
+ const deviceHash=registrationDevice(req,res);
  const guestSession=sessions.get(cookies(req).session); const guestUser=guestSession ? billing.getUser(guestSession.userId) : null;
- const p = passwordHash(password); const user={ id: crypto.randomUUID(), username, passwordSalt: p.salt, passwordHash: p.hash, encryptedConfig: encryptConfig({}), createdAt: new Date().toISOString() };
- db.users.push(user); writeUsers(db); billing.grantRegistrationCredits(user.id,200);
+ const p = passwordHash(password); const user={ id: crypto.randomUUID(), username, email, phone, registrationIpHash:ipHash,registrationDeviceHash:deviceHash,passwordSalt: p.salt, passwordHash: p.hash, encryptedConfig: encryptConfig({}), createdAt: new Date().toISOString() };
+ db.users.push(user); writeUsers(db); const bonus=billing.claimRegistrationBonus(user.id,deviceHash,200);
  if(guestUser?.isGuest){billing.transferGuest(guestUser.id,user.id);migrateCreationOwner(guestUser.id,user.id);guestSession.userId=user.id;guestSession.expiresAt=Date.now()+SESSION_TTL;}
  else createSession(res,user.id);
- res.json({ success: true, user:{id:user.id,username:user.username}, autoLogin:true });
+ res.json({ success: true, user:{id:user.id,username:user.username}, autoLogin:true,registrationBonusGranted:bonus.granted,message:bonus.granted?'注册成功，已获得200积分':'注册成功；该设备已领取过注册奖励，本次不再赠送积分' });
 });
 app.post('/api/auth/login', express.json(), (req, res) => {
  const user = readUsers().users.find(u => u.username.toLowerCase() === String(req.body.username || '').trim().toLowerCase());
@@ -122,7 +163,19 @@ app.post('/api/auth/guest', (req,res)=>{
  const user=billing.createGuest(fingerprint); createSession(res,user.id); res.json({success:true,user:{id:user.id,username:user.username,isGuest:true}});
 });
 app.post('/api/auth/logout', (req, res) => { sessions.delete(cookies(req).session); res.setHeader('Set-Cookie', 'session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0'); res.json({ success: true }); });
-app.use('/api', (req, res, next) => { if (['/auth/register','/auth/login','/auth/logout','/auth/guest'].includes(req.path)) return next(); const s = sessions.get(cookies(req).session); if (!s || s.expiresAt < Date.now()) return res.status(401).json({ success: false, error: '请先登录' }); const user = billing.getUser(s.userId); if (!user) return res.status(401).json({ success: false, error: '用户不存在' }); req.authUser = user; requestContext.run({ user }, next); });
+app.use('/api', (req, res, next) => { if (['/auth/register','/auth/login','/auth/logout','/auth/guest','/auth/email-code'].includes(req.path)) return next(); const s = sessions.get(cookies(req).session); if (!s || s.expiresAt < Date.now()) return res.status(401).json({ success: false, error: '请先登录' }); const user = billing.getUser(s.userId); if (!user) return res.status(401).json({ success: false, error: '用户不存在' }); req.authUser = user; requestContext.run({ user }, next); });
+app.post('/api/auth/change-password',express.json(),(req,res)=>{
+ try{
+  const user=currentUser(),oldPassword=String(req.body?.oldPassword||''),newPassword=String(req.body?.newPassword||'');
+  if(user?.isGuest)return res.status(403).json({success:false,error:'访客请先注册正式账户'});
+  if(!verifyPassword(oldPassword,user))return res.status(400).json({success:false,error:'当前密码不正确'});
+  if(newPassword.length<8)return res.status(400).json({success:false,error:'新密码至少8位'});
+  if(oldPassword===newPassword)return res.status(400).json({success:false,error:'新密码不能与当前密码相同'});
+  const p=passwordHash(newPassword),db=readUsers(),stored=db.users.find(item=>item.id===user.id);
+  stored.passwordSalt=p.salt;stored.passwordHash=p.hash;stored.updatedAt=new Date().toISOString();writeUsers(db);
+  res.json({success:true});
+ }catch(error){res.status(400).json({success:false,error:error.message||'修改密码失败'});}
+});
 app.get('/api/auth/me', (req, res) => {const user=currentUser(),w=billing.ensureWallet(user.id,user.isGuest?10:0);res.json({ success: true, user: { id:user.id,username:user.username,isGuest:Boolean(user.isGuest),credits:w.balance } });});
 app.get('/api/account', (req,res)=>{const user=currentUser(),w=billing.ensureWallet(user.id,user.isGuest?10:0);res.json({success:true,data:{user:{id:user.id,username:user.username,isGuest:Boolean(user.isGuest),isAdmin:isAdminUser(user)},wallet:w,transactions:billing.transactions(user.id,12),simulationEnabled:process.env.NODE_ENV!=='production'}});});
 app.get('/api/billing/products',(req,res)=>res.json({success:true,data:{products:billing.products(),simulationEnabled:process.env.NODE_ENV!=='production'}}));
@@ -130,6 +183,7 @@ app.post('/api/billing/orders',express.json(),(req,res)=>{try{if(currentUser().i
 app.post('/api/billing/orders/:id/simulate-pay',(req,res)=>{try{if(process.env.NODE_ENV==='production')return res.status(403).json({success:false,error:'生产环境已禁用模拟支付'});const order=billing.simulatePay(currentUser().id,req.params.id);res.json({success:true,data:{order,wallet:billing.wallet(currentUser().id)}});}catch(error){res.status(400).json({success:false,error:error.message});}});
 app.post('/api/billing/redeem',express.json(),(req,res)=>{try{if(currentUser().isGuest)return res.status(403).json({success:false,error:'请先注册正式账户再使用兑换码'});const result=billing.redeemCode(currentUser().id,req.body?.code);res.json({success:true,data:{...result,wallet:billing.wallet(currentUser().id)}});}catch(error){res.status(400).json({success:false,error:error.message});}});
 app.get('/api/admin/stats',(req,res)=>{try{if(!isAdminUser())return res.status(403).json({success:false,error:'无管理员权限'});res.json({success:true,data:billing.adminStats(req.query.days)});}catch(error){console.error('管理员统计加载失败:',error);res.status(500).json({success:false,error:'统计数据加载失败'});}});
+app.get('/api/admin/users',(req,res)=>{try{if(!isAdminUser())return res.status(403).json({success:false,error:'无管理员权限'});res.json({success:true,data:billing.adminUsers(req.query)});}catch(error){console.error('管理员用户明细加载失败:',error);res.status(500).json({success:false,error:'用户明细加载失败'});}});
 app.get('/api/settings', (req, res) => {
  const user=currentUser();
  if(user?.isGuest){
@@ -255,10 +309,10 @@ function requestCreditCost(req) {
   '/api/ai/write': ['ai_writing',1], '/api/format':['format',1], '/api/ai/revise':['revise',1],
   '/api/trending/report':['trending_report',1], '/api/ai/image':['image_generation',3],
   '/api/ai/image/generate-with-style':['image_generation',3], '/api/ai/poster/background':['poster_generation',3],
-  '/api/khazix/finish':['khazix_writing',1]
+  '/api/khazix/finish':['khazix_writing',1], '/api/ai/image/prompts':['image_prompt',1],
+  '/api/ai/poster/plan':['poster_plan',1], '/api/trending/search':['trending_search',1]
  };
  if (rules[req.path]) return {feature:rules[req.path][0],cost:rules[req.path][1]};
- if (req.path === '/api/trending/insight') return {feature:'trending_insight',cost:req.body?.analysisMode==='deep'?2:1};
  return null;
 }
 app.use((req,res,next)=>{

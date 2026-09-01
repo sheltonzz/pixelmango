@@ -9,7 +9,8 @@ db.exec(`
  CREATE TABLE IF NOT EXISTS users (
   id TEXT PRIMARY KEY, username TEXT NOT NULL UNIQUE COLLATE NOCASE,
   password_salt TEXT, password_hash TEXT, encrypted_config TEXT,
-  is_guest INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT
+  is_guest INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT,
+  email TEXT, phone TEXT, registration_ip_hash TEXT, registration_device_hash TEXT
  );
  CREATE TABLE IF NOT EXISTS guest_sessions (
   id TEXT PRIMARY KEY, user_id TEXT NOT NULL, fingerprint_hash TEXT,
@@ -55,7 +56,28 @@ db.exec(`
   FOREIGN KEY(redeemed_by) REFERENCES users(id)
  );
  CREATE INDEX IF NOT EXISTS idx_redemption_codes_status ON redemption_codes(status,expires_at);
+ CREATE TABLE IF NOT EXISTS email_verifications (
+  id TEXT PRIMARY KEY, email TEXT NOT NULL, code_hash TEXT NOT NULL,
+  expires_at TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0,
+  verified_at TEXT, created_at TEXT NOT NULL
+ );
+ CREATE INDEX IF NOT EXISTS idx_email_verifications_email ON email_verifications(email,created_at);
+ CREATE TABLE IF NOT EXISTS registration_bonus_claims (
+  device_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL, claimed_at TEXT NOT NULL,
+  FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+ );
 `);
+
+function ensureColumn(table, column, definition) {
+ const columns=db.prepare(`PRAGMA table_info(${table})`).all();
+ if(!columns.some(item=>item.name===column))db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+}
+ensureColumn('users','email','TEXT');
+ensureColumn('users','phone','TEXT');
+ensureColumn('users','registration_ip_hash','TEXT');
+ensureColumn('users','registration_device_hash','TEXT');
+db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email ON users(email COLLATE NOCASE) WHERE email IS NOT NULL;');
+db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_users_phone ON users(phone) WHERE phone IS NOT NULL;');
 
 const productSeed = [
  ['credits_100','体验包',100,990,1],
@@ -71,19 +93,21 @@ function serializeConfig(value) { return value ? JSON.stringify(value) : null; }
 function rowToUser(row) {
  if (!row) return null;
  return { id:row.id, username:row.username, passwordSalt:row.password_salt, passwordHash:row.password_hash,
-  encryptedConfig:parseConfig(row.encrypted_config), isGuest:Boolean(row.is_guest), createdAt:row.created_at, updatedAt:row.updated_at };
+  encryptedConfig:parseConfig(row.encrypted_config), isGuest:Boolean(row.is_guest), createdAt:row.created_at, updatedAt:row.updated_at,
+  email:row.email||'',phone:row.phone||'',registrationIpHash:row.registration_ip_hash||'',registrationDeviceHash:row.registration_device_hash||'' };
 }
 function listUsers() { return db.prepare('SELECT * FROM users ORDER BY created_at').all().map(rowToUser); }
 function getUser(id) { return rowToUser(db.prepare('SELECT * FROM users WHERE id=?').get(id)); }
 function getUserByUsername(username) { return rowToUser(db.prepare('SELECT * FROM users WHERE username=? COLLATE NOCASE').get(username)); }
 function saveUsers(users) {
- const upsert = db.prepare(`INSERT INTO users(id,username,password_salt,password_hash,encrypted_config,is_guest,created_at,updated_at)
-  VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET username=excluded.username,password_salt=excluded.password_salt,
-  password_hash=excluded.password_hash,encrypted_config=excluded.encrypted_config,is_guest=excluded.is_guest,updated_at=excluded.updated_at`);
+ const upsert = db.prepare(`INSERT INTO users(id,username,password_salt,password_hash,encrypted_config,is_guest,created_at,updated_at,email,phone,registration_ip_hash,registration_device_hash)
+  VALUES(?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET username=excluded.username,password_salt=excluded.password_salt,
+  password_hash=excluded.password_hash,encrypted_config=excluded.encrypted_config,is_guest=excluded.is_guest,updated_at=excluded.updated_at,
+  email=COALESCE(excluded.email,users.email),phone=COALESCE(excluded.phone,users.phone),registration_ip_hash=COALESCE(excluded.registration_ip_hash,users.registration_ip_hash),registration_device_hash=COALESCE(excluded.registration_device_hash,users.registration_device_hash)`);
  db.exec('BEGIN IMMEDIATE');
  try {
   for (const user of users) {
-   upsert.run(user.id,user.username,user.passwordSalt||null,user.passwordHash||null,serializeConfig(user.encryptedConfig),user.isGuest?1:0,user.createdAt||now(),user.updatedAt||null);
+   upsert.run(user.id,user.username,user.passwordSalt||null,user.passwordHash||null,serializeConfig(user.encryptedConfig),user.isGuest?1:0,user.createdAt||now(),user.updatedAt||null,user.email||null,user.phone||null,user.registrationIpHash||null,user.registrationDeviceHash||null);
    db.prepare('INSERT OR IGNORE INTO wallets(user_id,balance,updated_at) VALUES(?,?,?)').run(user.id,user.isGuest?10:0,now());
   }
   db.exec('COMMIT');
@@ -121,6 +145,42 @@ function grantRegistrationCredits(userId, credits=200) {
   }
   db.exec('COMMIT');return wallet(userId);
  } catch(error){db.exec('ROLLBACK');throw error;}
+}
+function claimRegistrationBonus(userId, deviceHash, credits=200) {
+ if(!deviceHash)return {granted:false,wallet:wallet(userId)};
+ const created=now();
+ db.exec('BEGIN IMMEDIATE');
+ try{
+  const existing=db.prepare('SELECT user_id FROM registration_bonus_claims WHERE device_hash=?').get(deviceHash);
+  if(existing){db.exec('COMMIT');return {granted:false,wallet:wallet(userId)};}
+  db.prepare('INSERT INTO registration_bonus_claims(device_hash,user_id,claimed_at) VALUES(?,?,?)').run(deviceHash,userId,created);
+  db.exec('COMMIT');
+  return {granted:true,wallet:grantRegistrationCredits(userId,credits)};
+ }catch(error){db.exec('ROLLBACK');throw error;}
+}
+function registrationIpStatus(ipHash) {
+ if(!ipHash)return {allowed:false,error:'无法识别注册网络，请稍后重试'};
+ const dayAgo=new Date(Date.now()-86400000).toISOString(),monthAgo=new Date(Date.now()-30*86400000).toISOString();
+ const recent24=db.prepare('SELECT COUNT(*) count FROM users WHERE is_guest=0 AND registration_ip_hash=? AND created_at>=?').get(ipHash,dayAgo).count;
+ const recent30=db.prepare('SELECT COUNT(*) count FROM users WHERE is_guest=0 AND registration_ip_hash=? AND created_at>=?').get(ipHash,monthAgo).count;
+ if(recent24>=1)return {allowed:false,error:'当前网络24小时内已注册过正式账户'};
+ if(recent30>=3)return {allowed:false,error:'当前网络30天内注册账户已达上限'};
+ return {allowed:true,recent24,recent30};
+}
+function createEmailVerification(email, codeHash, expiresAt) {
+ db.prepare('DELETE FROM email_verifications WHERE email=? AND verified_at IS NULL').run(email);
+ const id=crypto.randomUUID();
+ db.prepare('INSERT INTO email_verifications(id,email,code_hash,expires_at,created_at) VALUES(?,?,?,?,?)').run(id,email,codeHash,expiresAt,now());
+ return id;
+}
+function consumeEmailVerification(email, codeHash) {
+ const record=db.prepare('SELECT * FROM email_verifications WHERE email=? AND verified_at IS NULL ORDER BY created_at DESC LIMIT 1').get(email);
+ if(!record)throw new Error('请先获取邮箱验证码');
+ if(new Date(record.expires_at).getTime()<=Date.now())throw new Error('邮箱验证码已过期，请重新获取');
+ if(record.attempts>=5)throw new Error('验证码错误次数过多，请重新获取');
+ if(record.code_hash!==codeHash){db.prepare('UPDATE email_verifications SET attempts=attempts+1 WHERE id=?').run(record.id);throw new Error('邮箱验证码不正确');}
+ db.prepare('UPDATE email_verifications SET verified_at=? WHERE id=?').run(now(),record.id);
+ return true;
 }
 function reserveCredits(userId, cost, feature) {
  if (!cost) return null;
@@ -285,4 +345,21 @@ function adminStats(days=7) {
  return {range,since,generatedAt:new Date(nowMs).toISOString(),summary:{...users,...usage,...redemption},previous:previousUsage,audience:{...audience,...newAudience},features,daily,recent};
 }
 
-module.exports={db,listUsers,getUser,getUserByUsername,saveUsers,migrateUsers,createGuest,wallet,ensureWallet,grantRegistrationCredits,reserveCredits,settleCredits,transactions,products,createOrder,simulatePay,transferGuest,createRedemptionCodes,redeemCode,adminStats};
+function adminUsers({page=1,limit=20,query=''}={}) {
+ const safePage=Math.max(1,Number.parseInt(page,10)||1),safeLimit=Math.min(50,Math.max(10,Number.parseInt(limit,10)||20));
+ const keyword=String(query||'').trim(),pattern=`%${keyword}%`,where=keyword?'AND (u.username LIKE ? OR u.email LIKE ? OR u.phone LIKE ?)':'';
+ const params=keyword?[pattern,pattern,pattern]:[];
+ const total=db.prepare(`SELECT COUNT(*) count FROM users u WHERE u.is_guest=0 ${where}`).get(...params).count;
+ const rows=db.prepare(`SELECT u.id,u.username,u.email,u.phone,u.created_at createdAt,w.balance,
+  COALESCE((SELECT SUM(t.amount) FROM credit_transactions t WHERE t.user_id=u.id AND t.status='settled' AND t.type='redeem'),0) redeemedCredits,
+  COALESCE((SELECT SUM(t.amount) FROM credit_transactions t WHERE t.user_id=u.id AND t.status='settled' AND t.type IN ('grant','redeem','purchase')),0) totalGranted,
+  COALESCE((SELECT SUM(r.cost) FROM usage_records r WHERE r.user_id=u.id AND r.status='settled'),0) consumedCredits,
+  (SELECT MAX(r.created_at) FROM usage_records r WHERE r.user_id=u.id) lastActive
+  FROM users u LEFT JOIN wallets w ON w.user_id=u.id WHERE u.is_guest=0 ${where}
+  ORDER BY u.created_at DESC LIMIT ? OFFSET ?`).all(...params,safeLimit,(safePage-1)*safeLimit);
+ const featureQuery=db.prepare(`SELECT feature,COUNT(*) calls,COALESCE(SUM(CASE WHEN status='settled' THEN cost ELSE 0 END),0) credits
+  FROM usage_records WHERE user_id=? GROUP BY feature ORDER BY calls DESC`);
+ return {page:safePage,limit:safeLimit,total,pages:Math.max(1,Math.ceil(total/safeLimit)),users:rows.map(row=>({...row,features:featureQuery.all(row.id)}))};
+}
+
+module.exports={db,listUsers,getUser,getUserByUsername,saveUsers,migrateUsers,createGuest,wallet,ensureWallet,grantRegistrationCredits,claimRegistrationBonus,registrationIpStatus,createEmailVerification,consumeEmailVerification,reserveCredits,settleCredits,transactions,products,createOrder,simulatePay,transferGuest,createRedemptionCodes,redeemCode,adminStats,adminUsers};

@@ -182,6 +182,12 @@ SESSION_SECRET=replace-with-another-long-random-secret
 NODE_ENV=production
 PORT=3000
 ADMIN_USERNAMES=sheltonzz
+SMTP_HOST=smtp.example.com
+SMTP_PORT=465
+SMTP_SECURE=true
+SMTP_USER=no-reply@example.com
+SMTP_PASS=邮箱SMTP授权码
+SMTP_FROM="运营助手 <no-reply@example.com>"
 ```
 
 项目当前不会自动读取 `.env` 文件。开发环境可以在启动进程前设置变量，生产环境建议通过 PM2、systemd、Docker 或云平台控制台注入。
@@ -245,6 +251,16 @@ npm run code:create -- --credits 100 --count 10 --days 30
 
 以上命令生成 10 个兑换码，每个可兑换 100 积分，30 天后过期。数据库只保存兑换码哈希，明文只在生成命令执行时显示一次。
 
+### 7. 重置用户密码
+
+忘记密码的正式用户需要联系开发者。开发者在服务器生成一次性临时密码：
+
+```bash
+npm run password:reset -- 用户名
+```
+
+临时密码只显示一次。用户使用临时密码登录后，应立即在账户面板中修改密码。
+
 ## 环境变量
 
 | 变量 | 必填 | 默认值 | 说明 |
@@ -255,6 +271,12 @@ npm run code:create -- --credits 100 --count 10 --days 30
 | `PORT` | 否 | `3000` | HTTP 服务监听端口 |
 | `TAVILY_API_KEY` | 否 | `server/tavilyConfig.json` | 平台 Tavily Key；环境变量优先级更高 |
 | `ADMIN_USERNAMES` | 建议 | 空 | 可进入“运营数据”的正式用户名，多个用户名用英文逗号分隔 |
+| `SMTP_HOST` | 注册必填 | 空 | 注册邮箱验证码所用 SMTP 服务器 |
+| `SMTP_PORT` | 注册必填 | `465` | SMTP 端口 |
+| `SMTP_SECURE` | 否 | `true` | 端口 465 通常为 `true`，端口 587 通常为 `false` |
+| `SMTP_USER` | 注册必填 | 空 | SMTP 登录账号 |
+| `SMTP_PASS` | 注册必填 | 空 | SMTP 密码或邮箱服务商提供的授权码 |
+| `SMTP_FROM` | 否 | `SMTP_USER` | 验证邮件显示的发件人 |
 
 > `CONFIG_ENCRYPTION_KEY` 不应在已有生产数据后更换，否则原有加密配置可能无法解密。
 
