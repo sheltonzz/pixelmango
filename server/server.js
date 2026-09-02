@@ -1086,6 +1086,36 @@ function hasBalancedFormatHtml(value) {
  return stack.length === 0;
 }
 
+function repairFormatHtmlBalance(value) {
+ const html = String(value || '');
+ const voidTags = new Set(['area','base','br','col','embed','hr','img','input','link','meta','param','source','track','wbr']);
+ const stack = [];
+ let result = '';
+ let cursor = 0;
+ for (const match of html.matchAll(/<\/?([a-z][\w-]*)\b[^>]*>/gi)) {
+  const token = match[0], tag = match[1].toLowerCase(), index = match.index || 0;
+  result += html.slice(cursor, index);
+  cursor = index + token.length;
+  if (voidTags.has(tag) || /\/>$/.test(token)) {
+   result += token;
+   continue;
+  }
+  if (!token.startsWith('</')) {
+   stack.push(tag);
+   result += token;
+   continue;
+  }
+  const openIndex = stack.lastIndexOf(tag);
+  if (openIndex < 0) continue;
+  while (stack.length - 1 > openIndex) result += `</${stack.pop()}>`;
+  stack.pop();
+  result += token;
+ }
+ result += html.slice(cursor);
+ while (stack.length) result += `</${stack.pop()}>`;
+ return result;
+}
+
 function getFormatOutputDiagnostics(sourceText, html) {
  const source = formatComparableText(sourceText);
  const output = formatComparableText(html);
@@ -1101,8 +1131,10 @@ function getFormatOutputDiagnostics(sourceText, html) {
  const tailWindow=source.slice(-Math.min(120,source.length));
  const exactTail=source.slice(-Math.min(12,source.length));
  const coverage=chunkCoverage(source,14),tailCoverage=chunkCoverage(tailWindow,10);
- // 新请求以完成标记为准；同时兼容不按要求输出标记、但正文覆盖充分的模型。
- const complete=balanced&&(marker||output.includes(exactTail)||(coverage>=.78&&tailCoverage>=.5));
+ // 完成标记与末尾覆盖用于判断内容是否写完；标签问题交给返回前的修复流程处理。
+ const markerComplete=marker&&coverage>=.65&&tailCoverage>=.75;
+ const fallbackComplete=balanced&&(output.includes(exactTail)||(coverage>=.78&&tailCoverage>=.5));
+ const complete=markerComplete||fallbackComplete;
  return { complete,balanced,marker,coverage,tailCoverage };
 }
 
@@ -1210,7 +1242,7 @@ app.post('/api/format', async (req, res) => {
   messages.push({ role: 'user', content: '上一段 HTML 尚未通过完整性校验。请从刚才的断点继续输出剩余原文，不要重复已输出内容；完成最后一段并闭合标签后追加 <span data-format-complete="true"></span>，不要加 Markdown 代码栏。' });
  }
 
- htmlContent = removeFormatCompletionMarker(htmlContent);
+ htmlContent = repairFormatHtmlBalance(removeFormatCompletionMarker(htmlContent));
 
  // AI 偶尔会照抄参考模板中的占位符；返回前再次替换，确保背景、边框和文字颜色始终有效。
  if (isOutdoor && outdoorTheme) {
