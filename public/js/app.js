@@ -61,10 +61,18 @@ function applyAccountMode(){
  if(!currentAccount?.user?.isAdmin&&document.getElementById('admin-panel')?.classList.contains('active'))openPanel('write');
 }
 
+function setAdminRange(days){
+ const value=[7,30,90].includes(Number(days))?Number(days):7;
+ const range=document.getElementById('admin-range');if(range)range.value=String(value);
+ document.querySelectorAll('.admin-range-btn').forEach(button=>button.classList.toggle('active',Number(button.dataset.days)===value));
+ loadAdminDashboard();
+}
+window.setAdminRange=setAdminRange;
 async function loadAdminDashboard(){
  if(!currentAccount?.user?.isAdmin)return;
  const range=document.getElementById('admin-range');
  const days=Number(range?.value)||7;
+ document.querySelectorAll('.admin-range-btn').forEach(button=>button.classList.toggle('active',Number(button.dataset.days)===days));
  const loading=document.getElementById('admin-loading'),content=document.getElementById('admin-content');
  loading.style.display='block';loading.textContent='正在加载运营数据';content.classList.add('hidden');
  try{
@@ -85,12 +93,14 @@ async function loadAdminDashboard(){
   for(let offset=days-1;offset>=0;offset--){const date=new Date(Date.now()-offset*86400000).toISOString().slice(0,10);daily.push({date,calls:dailyMap.get(date)||0});}
   const chart=days===90?Array.from({length:13},(_,index)=>{const slice=daily.slice(index*7,index*7+7);return {date:slice[0]?.date||'',calls:slice.reduce((sum,item)=>sum+item.calls,0)};}):daily;
   const max=Math.max(1,...chart.map(item=>item.calls));
-  document.getElementById('admin-daily').innerHTML=chart.map((item,index)=>`<div class="admin-bar-item"><div class="admin-bar" style="height:${item.calls?Math.max(5,Math.round(item.calls/max*100)):2}%" title="${item.calls} 次"></div><b>${item.calls}</b><span>${days===90?'周'+(index+1):escapeHtml(item.date.slice(5))}</span></div>`).join('');
-  const activeRegistered=Number(audience.activeRegistered)||0,activeGuests=Number(audience.activeGuests)||0,audienceMax=Math.max(1,activeRegistered,activeGuests,Number(audience.newRegistered)||0,Number(audience.newGuests)||0);
-  document.getElementById('admin-audience').innerHTML=[['正式活跃',activeRegistered],['访客活跃',activeGuests],['新增正式',Number(audience.newRegistered)||0],['新增访客',Number(audience.newGuests)||0]].map(([label,value])=>`<div class="admin-funnel-row"><span>${label}</span><div class="admin-funnel-track"><div class="admin-funnel-fill" style="width:${Math.max(value?8:0,Math.round(value/audienceMax*100))}%"></div></div><b>${value}</b></div>`).join('');
+  document.getElementById('admin-daily').innerHTML=chart.map((item,index)=>{const label=days===90?`周${index+1}`:(days===7||index%5===0||index===chart.length-1?escapeHtml(item.date.slice(5)):'');return `<div class="admin-bar-item"><div class="admin-bar" style="height:${item.calls?Math.max(5,Math.round(item.calls/max*100)):2}%" title="${item.calls} 次"></div><b>${item.calls}</b><span>${label||'·'}</span></div>`;}).join('');
+  const activeRegistered=Number(audience.activeRegistered)||0,activeGuests=Number(audience.activeGuests)||0,newRegistered=Number(audience.newRegistered)||0,newGuests=Number(audience.newGuests)||0,activeTotal=activeRegistered+activeGuests;
+  const registeredRate=activeTotal?Math.round(activeRegistered/activeTotal*100):0,guestRate=activeTotal?100-registeredRate:0;
+  document.getElementById('admin-audience').innerHTML=`<div class="admin-audience-total"><div><strong>${activeTotal}</strong><span> 周期内活跃账户</span></div><span>正式 ${registeredRate}% · 访客 ${guestRate}%</span></div><div class="admin-audience-track" aria-label="正式用户占${registeredRate}%，访客占${guestRate}%"><i class="admin-audience-segment registered" style="width:${registeredRate}%"></i><i class="admin-audience-segment guest" style="width:${guestRate}%"></i></div><div class="admin-audience-legend"><div class="admin-audience-stat">正式活跃<b>${activeRegistered}</b></div><div class="admin-audience-stat">访客活跃<b>${activeGuests}</b></div><div class="admin-audience-stat">新增正式<b>${newRegistered}</b></div><div class="admin-audience-stat">新增访客<b>${newGuests}</b></div></div>`;
   const labels={ai_writing:'AI写作',format:'排版助手',revise:'风格改写',trending_report:'热点报告',trending_insight:'热点洞察',trending_search:'关键词搜索',image_generation:'AI生图',image_prompt:'生图提示词',poster_generation:'海报生成',poster_plan:'海报方案',khazix_writing:'观点评论'};
-  document.getElementById('admin-feature-rows').innerHTML=(data.features||[]).map(item=>{const calls=Number(item.calls)||0,rate=calls?Math.round((Number(item.successful)||0)/calls*100):0;return `<tr><td>${escapeHtml(labels[item.feature]||item.feature||'其他')}</td><td>${calls}</td><td>${Number(item.users)||0}</td><td><span class="admin-status ${rate>=90?'ok':'warn'}">${rate}%</span></td><td>${Number(item.credits)||0}</td></tr>`;}).join('')||'<tr><td colspan="5">暂无使用记录</td></tr>';
-  document.getElementById('admin-recent-rows').innerHTML=(data.recent||[]).map(item=>`<tr><td>${escapeHtml(item.username||'-')}</td><td>${item.isGuest?'访客':'正式'}</td><td>${Number(item.calls)||0}</td><td>${Number(item.credits)||0}</td><td>${Number(item.balance)||0}</td><td>${item.lastActive?new Date(item.lastActive).toLocaleString('zh-CN'):'-'}</td></tr>`).join('')||'<tr><td colspan="6">暂无活跃用户</td></tr>';
+  const features=data.features||[],featureMax=Math.max(1,...features.map(item=>Number(item.calls)||0));
+  document.getElementById('admin-feature-rows').innerHTML=features.map((item,index)=>{const calls=Number(item.calls)||0,rate=calls?Math.round((Number(item.successful)||0)/calls*100):0,name=escapeHtml(labels[item.feature]||item.feature||'其他');return `<tr><td class="admin-feature-name"><div class="admin-feature-title"><span class="admin-feature-rank ${index<3?'top':''}">${String(index+1).padStart(2,'0')}</span><span>${name}</span></div><span class="admin-feature-bar"><i style="width:${Math.round(calls/featureMax*100)}%"></i></span></td><td>${calls}</td><td>${Number(item.users)||0}</td><td><span class="admin-status ${rate>=90?'ok':'warn'}">${rate}%</span></td><td>${Number(item.credits)||0}</td></tr>`;}).join('')||'<tr><td colspan="5">暂无使用记录</td></tr>';
+  document.getElementById('admin-recent-rows').innerHTML=(data.recent||[]).map(item=>`<tr><td data-label="用户">${escapeHtml(item.username||'-')}</td><td data-label="类型">${item.isGuest?'访客':'正式'}</td><td data-label="调用">${Number(item.calls)||0}</td><td data-label="消耗">${Number(item.credits)||0}</td><td data-label="余额">${Number(item.balance)||0}</td><td data-label="最后使用">${item.lastActive?new Date(item.lastActive).toLocaleString('zh-CN'):'-'}</td></tr>`).join('')||'<tr><td colspan="6">暂无活跃用户</td></tr>';
   content.classList.remove('hidden');loading.style.display='none';await loadAdminUsers(adminUsersPage);
  }catch(error){loading.style.display='block';loading.textContent=error.message;}
 }
@@ -98,7 +108,19 @@ window.loadAdminDashboard=loadAdminDashboard;
 let adminUsersPage=1;
 async function loadAdminUsers(page=1){
  if(!currentAccount?.user?.isAdmin)return;const query=document.getElementById('admin-user-search')?.value.trim()||'';
- try{const response=await apiFetch(`${API_BASE}/admin/users?page=${Math.max(1,page)}&limit=20&query=${encodeURIComponent(query)}`,{cache:'no-store'}),payload=await response.json();if(!response.ok||!payload.success)throw new Error(payload.error||'用户明细加载失败');const data=payload.data,labels={ai_writing:'AI写作',format:'排版',revise:'改写',trending_report:'热点报告',trending_insight:'热点洞察',trending_search:'关键词搜索',image_generation:'生图',image_prompt:'提示词',poster_generation:'海报',poster_plan:'海报方案',khazix_writing:'观点评论'};adminUsersPage=data.page;const maskPhone=value=>value?value.replace(/^(\d{3})\d{4}(\d{4})$/,'$1****$2'):'-';document.getElementById('admin-user-rows').innerHTML=(data.users||[]).map(user=>{const features=(user.features||[]).map(item=>`${labels[item.feature]||item.feature} ${item.calls}次`).join(' · ')||'暂无使用';return `<tr><td>${escapeHtml(user.username)}</td><td>${escapeHtml(user.email||'-')}<br><small>${escapeHtml(maskPhone(user.phone))}</small></td><td>${new Date(user.createdAt).toLocaleDateString('zh-CN')}</td><td>${Number(user.redeemedCredits)||0}</td><td>${Number(user.totalGranted)||0}</td><td>${Number(user.consumedCredits)||0}</td><td>${Number(user.balance)||0}</td><td class="admin-user-features">${escapeHtml(features)}</td><td>${user.lastActive?new Date(user.lastActive).toLocaleString('zh-CN'):'-'}</td></tr>`;}).join('')||'<tr><td colspan="9">没有找到正式用户</td></tr>';document.getElementById('admin-users-page').textContent=`第 ${data.page} / ${data.pages} 页 · 共 ${data.total} 位`;document.getElementById('admin-users-prev').disabled=data.page<=1;document.getElementById('admin-users-next').disabled=data.page>=data.pages;}catch(error){document.getElementById('admin-user-rows').innerHTML=`<tr><td colspan="9">${escapeHtml(error.message)}</td></tr>`;}
+ try{
+  const response=await apiFetch(`${API_BASE}/admin/users?page=${Math.max(1,page)}&limit=20&query=${encodeURIComponent(query)}`,{cache:'no-store'}),payload=await response.json();
+  if(!response.ok||!payload.success)throw new Error(payload.error||'用户明细加载失败');
+  const data=payload.data,labels={ai_writing:'AI写作',format:'排版',revise:'改写',trending_report:'热点报告',trending_insight:'热点洞察',trending_search:'关键词搜索',image_generation:'生图',image_prompt:'提示词',poster_generation:'海报',poster_plan:'海报方案',khazix_writing:'观点评论'};
+  adminUsersPage=data.page;
+  const maskPhone=value=>value?value.replace(/^(\d{3})\d{4}(\d{4})$/,'$1****$2'):'-';
+  document.getElementById('admin-user-rows').innerHTML=(data.users||[]).map(user=>{
+   const features=(user.features||[]).map(item=>`${labels[item.feature]||item.feature} ${item.calls}次`).join(' · ')||'暂无使用';
+   return `<tr><td data-label="用户">${escapeHtml(user.username)}</td><td data-label="联系方式">${escapeHtml(user.email||'-')}<br><small>${escapeHtml(maskPhone(user.phone))}</small></td><td data-label="注册时间">${new Date(user.createdAt).toLocaleDateString('zh-CN')}</td><td data-label="兑换积分">${Number(user.redeemedCredits)||0}</td><td data-label="累计获得">${Number(user.totalGranted)||0}</td><td data-label="累计消耗">${Number(user.consumedCredits)||0}</td><td data-label="余额">${Number(user.balance)||0}</td><td data-label="使用功能" class="admin-user-features">${escapeHtml(features)}</td><td data-label="最后活跃">${user.lastActive?new Date(user.lastActive).toLocaleString('zh-CN'):'-'}</td></tr>`;
+  }).join('')||'<tr><td colspan="9">没有找到正式用户</td></tr>';
+  document.getElementById('admin-users-page').textContent=`第 ${data.page} / ${data.pages} 页 · 共 ${data.total} 位`;
+  document.getElementById('admin-users-prev').disabled=data.page<=1;document.getElementById('admin-users-next').disabled=data.page>=data.pages;
+ }catch(error){document.getElementById('admin-user-rows').innerHTML=`<tr><td colspan="9">${escapeHtml(error.message)}</td></tr>`;}
 }
 window.loadAdminUsers=loadAdminUsers;
 function renderAccountPanel(account){
@@ -2191,7 +2213,7 @@ function renderTrendingInsight(payload) {
   const checked=topic.coverage?.checkedCategories||[];
   const coverage=checked.length?`<div class="insight-coverage">${checked.map(category=>`<span class="${actualCovered.has(category)?'covered':''}">${coverageLabels[category]} ${actualCovered.has(category)?'已覆盖':'未覆盖'}</span>`).join('')}</div>`:'';
   const heatLevel=actualCovered.size>=3?'高':actualCovered.size===2?'中':actualCovered.size===1?'低':'资料不足';
-  return `<article class="insight-topic"><div class="insight-topic-head"><span class="insight-topic-index">${String(index+1).padStart(2,'0')}</span><h4>${escapeHtml(topic.title||'未命名方向')}</h4><span class="insight-level">${heatLevel}</span></div><p>${escapeHtml(topic.summary||'')}</p>${coverage}${facts?`<ul class="insight-facts">${facts}</ul>`:''}<p><strong>为什么值得写：</strong>${escapeHtml(topic.whyWorthWriting||'')}</p><div class="insight-sources">${sourceLinks||'<span class="insight-warning">暂无有效来源</span>'}</div>${topic.warning?`<div class="insight-warning">${escapeHtml(topic.warning)}</div>`:''}<div class="trending-card-actions" style="margin-top:12px"><button class="btn btn-sm btn-ghost" onclick="useInsightTopic(${index},'topic')">用作选题</button><button class="btn btn-sm btn-primary" onclick="useInsightTopic(${index},'article')">生成文章</button></div></article>`;
+  return `<article class="insight-topic"><div class="insight-topic-head"><span class="insight-topic-index">${String(index+1).padStart(2,'0')}</span><h4>${escapeHtml(topic.title||'未命名方向')}</h4><span class="insight-level">${heatLevel}</span></div><p>${escapeHtml(topic.summary||'')}</p>${coverage}${facts?`<ul class="insight-facts">${facts}</ul>`:''}<p><strong>为什么值得写：</strong>${escapeHtml(topic.whyWorthWriting||'')}</p><div class="insight-sources">${sourceLinks||'<span class="insight-warning">暂无有效来源</span>'}</div>${topic.warning?`<div class="insight-warning">${escapeHtml(topic.warning)}</div>`:''}<div class="trending-card-actions" style="margin-top:12px"><button class="btn btn-sm btn-ghost" onclick="useInsightTopic(${index},'topic')">用作选题</button><button class="btn btn-sm btn-primary insight-generate-article" onclick="useInsightTopic(${index},'article')">生成文章</button></div></article>`;
  }).join('');
  contentDiv.innerHTML=`${insight.overview?`<div class="insight-overview">${escapeHtml(insight.overview)}</div>`:''}<div class="insight-topic-list">${topicHtml}</div>${insight.recommendation?`<div class="insight-recommendation"><strong>优先建议：</strong>${escapeHtml(insight.recommendation)}</div>`:''}`;
 }
@@ -2520,12 +2542,19 @@ async function chooseLocalFormatImage(position){
 }
 async function uploadLocalFormatImage(event){
  const input=event?.target,file=input?.files?.[0];if(!file)return;
+ if(file.size>10*1024*1024){alert('上传失败：图片不能超过 10 MB');input.value='';return;}
  const slot=getFormatImageSlots().find(item=>item.id===formatMaterialTarget);
  const title=document.getElementById('format-material-title');const previous=title?.textContent||'图片管理';
  if(title)title.textContent=`正在上传${slot?.label||'图片'}…`;
  try{
   const body=new FormData();body.append('media',file,file.name);
-  const response=await apiFetch(API_BASE+'/wechat/upload',{method:'POST',body});const data=await response.json();
+  const response=await apiFetch(API_BASE+'/wechat/upload',{method:'POST',body});
+  const raw=await response.text();let data;
+  try{data=raw?JSON.parse(raw):{};}
+  catch(_){
+   if(response.status===413||/request entity too large|content too large/i.test(raw))throw new Error('图片超过服务器上传限制，请将 Nginx 的 client_max_body_size 调整为 10m');
+   throw new Error(`服务器返回了非 JSON 内容（HTTP ${response.status}），请检查 Nginx 和 Node 服务日志`);
+  }
   if(!response.ok||!data.success)throw new Error(data.error||`上传失败（HTTP ${response.status}）`);
   const mediaId=data.data?.media_id;if(!mediaId)throw new Error('公众号素材库未返回图片编号');
   pendingFormatArticleImages[formatMaterialTarget]={id:mediaId,url:`${API_BASE}/wechat/material/${encodeURIComponent(mediaId)}`,sourceUrl:data.data?.url||'',name:file.name};
@@ -2677,8 +2706,8 @@ function formatArticle() {
  if (previewIframe) previewIframe.srcdoc = `<!DOCTYPE html><html><head><style>
  body{margin:0;background:#fff;font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei',sans-serif;}
  .loading{text-align:center;padding:40px 20px;color:#64748b;font-size:14px;}
- .loading::after{content:'';display:inline-block;width:18px;height:18px;margin-left:8px;vertical-align:middle;border:2px solid #d8dee8;border-top-color:#c9973f;border-radius:50%;animation:spin .8s linear infinite;}
- @keyframes spin{to{transform:rotate(360deg)}}
+ .loading::after{content:'';display:inline-block;width:7px;height:7px;margin-left:12px;vertical-align:middle;background:#f4b83f;box-shadow:12px 0 0 rgba(244,184,63,.25),24px 0 0 rgba(244,184,63,.25);animation:pixelMangoLoading 1s steps(1,end) infinite;}
+ @keyframes pixelMangoLoading{0%{box-shadow:12px 0 0 rgba(244,184,63,.25),24px 0 0 rgba(244,184,63,.25)}33%{box-shadow:12px 0 0 #f4b83f,24px 0 0 rgba(244,184,63,.25)}66%,100%{box-shadow:12px 0 0 #f4b83f,24px 0 0 #f4b83f}}
  </style></head><body><div class="loading">AI 排版中...</div></body></html>`;
 
  document.querySelectorAll('.tab-switch .format-tab-btn').forEach(btn => {

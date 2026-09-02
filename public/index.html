@@ -404,6 +404,44 @@
  [data-theme="dark"] .panel,[data-theme="dark"] .result-box,[data-theme="dark"] .settings-group,[data-theme="dark"] .creation-card,[data-theme="dark"] .format-image-option,[data-theme="dark"] .material-toolbar,[data-theme="dark"] .format-material-dialog,[data-theme="dark"] .account-card,[data-theme="dark"] .credit-product,[data-theme="dark"] .password-form,[data-theme="dark"] .redeem-card,[data-theme="dark"] .insight-progress,[data-theme="dark"] .trending-card-list { border-color:#050910!important;box-shadow:4px 4px 0 #050910!important; }
  [data-theme="dark"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),[data-theme="dark"] textarea,[data-theme="dark"] select,[data-theme="dark"] .code-input { border-color:#42506a!important;box-shadow:none!important; }
  [data-theme="dark"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus,[data-theme="dark"] textarea:focus,[data-theme="dark"] select:focus,[data-theme="dark"] .code-input:focus { border-color:var(--pixel-mango)!important;box-shadow:4px 4px 0 var(--pixel-input-focus-shadow)!important; }
+ /* 运营看板：数据区保持轻量，像素语言只用于关键状态 */
+ #admin-panel { --admin-blue:#5688c7;--admin-green:#4f8a55;--admin-red:#d46159;--admin-orange:#cf7d42; }
+ .admin-toolbar { padding:0 0 14px;background:transparent;border:0;border-bottom:1px solid var(--border);border-radius:0; }
+ .admin-toolbar-actions { display:flex;align-items:center;gap:10px; }
+ .admin-range-select { display:none!important; }
+ .admin-range-tabs { display:flex;padding:3px;background:var(--bg-input);border:1px solid var(--border); }
+ .admin-range-btn { min-width:48px;padding:7px 11px;border:0;background:transparent;color:var(--text-muted);font-family:inherit;font-size:12px;font-weight:700;line-height:1;cursor:pointer; }
+ .admin-range-btn:hover { color:var(--text-primary); }
+ .admin-range-btn.active { background:var(--pixel-mango);color:var(--pixel-ink); }
+ .admin-refresh-btn { box-shadow:none!important;transform:none!important; }
+ .admin-overview { position:relative;padding:14px 17px 14px 45px;border:1px solid color-mix(in srgb,var(--pixel-mango-deep) 28%,var(--border));border-left:4px solid var(--pixel-mango);border-radius:4px;background:color-mix(in srgb,var(--pixel-mango) 9%,var(--bg-input)); }
+ .admin-overview::before { content:'i';position:absolute;left:15px;top:14px;width:19px;height:19px;display:grid;place-items:center;background:var(--pixel-mango);color:var(--pixel-ink);font:900 12px/1 monospace; }
+ .admin-metrics { gap:10px;margin-bottom:10px; }
+ .admin-metric { min-height:126px;padding:16px 15px!important;border:1px solid var(--border)!important;border-radius:8px!important;background:var(--bg-input)!important;box-shadow:none!important; }
+ .admin-metric::before { left:0;right:0;top:0;bottom:auto;width:auto;height:3px;background:var(--metric); }
+ .admin-metric::after { content:attr(data-code);position:absolute;right:14px;top:14px;width:25px;height:25px;display:grid;place-items:center;border:1px solid color-mix(in srgb,var(--metric) 55%,var(--border));background:color-mix(in srgb,var(--metric) 11%,transparent);color:var(--metric);font-family:inherit;font-size:11px;font-weight:800;line-height:1; }
+ .admin-metric:nth-child(1){--metric:var(--pixel-mango-deep)}.admin-metric:nth-child(2){--metric:var(--admin-blue)}.admin-metric:nth-child(3){--metric:var(--admin-green)}.admin-metric:nth-child(4){--metric:var(--admin-orange)}
+ .admin-metric small { margin-bottom:11px;padding-right:32px; }.admin-metric strong { font-size:30px;letter-spacing:-.03em; }.admin-metric span { margin-top:9px;font-size:11px; }
+ .admin-secondary { gap:8px; }.admin-secondary-item { padding:11px 13px;border:1px solid var(--border);border-radius:6px;background:transparent; }.admin-secondary-item b { color:var(--text-primary); }
+ .admin-card { padding:17px;border:1px solid var(--border);border-radius:8px;background:color-mix(in srgb,var(--bg-input) 70%,var(--bg-card));box-shadow:none; }
+ .admin-card h3 { font-size:15px; }.admin-card-sub { margin-top:3px;margin-bottom:15px; }
+ .admin-bars { position:relative;gap:6px;height:178px;padding:18px 2px 0;background:repeating-linear-gradient(to top,transparent 0 43px,var(--border) 43px 44px); }
+ .admin-bar { width:min(24px,72%);border-radius:0;background:var(--pixel-mango); }
+ .admin-bar-item b { order:-1;color:var(--text-primary);font-weight:700; }.admin-bar-item span { font-size:9px; }
+ .admin-audience-total { display:flex;align-items:flex-end;justify-content:space-between;margin:6px 0 12px; }.admin-audience-total strong { font-size:29px;line-height:1;color:var(--text-primary); }.admin-audience-total span { color:var(--text-muted);font-size:11px; }
+ .admin-audience-track { display:flex;height:14px;margin-bottom:16px;overflow:hidden;background:var(--border); }.admin-audience-segment { min-width:0;height:100%; }.admin-audience-segment.registered { background:var(--pixel-mango); }.admin-audience-segment.guest { background:var(--admin-green); }
+ .admin-audience-legend { display:grid;grid-template-columns:1fr 1fr;gap:9px; }.admin-audience-stat { padding:10px;border:1px solid var(--border);color:var(--text-muted);font-size:11px; }.admin-audience-stat::before { content:'';display:inline-block;width:7px;height:7px;margin-right:6px;background:var(--admin-blue); }.admin-audience-stat:nth-child(1)::before { background:var(--pixel-mango); }.admin-audience-stat:nth-child(2)::before { background:var(--admin-green); }.admin-audience-stat:nth-child(3)::before { background:var(--admin-blue); }.admin-audience-stat:nth-child(4)::before { background:var(--admin-orange); }.admin-audience-stat b { float:right;color:var(--text-primary);font-size:14px; }
+ .admin-table-wrap { border-top:1px solid var(--border); }.admin-table th { position:sticky;top:0;background:var(--bg-input);z-index:1;text-transform:none; }.admin-table th,.admin-table td { padding:11px 8px; }
+ .admin-feature-name { min-width:138px; }.admin-feature-title { display:flex;align-items:center;gap:8px; }.admin-feature-rank { width:23px;height:23px;display:grid;place-items:center;background:var(--bg-card);border:1px solid var(--border);color:var(--text-muted);font:800 10px/1 monospace; }.admin-feature-rank.top { background:var(--pixel-mango);border-color:var(--pixel-mango);color:var(--pixel-ink); }.admin-feature-bar { display:block;width:100%;height:3px;margin-top:7px;background:var(--border); }.admin-feature-bar i { display:block;height:100%;background:var(--admin-green); }
+ .admin-status { border-radius:3px; }.admin-users-tools { justify-content:space-between; }.admin-users-tools input { width:min(360px,100%);max-width:none; }.admin-pagination { padding-top:12px;border-top:1px solid var(--border); }
+ [data-theme="dark"] .admin-card,[data-theme="dark"] .admin-metric { background:color-mix(in srgb,var(--bg-input) 88%,#fff 2%)!important; }
+ @media(max-width:700px){
+  .admin-toolbar-actions{align-items:stretch;flex-direction:column}.admin-range-tabs{width:100%}.admin-range-btn{flex:1}.admin-refresh-btn{width:100%}
+  .admin-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-secondary{grid-template-columns:1fr}.admin-grid{grid-template-columns:1fr}.admin-audience-legend{grid-template-columns:1fr 1fr}
+  .admin-users-tools{align-items:stretch;flex-direction:column}.admin-users-tools input,.admin-users-tools .btn{width:100%}
+  .admin-users-table thead{display:none}.admin-users-table,.admin-users-table tbody,.admin-users-table tr,.admin-users-table td{display:block;width:100%}.admin-users-table tr{margin:10px 0;padding:11px;border:1px solid var(--border);background:var(--bg-card)}.admin-users-table td{display:grid;grid-template-columns:90px 1fr;gap:8px;padding:7px 0;border-bottom:1px dashed var(--border);white-space:normal}.admin-users-table td:last-child{border-bottom:0}.admin-users-table td::before{content:attr(data-label);color:var(--text-muted);font-size:11px;font-weight:500}.admin-user-features{max-width:none}.admin-pagination{justify-content:space-between}
+ }
+ @media(max-width:430px){.admin-metrics{grid-template-columns:1fr}.admin-audience-legend{grid-template-columns:1fr}.admin-overview{padding-left:42px}}
  /* 热点结果：整体像素外框，内部保持清爽列表 */
  .trending-card-list { overflow:hidden;background:var(--bg-card); }
  .trending-card { border:0!important;border-bottom:1px solid var(--border)!important;border-radius:0!important;box-shadow:none!important;transition:background .16s ease,box-shadow .16s ease; }
@@ -413,6 +451,9 @@
  .trending-card-actions { opacity:.58;transition:opacity .16s ease; }
  .trending-card:hover .trending-card-actions,.trending-card:focus-within .trending-card-actions { opacity:1; }
  .trending-card:has(.trending-select-check:checked) { background:var(--gold-dim);box-shadow:inset 4px 0 0 var(--pixel-mango)!important; }
+.insight-generate-article { background:var(--pixel-mango)!important;border:var(--pixel-outline) solid var(--pixel-ink)!important;color:var(--pixel-ink)!important;box-shadow:var(--pixel-shadow)!important; }
+.insight-generate-article:hover { background:#f6c65e!important;color:var(--pixel-ink)!important;box-shadow:2px 2px 0 var(--pixel-ink)!important; }
+.insight-topic .trending-card-actions { opacity:1; }
  .trending-card-rank { width:28px!important;height:28px!important;display:grid!important;place-items:center!important;background:var(--bg-input)!important;border:2px solid var(--border);color:var(--text-muted);font:800 12px/1 Consolas,monospace; }
  .trending-card-rank.rank-1 { background:#d6534d!important;border-color:#d6534d;color:#fff; }
  .trending-card-rank.rank-2 { background:var(--pixel-mango)!important;border-color:var(--pixel-mango);color:var(--pixel-ink); }
@@ -776,15 +817,15 @@
 
 <section id="admin-panel" class="panel">
  <div class="panel-header"><div class="title-group"><h2>运营数据</h2><span class="en-sub">Admin · Insights</span></div><p>查看用户活跃度、功能使用和积分消耗</p></div>
- <div class="admin-toolbar"><div class="admin-toolbar-copy"><strong id="admin-range-note">最近7天数据</strong><small id="admin-updated-at">等待加载</small></div><div><select id="admin-range" onchange="loadAdminDashboard()"><option value="7">最近7天</option><option value="30">最近30天</option><option value="90">最近90天</option></select><button type="button" class="btn btn-sm btn-ghost" onclick="loadAdminDashboard()">刷新</button></div></div>
+ <div class="admin-toolbar"><div class="admin-toolbar-copy"><strong id="admin-range-note">最近7天数据</strong><small id="admin-updated-at">等待加载</small></div><div class="admin-toolbar-actions"><select id="admin-range" class="admin-range-select" aria-label="统计周期"><option value="7">最近7天</option><option value="30">最近30天</option><option value="90">最近90天</option></select><div class="admin-range-tabs" role="group" aria-label="统计周期"><button type="button" class="admin-range-btn active" data-days="7" onclick="setAdminRange(7)">7天</button><button type="button" class="admin-range-btn" data-days="30" onclick="setAdminRange(30)">30天</button><button type="button" class="admin-range-btn" data-days="90" onclick="setAdminRange(90)">90天</button></div><button type="button" class="btn btn-sm btn-ghost admin-refresh-btn" onclick="loadAdminDashboard()">↻ 刷新</button></div></div>
  <div id="admin-loading" class="loading">正在加载运营数据</div>
  <div id="admin-content" class="hidden">
   <div id="admin-overview" class="admin-overview"></div>
   <div class="admin-metrics">
-   <div class="admin-metric"><small>活跃用户</small><strong id="admin-active">0</strong><span id="admin-active-change" class="admin-change flat">— 较上一周期</span></div>
-   <div class="admin-metric"><small>功能调用</small><strong id="admin-calls">0</strong><span id="admin-calls-change" class="admin-change flat">— 较上一周期</span></div>
-   <div class="admin-metric"><small>积分消耗</small><strong id="admin-consumed">0</strong><span id="admin-consumed-change" class="admin-change flat">— 较上一周期</span></div>
-   <div class="admin-metric"><small>新增正式用户</small><strong id="admin-new-users">0</strong><span>累计 <b id="admin-registered">0</b> 位正式用户</span></div>
+   <div class="admin-metric" data-code="活"><small>活跃用户</small><strong id="admin-active">0</strong><span id="admin-active-change" class="admin-change flat">— 较上一周期</span></div>
+   <div class="admin-metric" data-code="调"><small>功能调用</small><strong id="admin-calls">0</strong><span id="admin-calls-change" class="admin-change flat">— 较上一周期</span></div>
+   <div class="admin-metric" data-code="分"><small>积分消耗</small><strong id="admin-consumed">0</strong><span id="admin-consumed-change" class="admin-change flat">— 较上一周期</span></div>
+   <div class="admin-metric" data-code="新"><small>新增正式用户</small><strong id="admin-new-users">0</strong><span>累计 <b id="admin-registered">0</b> 位正式用户</span></div>
   </div>
   <div class="admin-secondary"><div class="admin-secondary-item">调用成功率 <b id="admin-success-rate">0%</b></div><div class="admin-secondary-item">失败并退回 <b id="admin-failed">0</b></div><div class="admin-secondary-item">兑换积分 <b><span id="admin-redeemed">0</span> / <span id="admin-redeemed-codes">0</span>码</b></div></div>
   <div class="admin-grid">
@@ -792,10 +833,10 @@
    <div class="admin-card"><h3>用户构成</h3><small class="admin-card-sub">按统计周期内实际使用功能的账户计算</small><div id="admin-audience" class="admin-funnel"></div></div>
   </div>
   <div class="admin-grid">
-   <div class="admin-card"><h3>功能使用排行</h3><small class="admin-card-sub">快速识别高频功能和异常失败</small><div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>功能</th><th>调用</th><th>用户</th><th>成功率</th><th>积分</th></tr></thead><tbody id="admin-feature-rows"></tbody></table></div></div>
-   <div class="admin-card"><h3>最近活跃用户</h3><small class="admin-card-sub">最多显示最近15位</small><div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>用户</th><th>类型</th><th>调用</th><th>消耗</th><th>余额</th><th>最后使用</th></tr></thead><tbody id="admin-recent-rows"></tbody></table></div></div>
+   <div class="admin-card"><h3>功能使用排行</h3><small class="admin-card-sub">快速识别高频功能和异常失败</small><div class="admin-table-wrap"><table class="admin-table admin-feature-table"><thead><tr><th>功能</th><th>调用</th><th>用户</th><th>成功率</th><th>积分</th></tr></thead><tbody id="admin-feature-rows"></tbody></table></div></div>
+   <div class="admin-card"><h3>最近活跃用户</h3><small class="admin-card-sub">最多显示最近15位</small><div class="admin-table-wrap"><table class="admin-table admin-recent-table"><thead><tr><th>用户</th><th>类型</th><th>调用</th><th>消耗</th><th>余额</th><th>最后使用</th></tr></thead><tbody id="admin-recent-rows"></tbody></table></div></div>
   </div>
-  <div class="admin-card admin-users-card"><h3>正式用户明细</h3><small class="admin-card-sub">查看用户积分、兑换情况与功能使用；手机号默认脱敏</small><div class="admin-users-tools"><input id="admin-user-search" placeholder="搜索用户名、邮箱或手机号" onkeydown="if(event.key==='Enter')loadAdminUsers(1)"><button class="btn btn-sm" onclick="loadAdminUsers(1)">搜索</button></div><div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>用户</th><th>联系方式</th><th>注册时间</th><th>兑换积分</th><th>累计获得</th><th>累计消耗</th><th>余额</th><th>使用功能</th><th>最后活跃</th></tr></thead><tbody id="admin-user-rows"></tbody></table></div><div class="admin-pagination"><button id="admin-users-prev" class="btn btn-sm" onclick="loadAdminUsers(adminUsersPage-1)">上一页</button><span id="admin-users-page">第1页</span><button id="admin-users-next" class="btn btn-sm" onclick="loadAdminUsers(adminUsersPage+1)">下一页</button></div></div>
+  <div class="admin-card admin-users-card"><h3>正式用户明细</h3><small class="admin-card-sub">查看用户积分、兑换情况与功能使用；手机号默认脱敏</small><div class="admin-users-tools"><input id="admin-user-search" placeholder="搜索用户名、邮箱或手机号" onkeydown="if(event.key==='Enter')loadAdminUsers(1)"><button class="btn btn-sm" onclick="loadAdminUsers(1)">搜索</button></div><div class="admin-table-wrap"><table class="admin-table admin-users-table"><thead><tr><th>用户</th><th>联系方式</th><th>注册时间</th><th>兑换积分</th><th>累计获得</th><th>累计消耗</th><th>余额</th><th>使用功能</th><th>最后活跃</th></tr></thead><tbody id="admin-user-rows"></tbody></table></div><div class="admin-pagination"><button id="admin-users-prev" class="btn btn-sm" onclick="loadAdminUsers(adminUsersPage-1)">上一页</button><span id="admin-users-page">第1页</span><button id="admin-users-next" class="btn btn-sm" onclick="loadAdminUsers(adminUsersPage+1)">下一页</button></div></div>
  </div>
 </section>
 

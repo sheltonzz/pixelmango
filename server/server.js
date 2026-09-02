@@ -1086,13 +1086,28 @@ function hasBalancedFormatHtml(value) {
  return stack.length === 0;
 }
 
-function isFormatOutputComplete(sourceText, html) {
+function getFormatOutputDiagnostics(sourceText, html) {
  const source = formatComparableText(sourceText);
  const output = formatComparableText(html);
- if (!source || !output) return false;
- // 主标题允许被省略，所以用原文末尾作为完整性锚点。
- const tail = source.slice(-Math.min(28, source.length));
- return output.includes(tail) && hasBalancedFormatHtml(html);
+ const balanced = hasBalancedFormatHtml(html);
+ const marker = /<span\b[^>]*data-format-complete\s*=\s*["']?true["']?[^>]*>\s*<\/span>/i.test(String(html || ''));
+ if (!source || !output) return { complete:false,balanced,marker,coverage:0,tailCoverage:0 };
+ const chunkCoverage = (value, size) => {
+  const chunks=[];
+  for(let index=0;index<value.length;index+=size){const chunk=value.slice(index,index+size);if(chunk.length>=Math.min(6,size))chunks.push(chunk);}
+  if(!chunks.length)return output.includes(value)?1:0;
+  return chunks.filter(chunk=>output.includes(chunk)).length/chunks.length;
+ };
+ const tailWindow=source.slice(-Math.min(120,source.length));
+ const exactTail=source.slice(-Math.min(12,source.length));
+ const coverage=chunkCoverage(source,14),tailCoverage=chunkCoverage(tailWindow,10);
+ // 新请求以完成标记为准；同时兼容不按要求输出标记、但正文覆盖充分的模型。
+ const complete=balanced&&(marker||output.includes(exactTail)||(coverage>=.78&&tailCoverage>=.5));
+ return { complete,balanced,marker,coverage,tailCoverage };
+}
+
+function removeFormatCompletionMarker(value){
+ return String(value||'').replace(/<span\b[^>]*data-format-complete\s*=\s*["']?true["']?[^>]*>\s*<\/span>/gi,'');
 }
 
 async function requestFormatCompletion(cfg, messages) {
@@ -1180,20 +1195,22 @@ app.post('/api/format', async (req, res) => {
  }
 
  // 大模型偶尔会因输出上限停在文章中途。最多续写 3 次，并用原文末尾校验完整性。
- const messages = [{ role: 'user', content: `${prompt}\n\n【完整性硬性要求】必须排版至原文最后一段，不得省略任何正文。` }];
+ const messages = [{ role: 'user', content: `${prompt}\n\n【完整性硬性要求】必须排版至原文最后一段，不得省略任何正文。完成最后一段并闭合全部 HTML 标签后，必须在输出末尾追加 <span data-format-complete="true"></span>，该标记前不能遗漏正文。` }];
  let htmlContent = '';
  let finishReason = '';
  for (let attempt = 0; attempt < 4; attempt += 1) {
   const completion = await requestFormatCompletion(cfg, messages);
   htmlContent += completion.content;
   finishReason = completion.finishReason;
-  const complete = isFormatOutputComplete(text, htmlContent);
-  console.log(`排版 - 第 ${attempt + 1} 段，finish_reason=${finishReason || '未提供'}，末尾校验=${complete ? '通过' : '未通过'}`);
-  if (complete && finishReason !== 'length') break;
+  const diagnostics = getFormatOutputDiagnostics(text, htmlContent);
+  console.log(`排版 - 第 ${attempt + 1} 段，finish_reason=${finishReason || '未提供'}，完整性=${diagnostics.complete ? '通过' : '未通过'}，标记=${diagnostics.marker?'有':'无'}，标签=${diagnostics.balanced?'闭合':'未闭合'}，正文覆盖=${Math.round(diagnostics.coverage*100)}%，末尾覆盖=${Math.round(diagnostics.tailCoverage*100)}%`);
+  if (diagnostics.complete && finishReason !== 'length') break;
   if (attempt === 3) throw new Error('排版结果未完整，已自动续写 3 次，请缩短文章后重试');
   messages.push({ role: 'assistant', content: completion.content });
-  messages.push({ role: 'user', content: '上一段 HTML 在原文尚未排完时结束了。请从刚才的断点继续输出剩余 HTML，不要重复已输出内容，不要加 Markdown 代码栏。' });
+  messages.push({ role: 'user', content: '上一段 HTML 尚未通过完整性校验。请从刚才的断点继续输出剩余原文，不要重复已输出内容；完成最后一段并闭合标签后追加 <span data-format-complete="true"></span>，不要加 Markdown 代码栏。' });
  }
+
+ htmlContent = removeFormatCompletionMarker(htmlContent);
 
  // AI 偶尔会照抄参考模板中的占位符；返回前再次替换，确保背景、边框和文字颜色始终有效。
  if (isOutdoor && outdoorTheme) {
