@@ -139,7 +139,7 @@ app.post('/api/auth/email-code',express.json(),async(req,res)=>{
 app.post('/api/auth/register', express.json(), (req, res) => {
  const username = String(req.body.username || '').trim(); const password = String(req.body.password || '');
  const email=normalizeEmail(req.body.email),phone=String(req.body.phone||'').trim(),emailCode=String(req.body.emailCode||'').trim();
- if (!/^[\w\u4e00-\u9fa5.-]{3,32}$/.test(username)) return res.status(400).json({ success: false, error: '用户名需为 3-32 个字符' });
+ if (!/^(?=.*[A-Za-z])(?=.*\d)[A-Za-z\d]{3,32}$/.test(username)) return res.status(400).json({ success: false, error: '用户名需为 3-32 位英文字母与数字组合，且必须同时包含字母和数字' });
  if (password.length < 8) return res.status(400).json({ success: false, error: '密码至少 8 位' });
  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return res.status(400).json({success:false,error:'请输入有效的邮箱地址'});
  if(!/^1[3-9]\d{9}$/.test(phone))return res.status(400).json({success:false,error:'请输入有效的中国大陆手机号'});
