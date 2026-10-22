@@ -25,6 +25,10 @@ function detectImageBillingMode(config = {}) {
  return 'pay_as_you_go';
 }
 
+function imageReferenceSupported(config={}) {
+ const provider=detectImageProvider(config),model=String(config.model||'').toLowerCase();
+ return provider==='volcengine'&&/seedream[-_](?:4|5)/.test(model)||provider==='aliyun'&&/qwen-image-(?:edit|2\.)/.test(model);
+}
 async function generateWithImageAdapter(options) {
  const provider = detectImageProvider(options);
  if (provider === 'aliyun') return generateWithAliyun(options);
@@ -32,4 +36,4 @@ async function generateWithImageAdapter(options) {
  return generateWithCustom(options);
 }
 
-module.exports = { detectImageProvider, detectImageBillingMode, generateWithImageAdapter };
+module.exports = { imageReferenceSupported, detectImageProvider, detectImageBillingMode, generateWithImageAdapter };

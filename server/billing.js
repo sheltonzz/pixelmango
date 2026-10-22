@@ -79,15 +79,25 @@ ensureColumn('users','registration_device_hash','TEXT');
 db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email ON users(email COLLATE NOCASE) WHERE email IS NOT NULL;');
 db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_users_phone ON users(phone) WHERE phone IS NOT NULL;');
 
+ensureColumn('products','validity_days','INTEGER');
+ensureColumn('orders','validity_days','INTEGER');
+db.exec(`CREATE TABLE IF NOT EXISTS membership_lots (
+ id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), order_id TEXT UNIQUE REFERENCES orders(id),
+ remaining INTEGER NOT NULL CHECK(remaining>=0), expires_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_membership_expiry ON membership_lots(user_id,expires_at);
+CREATE TABLE IF NOT EXISTS credit_allocations (
+ reservation_id TEXT NOT NULL, lot_id TEXT NOT NULL REFERENCES membership_lots(id), amount INTEGER NOT NULL,
+ PRIMARY KEY(reservation_id,lot_id)
+);`);
 const productSeed = [
- ['credits_100','体验包',100,990,1],
- ['credits_500','标准包',500,4990,2],
- ['credits_1000','进阶包',1000,9990,3]
+ ['monthly_1000','月度会员',1000,9900,1],
+ ['monthly_2500','月度进阶会员',2500,19900,2]
 ];
-db.exec("UPDATE products SET active=0 WHERE id NOT IN ('credits_100','credits_500','credits_1000')");
-const seedProduct = db.prepare(`INSERT INTO products(id,name,credits,price_cents,active,sort_order)
- VALUES(?,?,?,?,1,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,credits=excluded.credits,
- price_cents=excluded.price_cents,active=1,sort_order=excluded.sort_order`);
+db.exec("UPDATE products SET active=0 WHERE id NOT IN ('monthly_1000','monthly_2500')");
+const seedProduct = db.prepare(`INSERT INTO products(id,name,credits,price_cents,active,sort_order,validity_days)
+ VALUES(?,?,?,?,1,?,30) ON CONFLICT(id) DO UPDATE SET name=excluded.name,credits=excluded.credits,
+ price_cents=excluded.price_cents,active=1,sort_order=excluded.sort_order,validity_days=30`);
 for (const item of productSeed) seedProduct.run(...item);
 
 function now() { return new Date().toISOString(); }
@@ -131,9 +141,28 @@ function createGuest(fingerprintHash) {
   db.exec('COMMIT'); return getUser(userId);
  } catch(error) { db.exec('ROLLBACK'); throw error; }
 }
-function wallet(userId) { return db.prepare('SELECT balance,updated_at FROM wallets WHERE user_id=?').get(userId) || {balance:0,updated_at:null}; }
+// Savepoints allow expiry to run within purchase, consumption and refund transactions.
+function expireCredits(userId) {
+ db.exec('SAVEPOINT credit_expiry');
+ try {
+  for(const lot of db.prepare('SELECT * FROM membership_lots WHERE user_id=? AND expires_at<=? AND remaining>0').all(userId,now())){
+   db.prepare('UPDATE wallets SET balance=balance-?,updated_at=? WHERE user_id=?').run(lot.remaining,now(),userId);
+   db.prepare('UPDATE membership_lots SET remaining=0 WHERE id=?').run(lot.id);
+   const balance=db.prepare('SELECT balance FROM wallets WHERE user_id=?').get(userId).balance;
+   db.prepare('INSERT INTO credit_transactions(id,user_id,amount,type,status,feature,order_id,balance_after,created_at) VALUES(?,?,?,?,?,?,?,?,?)')
+    .run(crypto.randomUUID(),userId,-lot.remaining,'expire','settled','membership_expiry',lot.order_id,balance,now());
+  }
+  db.exec('RELEASE credit_expiry');
+ }catch(error){db.exec('ROLLBACK TO credit_expiry; RELEASE credit_expiry');throw error;}
+}
+function wallet(userId) {
+ expireCredits(userId);
+ const result=db.prepare('SELECT balance,updated_at FROM wallets WHERE user_id=?').get(userId)||{balance:0,updated_at:null};
+ const memberships=db.prepare('SELECT order_id,remaining,expires_at FROM membership_lots WHERE user_id=? AND expires_at>? ORDER BY expires_at,id').all(userId,now());
+ return {...result,memberships,permanent_balance:result.balance-memberships.reduce((sum,lot)=>sum+lot.remaining,0)};
+}
 function ensureWallet(userId, initial=0) { db.prepare('INSERT OR IGNORE INTO wallets(user_id,balance,updated_at) VALUES(?,?,?)').run(userId,initial,now()); return wallet(userId); }
-function grantRegistrationCredits(userId, credits=200) {
+function grantRegistrationCredits(userId, credits=100) {
  const amount=Math.max(0,Number.parseInt(credits,10)||0),created=now();
  if(!amount)return wallet(userId);
  db.exec('BEGIN IMMEDIATE');
@@ -149,7 +178,7 @@ function grantRegistrationCredits(userId, credits=200) {
   db.exec('COMMIT');return wallet(userId);
  } catch(error){db.exec('ROLLBACK');throw error;}
 }
-function claimRegistrationBonus(userId, deviceHash, credits=200) {
+function claimRegistrationBonus(userId, deviceHash, credits=100) {
  if(!deviceHash)return {granted:false,wallet:wallet(userId)};
  const created=now();
  db.exec('BEGIN IMMEDIATE');
@@ -187,12 +216,20 @@ function consumeEmailVerification(email, codeHash) {
 }
 function reserveCredits(userId, cost, feature) {
  if (!cost) return null;
+ if(!Number.isSafeInteger(cost)||cost<0)throw new Error('积分费用必须为正整数');
  const reservationId=crypto.randomUUID(), usageId=crypto.randomUUID(), created=now();
  db.exec('BEGIN IMMEDIATE');
  try {
   ensureWallet(userId,0);
   const result=db.prepare('UPDATE wallets SET balance=balance-?,updated_at=? WHERE user_id=? AND balance>=?').run(cost,created,userId,cost);
   if (!result.changes) { const balance=wallet(userId).balance; throw Object.assign(new Error(`积分不足：本次需要 ${cost} 积分，当前剩余 ${balance} 积分`),{code:'INSUFFICIENT_CREDITS',status:402}); }
+  let remaining=cost;
+  for(const lot of db.prepare('SELECT * FROM membership_lots WHERE user_id=? AND remaining>0 AND expires_at>? ORDER BY expires_at,id').all(userId,created)){
+   const amount=Math.min(remaining,lot.remaining);if(!amount)break;
+   db.prepare('UPDATE membership_lots SET remaining=remaining-? WHERE id=?').run(amount,lot.id);
+   db.prepare('INSERT INTO credit_allocations(reservation_id,lot_id,amount) VALUES(?,?,?)').run(reservationId,lot.id,amount);
+   remaining-=amount;
+  }
   const balance=wallet(userId).balance;
   db.prepare('INSERT INTO credit_transactions(id,user_id,amount,type,status,feature,reservation_id,balance_after,created_at) VALUES(?,?,?,?,?,?,?,?,?)')
    .run(crypto.randomUUID(),userId,-cost,'consume','reserved',feature,reservationId,balance,created);
@@ -203,31 +240,36 @@ function reserveCredits(userId, cost, feature) {
 }
 function settleCredits(reservation, success) {
  if (!reservation) return;
- const existing=db.prepare('SELECT status FROM usage_records WHERE reservation_id=?').get(reservation.reservationId);
- if (!existing || existing.status !== 'reserved') return;
  db.exec('BEGIN IMMEDIATE');
  try {
+  const existing=db.prepare('SELECT * FROM usage_records WHERE reservation_id=?').get(reservation.reservationId);
+  if(!existing||existing.status!=='reserved'){db.exec('COMMIT');return;}
+  reservation={reservationId:existing.reservation_id,userId:existing.user_id,cost:existing.cost,feature:existing.feature};
   if (success) {
    db.prepare("UPDATE credit_transactions SET status='settled' WHERE reservation_id=? AND type='consume'").run(reservation.reservationId);
    db.prepare("UPDATE usage_records SET status='settled',completed_at=? WHERE reservation_id=?").run(now(),reservation.reservationId);
   } else {
    db.prepare('UPDATE wallets SET balance=balance+?,updated_at=? WHERE user_id=?').run(reservation.cost,now(),reservation.userId);
-   const balance=wallet(reservation.userId).balance;
+   for(const allocation of db.prepare('SELECT * FROM credit_allocations WHERE reservation_id=?').all(reservation.reservationId)){
+    db.prepare('UPDATE membership_lots SET remaining=remaining+? WHERE id=?').run(allocation.amount,allocation.lot_id);
+   }
+   const balance=db.prepare('SELECT balance FROM wallets WHERE user_id=?').get(reservation.userId).balance;
    db.prepare("UPDATE credit_transactions SET status='refunded' WHERE reservation_id=? AND type='consume'").run(reservation.reservationId);
    db.prepare('INSERT INTO credit_transactions(id,user_id,amount,type,status,feature,reservation_id,balance_after,created_at) VALUES(?,?,?,?,?,?,?,?,?)')
     .run(crypto.randomUUID(),reservation.userId,reservation.cost,'refund','settled',reservation.feature,reservation.reservationId,balance,now());
    db.prepare("UPDATE usage_records SET status='refunded',completed_at=? WHERE reservation_id=?").run(now(),reservation.reservationId);
   }
+  expireCredits(reservation.userId);
   db.exec('COMMIT');
  } catch(error) { db.exec('ROLLBACK'); throw error; }
 }
-function transactions(userId, limit=20) { return db.prepare('SELECT * FROM credit_transactions WHERE user_id=? ORDER BY created_at DESC LIMIT ?').all(userId,Math.min(100,Math.max(1,limit))); }
-function products() { return db.prepare('SELECT id,name,credits,price_cents FROM products WHERE active=1 ORDER BY sort_order').all(); }
+function transactions(userId, limit=20) { expireCredits(userId);return db.prepare('SELECT * FROM credit_transactions WHERE user_id=? ORDER BY created_at DESC LIMIT ?').all(userId,Math.min(100,Math.max(1,limit))); }
+function products() { return db.prepare('SELECT id,name,credits,price_cents,validity_days FROM products WHERE active=1 ORDER BY sort_order').all(); }
 function createOrder(userId, productId) {
  const product=db.prepare('SELECT * FROM products WHERE id=? AND active=1').get(productId); if(!product) throw new Error('积分套餐不存在');
  const id=crypto.randomUUID(), orderNo=`WH${Date.now()}${crypto.randomInt(1000,9999)}`;
- db.prepare('INSERT INTO orders(id,order_no,user_id,product_id,amount_cents,credits,status,created_at) VALUES(?,?,?,?,?,?,?,?)')
-  .run(id,orderNo,userId,product.id,product.price_cents,product.credits,'pending',now());
+ db.prepare('INSERT INTO orders(id,order_no,user_id,product_id,amount_cents,credits,status,created_at,validity_days) VALUES(?,?,?,?,?,?,?,?,?)')
+  .run(id,orderNo,userId,product.id,product.price_cents,product.credits,'pending',now(),product.validity_days);
  return db.prepare('SELECT * FROM orders WHERE id=?').get(id);
 }
 function simulatePay(userId, orderId) {
@@ -238,6 +280,8 @@ function simulatePay(userId, orderId) {
   if(order.status!=='pending')throw new Error('订单当前状态不能支付');
   const paidAt=now(); db.prepare("UPDATE orders SET status='paid',payment_method='simulated',paid_at=? WHERE id=?").run(paidAt,orderId);
   ensureWallet(userId,0); db.prepare('UPDATE wallets SET balance=balance+?,updated_at=? WHERE user_id=?').run(order.credits,paidAt,userId);
+  if(order.validity_days)db.prepare('INSERT INTO membership_lots(id,user_id,order_id,remaining,expires_at) VALUES(?,?,?,?,?)')
+   .run(crypto.randomUUID(),userId,orderId,order.credits,new Date(Date.parse(paidAt)+order.validity_days*86400000).toISOString());
   const balance=wallet(userId).balance;
   db.prepare('INSERT INTO credit_transactions(id,user_id,amount,type,status,feature,order_id,balance_after,created_at) VALUES(?,?,?,?,?,?,?,?,?)')
    .run(crypto.randomUUID(),userId,order.credits,'purchase','settled','credit_purchase',orderId,balance,paidAt);
@@ -252,6 +296,7 @@ function transferGuest(guestId, userId) {
   if(remaining>0){db.prepare('UPDATE wallets SET balance=balance+?,updated_at=? WHERE user_id=?').run(remaining,now(),userId);db.prepare('UPDATE wallets SET balance=0,updated_at=? WHERE user_id=?').run(now(),guestId);}
   db.prepare('UPDATE credit_transactions SET user_id=? WHERE user_id=?').run(userId,guestId);
   db.prepare('UPDATE usage_records SET user_id=? WHERE user_id=?').run(userId,guestId);
+  db.prepare('UPDATE membership_lots SET user_id=? WHERE user_id=?').run(userId,guestId);
   db.exec('COMMIT');
  }catch(error){db.exec('ROLLBACK');throw error;}
 }
@@ -304,6 +349,7 @@ function redeemCode(userId, code) {
 }
 
 function adminStats(days=7) {
+ for(const row of db.prepare('SELECT DISTINCT user_id FROM membership_lots WHERE remaining>0 AND expires_at<=?').all(now()))expireCredits(row.user_id);
  const range=Math.min(90,Math.max(1,Number.parseInt(days,10)||7));
  const nowMs=Date.now(),since=new Date(nowMs-range*86400000).toISOString(),previousSince=new Date(nowMs-range*2*86400000).toISOString();
  const users=db.prepare(`SELECT COUNT(*) totalUsers,
@@ -349,6 +395,7 @@ function adminStats(days=7) {
 }
 
 function adminUsers({page=1,limit=20,query=''}={}) {
+ for(const row of db.prepare('SELECT DISTINCT user_id FROM membership_lots WHERE remaining>0 AND expires_at<=?').all(now()))expireCredits(row.user_id);
  const safePage=Math.max(1,Number.parseInt(page,10)||1),safeLimit=Math.min(50,Math.max(10,Number.parseInt(limit,10)||20));
  const keyword=String(query||'').trim(),pattern=`%${keyword}%`,where=keyword?'AND (u.username LIKE ? OR u.email LIKE ? OR u.phone LIKE ?)':'';
  const params=keyword?[pattern,pattern,pattern]:[];

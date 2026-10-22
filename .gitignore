@@ -1,6 +1,15 @@
 node_modules/
+tools/payment-tunnel/
+tools/xhs/
+data/xhs-native/
+data/xhs-native-smoke/
+data/xhs-native-direct-smoke/
+tools/xhs/build/
+data/xhs-publisher/
+test-results/
 .env
 server.log
+server-utf8.log
 server/data/
 server/config/*.json
 !server/config/*.example.json
@@ -10,3 +19,6 @@ public/*.backup
 public/*.backup*
 public/index_new.html
 public/generated/
+.tmp/
+backups/
+*.log

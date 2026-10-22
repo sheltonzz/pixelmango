@@ -1,0 +1,52 @@
+[
+  {
+    "id": "career",
+    "name": "职场知识",
+    "keywords": "职场|汇报|PPT|办公|AI效率|工作方法"
+  },
+  {
+    "id": "reading",
+    "name": "读书成长",
+    "keywords": "读书|书籍|阅读|成长|学习方法"
+  },
+  {
+    "id": "fashion",
+    "name": "穿搭",
+    "keywords": "穿搭|服装|通勤搭配|衣服"
+  },
+  {
+    "id": "beauty",
+    "name": "美妆",
+    "keywords": "美妆|护肤|妆容|化妆"
+  },
+  {
+    "id": "food",
+    "name": "美食",
+    "keywords": "美食|食谱|早餐|料理|烹饪"
+  },
+  {
+    "id": "travel",
+    "name": "旅行",
+    "keywords": "旅行|旅游|城市漫步|Citywalk|景点|胡同|一日游"
+  },
+  {
+    "id": "home",
+    "name": "家居",
+    "keywords": "家居|装修|收纳|家具|租房|卧室"
+  },
+  {
+    "id": "fitness",
+    "name": "健身",
+    "keywords": "健身|运动|训练|深蹲"
+  },
+  {
+    "id": "pets",
+    "name": "宠物",
+    "keywords": "宠物|养猫|养狗|猫咪"
+  },
+  {
+    "id": "digital",
+    "name": "数码",
+    "keywords": "数码|桌搭|设备|键盘|手机|电脑"
+  }
+]

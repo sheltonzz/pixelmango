@@ -1,0 +1,18 @@
+const test=require('node:test'),assert=require('node:assert/strict');
+const {DatabaseSync}=require('node:sqlite'),{createXhs}=require('../server/agents/xiaohongshu');
+const {parse}=require('../server/agents/xhs-prompts');
+for(const feedback of ['修改第2页标题','重新分页'])test(feedback+' preserves text and skips research/full rewrite',async t=>{
+ const db=new DatabaseSync(':memory:');t.after(()=>db.close());const calls=[];
+ const service=createXhs({db,billing:{reserveCredits:()=>({}),settleCredits:()=>{}},tools:{withUser:(u,f)=>f(),text:async(role,input)=>{calls.push(role);if(role==='xhs_local_titles')return {pages:input.pages.map(p=>({index:p.index,heading:'新的页标题'}))};if(role==='xhs_text_pagination')return {pages:input.blocks.map((_,i)=>({end:i+1,heading:'主题'+i}))};if(role==='xhs_design')return {reason:'文字排版',recommendedMode:'template',templateStyle:'notion',pages:input.note.pages.map(()=>({layout:'dense',prompt:'纯文字'}))};throw Error(role);}}});
+ const note={title:'原始标题',body:'发布简介',tags:[],pages:[{heading:'第一步',body:'原文第一段。\n\n'},{heading:'第二步',body:'原文第二段。'}]};
+ const r={id:'a',userId:'u',kind:'task',creationMode:'draft',productionType:'text',mode:'template',imageTextMode:'full',briefConfirmed:true,materialSource:'copy',textPaginationPrepared:true,brief:'保持原文',status:'awaiting_plan',budget:30,spent:0,note,design:{reason:'原方案',pages:note.pages.map(()=>({layout:'dense',prompt:'文字'}))},events:[],images:{},publishPages:{0:{name:'stale'}}};
+ db.prepare('INSERT INTO xhs_records VALUES(?,?,?,?)').run(r.id,r.userId,r.kind,JSON.stringify(r));
+ service.adjustCopy({id:'u'},'a',{feedback});for(let i=0;i<100&&service.owned('u','a').status==='running';i++)await new Promise(r=>setTimeout(r,2));
+ const done=service.owned('u','a');assert.equal(done.status,'awaiting_plan',done.error);assert.equal(done.note.pages.map(p=>p.body).join(''),note.pages.map(p=>p.body).join(''));assert.equal(done.note.body,note.body);assert.deepEqual(done.publishPages,{});assert.ok(!calls.includes('xhs_revision'));assert.ok(!calls.includes('xhs_fact_plan'));if(feedback.includes('标题')){assert.deepEqual(done.note.pages[0],note.pages[0]);assert.deepEqual(calls,['xhs_local_titles']);}
+});
+test('layout-only repair is free and leaves copy unchanged',()=>{
+ const db=new DatabaseSync(':memory:');try{const service=createXhs({db,billing:{reserveCredits:()=>assert.fail('must be free')},tools:{text:()=>assert.fail('no model')}});const r={id:'free',userId:'u',kind:'task',creationMode:'draft',productionType:'text',mode:'template',status:'done',confirmedPlan:true,note:{title:'原题',body:'简介',tags:[],pages:[{heading:'页标题',body:'保留的正文。'}]},design:{pages:[{layout:'sparse'}]},events:[],spent:10,budget:10};db.prepare('INSERT INTO xhs_records VALUES(?,?,?,?)').run(r.id,r.userId,r.kind,JSON.stringify(r));const out=service.reflow({id:'u'},'free',{index:0,parts:['保留的正文。'],confirmedCost:0});assert.equal(out.spent,10);assert.equal(out.design.pages[0].layout,'dense');assert.deepEqual(out.note,r.note);assert.equal(out.status,'awaiting_plan');const selected=service.reflow({id:'u'},'free',{index:0,parts:['保留的正文。'],confirmedCost:0,target:{layout:'comparison',density:'sparse'}});assert.equal(selected.design.pages[0].layout,'comparison');assert.equal(selected.design.pages[0].density,'sparse');assert.deepEqual(selected.note,r.note);}finally{db.close();}
+});
+test('empty review list entries are ignored while missing lists still fail',()=>{
+ const result=parse('xhs_review',{summary:'文字通过',blockingIssues:[''],suggestions:[' '],briefIssues:['']});assert.deepEqual(result.blockingIssues,[]);assert.deepEqual(result.suggestions,[]);assert.throws(()=>parse('xhs_review',{summary:'通过'}));
+});

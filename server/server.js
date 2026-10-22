@@ -1,3 +1,4 @@
+const {loadGeneralThemes}=require('./agents/layout-themes');
 const express = require('express');
 const path = require('path');
 const fs = require('fs');
@@ -13,10 +14,11 @@ const billing = require('./billing');
 const app = express();
 app.set('trust proxy', 1);
 const requestContext = new AsyncLocalStorage();
-const DATA_DIR = path.join(__dirname, 'data');
+const DATA_DIR = process.env.APP_DATA_DIR ? path.resolve(process.env.APP_DATA_DIR) : path.join(__dirname, 'data');
 const USER_DB_PATH = path.join(DATA_DIR, 'users.json');
 const CREATION_DB_PATH = path.join(DATA_DIR, 'creation-records.json');
-const CREATION_ASSET_DIR = path.join(__dirname, '../public/generated');
+const CREATION_ASSET_DIR = path.join(DATA_DIR, 'creation-assets');
+const LEGACY_CREATION_ASSET_DIR = path.join(__dirname, '../public/generated');
 const WECHAT_MATERIAL_CACHE_DIR = path.join(DATA_DIR, 'material-cache');
 const SESSION_TTL = 7 * 24 * 60 * 60 * 1000;
 const sessions = new Map();
@@ -98,7 +100,7 @@ function updateCurrentConfig(patch) { const user = currentUser(); if (!user) thr
 
 function createSession(res, userId) {
  const token = crypto.randomBytes(32).toString('base64url'); sessions.set(token, { userId, expiresAt: Date.now() + SESSION_TTL });
- res.append('Set-Cookie', `session=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${SESSION_TTL / 1000}${process.env.NODE_ENV === 'production' ? '; Secure' : ''}`);
+ res.append('Set-Cookie', `pixel_mango_session=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${SESSION_TTL / 1000}${process.env.NODE_ENV === 'production' ? '; Secure' : ''}`);
  return token;
 }
 function migrateCreationOwner(fromUserId, toUserId) {
@@ -149,12 +151,12 @@ app.post('/api/auth/register', express.json(), (req, res) => {
  const ipHash=registrationIpHash(req),ipStatus=billing.registrationIpStatus(ipHash);if(!ipStatus.allowed)return res.status(429).json({success:false,error:ipStatus.error});
  try{billing.consumeEmailVerification(email,securityHash(`${email}:${emailCode}`));}catch(error){return res.status(400).json({success:false,error:error.message});}
  const deviceHash=registrationDevice(req,res);
- const guestSession=sessions.get(cookies(req).session); const guestUser=guestSession ? billing.getUser(guestSession.userId) : null;
+ const guestSession=sessions.get(cookies(req).pixel_mango_session); const guestUser=guestSession ? billing.getUser(guestSession.userId) : null;
  const p = passwordHash(password); const user={ id: crypto.randomUUID(), username, email, phone, registrationIpHash:ipHash,registrationDeviceHash:deviceHash,passwordSalt: p.salt, passwordHash: p.hash, encryptedConfig: encryptConfig({}), createdAt: new Date().toISOString() };
- db.users.push(user); writeUsers(db); const bonus=billing.claimRegistrationBonus(user.id,deviceHash,200);
+ db.users.push(user); writeUsers(db); const bonus=billing.claimRegistrationBonus(user.id,deviceHash,100);
  if(guestUser?.isGuest){billing.transferGuest(guestUser.id,user.id);migrateCreationOwner(guestUser.id,user.id);guestSession.userId=user.id;guestSession.expiresAt=Date.now()+SESSION_TTL;}
  else createSession(res,user.id);
- res.json({ success: true, user:{id:user.id,username:user.username}, autoLogin:true,registrationBonusGranted:bonus.granted,message:bonus.granted?'注册成功，已获得200积分':'注册成功；该设备已领取过注册奖励，本次不再赠送积分' });
+ res.json({ success: true, user:{id:user.id,username:user.username}, autoLogin:true,registrationBonusGranted:bonus.granted,message:bonus.granted?'注册成功，已获得100积分（永久有效）':'注册成功；该设备已领取过注册奖励，本次不再赠送积分' });
 });
 app.post('/api/auth/login', express.json(), (req, res) => {
  const user = readUsers().users.find(u => u.username.toLowerCase() === String(req.body.username || '').trim().toLowerCase());
@@ -162,13 +164,13 @@ app.post('/api/auth/login', express.json(), (req, res) => {
  createSession(res,user.id); res.json({ success: true, user: { id: user.id, username: user.username } });
 });
 app.post('/api/auth/guest', (req,res)=>{
- const existing=sessions.get(cookies(req).session); const existingUser=existing?billing.getUser(existing.userId):null;
+ const existing=sessions.get(cookies(req).pixel_mango_session); const existingUser=existing?billing.getUser(existing.userId):null;
  if(existingUser?.isGuest)return res.json({success:true,user:{id:existingUser.id,username:existingUser.username,isGuest:true}});
  const fingerprint=crypto.createHash('sha256').update(`${req.ip}|${req.headers['user-agent']||''}`).digest('hex');
  const user=billing.createGuest(fingerprint); createSession(res,user.id); res.json({success:true,user:{id:user.id,username:user.username,isGuest:true}});
 });
-app.post('/api/auth/logout', (req, res) => { sessions.delete(cookies(req).session); res.setHeader('Set-Cookie', 'session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0'); res.json({ success: true }); });
-app.use('/api', (req, res, next) => { if (['/auth/register','/auth/login','/auth/logout','/auth/guest','/auth/email-code'].includes(req.path)) return next(); const s = sessions.get(cookies(req).session); if (!s || s.expiresAt < Date.now()) return res.status(401).json({ success: false, error: '请先登录' }); const user = billing.getUser(s.userId); if (!user) return res.status(401).json({ success: false, error: '用户不存在' }); req.authUser = user; requestContext.run({ user }, next); });
+app.post('/api/auth/logout', (req, res) => { sessions.delete(cookies(req).pixel_mango_session); res.setHeader('Set-Cookie', 'pixel_mango_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0'); res.json({ success: true }); });
+app.use('/api', (req, res, next) => { res.set('Cache-Control','private, no-store'); if (['/auth/register','/auth/login','/auth/logout','/auth/guest','/auth/email-code'].includes(req.path)||req.path.startsWith('/browser-agent/')) return next(); const s = sessions.get(cookies(req).pixel_mango_session); if (!s || s.expiresAt < Date.now()) return res.status(401).json({ success: false, error: '请先登录' }); const user = billing.getUser(s.userId); if (!user) return res.status(401).json({ success: false, error: '用户不存在' }); req.authUser = user; requestContext.run({ user }, next); });
 app.post('/api/auth/change-password',express.json(),(req,res)=>{
  try{
   const user=currentUser(),oldPassword=String(req.body?.oldPassword||''),newPassword=String(req.body?.newPassword||'');
@@ -184,7 +186,7 @@ app.post('/api/auth/change-password',express.json(),(req,res)=>{
 app.get('/api/auth/me', (req, res) => {const user=currentUser(),w=billing.ensureWallet(user.id,user.isGuest?10:0);res.json({ success: true, user: { id:user.id,username:user.username,isGuest:Boolean(user.isGuest),credits:w.balance } });});
 app.get('/api/account', (req,res)=>{const user=currentUser(),w=billing.ensureWallet(user.id,user.isGuest?10:0);res.json({success:true,data:{user:{id:user.id,username:user.username,isGuest:Boolean(user.isGuest),isAdmin:isAdminUser(user)},wallet:w,transactions:billing.transactions(user.id,12),simulationEnabled:process.env.NODE_ENV!=='production'}});});
 app.get('/api/billing/products',(req,res)=>res.json({success:true,data:{products:billing.products(),simulationEnabled:process.env.NODE_ENV!=='production'}}));
-app.post('/api/billing/orders',express.json(),(req,res)=>{try{if(currentUser().isGuest)return res.status(403).json({success:false,error:'访客请先注册后购买积分'});res.json({success:true,data:{order:billing.createOrder(currentUser().id,String(req.body.productId||''))}});}catch(error){res.status(400).json({success:false,error:error.message});}});
+app.post('/api/billing/orders',express.json(),(req,res)=>{try{if(currentUser().isGuest)return res.status(403).json({success:false,error:'访客请先注册后月度会员'});res.json({success:true,data:{order:billing.createOrder(currentUser().id,String(req.body.productId||''))}});}catch(error){res.status(400).json({success:false,error:error.message});}});
 app.post('/api/billing/orders/:id/simulate-pay',(req,res)=>{try{if(process.env.NODE_ENV==='production')return res.status(403).json({success:false,error:'生产环境已禁用模拟支付'});const order=billing.simulatePay(currentUser().id,req.params.id);res.json({success:true,data:{order,wallet:billing.wallet(currentUser().id)}});}catch(error){res.status(400).json({success:false,error:error.message});}});
 app.post('/api/billing/redeem',express.json(),(req,res)=>{try{if(currentUser().isGuest)return res.status(403).json({success:false,error:'请先注册正式账户再使用兑换码'});const result=billing.redeemCode(currentUser().id,req.body?.code);res.json({success:true,data:{...result,wallet:billing.wallet(currentUser().id)}});}catch(error){res.status(400).json({success:false,error:error.message});}});
 app.get('/api/admin/stats',(req,res)=>{try{if(!isAdminUser())return res.status(403).json({success:false,error:'无管理员权限'});res.json({success:true,data:billing.adminStats(req.query.days)});}catch(error){console.error('管理员统计加载失败:',error);res.status(500).json({success:false,error:'统计数据加载失败'});}});
@@ -200,10 +202,11 @@ app.get('/api/settings', (req, res) => {
   platformManaged:false,
   text:{provider:detectTextProvider(personalText),billingMode:detectTextBillingMode(personalText),apiUrl:personalText.apiUrl||'',model:personalText.model||'',apiKeyConfigured:Boolean(personalText.apiKey),usingPlatform:!isCompleteModelConfig(personalText)},
   image:{provider:detectImageProvider(personalImage),billingMode:detectImageBillingMode(personalImage),apiUrl:personalImage.apiUrl||'',model:personalImage.model||'',apiKeyConfigured:Boolean(personalImage.apiKey),usingPlatform:!isCompleteModelConfig(personalImage)},
-  wechatAppId:c.wechatAppId||'',wechatAppSecretConfigured:Boolean(c.wechatAppSecret),tavilyApiKeyConfigured:Boolean(c.tavilyApiKey||getPlatformTavilyApiKey())
+  wechatAppId:c.wechatAppId||'',wechatAppSecretConfigured:Boolean(c.wechatAppSecret),tavilyApiKeyConfigured:Boolean(c.tavilyApiKey),tavilyUsingPlatform:!c.tavilyApiKey&&Boolean(getPlatformTavilyApiKey()),tikhubApiTokenConfigured:Boolean(c.tikhubApiToken),
+  xiaohongshuPublisher:{managed:Boolean(xhsNative),baseUrl:c.xiaohongshuPublisher?.baseUrl||'',authTokenConfigured:Boolean(c.xiaohongshuPublisher?.authToken)}
  }});
 });
-app.post('/api/settings', express.json(), (req, res) => { try { const o=currentConfig(), b=req.body||{}; updateCurrentConfig({ text:{...(o.text||{}),...(b.text||{}),apiKey:b.text?.apiKey||o.text?.apiKey||''}, image:{...(o.image||{}),...(b.image||{}),apiKey:b.image?.apiKey||o.image?.apiKey||''}, wechatAppId:b.wechatAppId??o.wechatAppId??'', wechatAppSecret:b.wechatAppSecret||o.wechatAppSecret||'', tavilyApiKey:b.tavilyApiKey||o.tavilyApiKey||'' }); res.json({success:true}); } catch(err) { res.status(400).json({success:false,error:err.message}); } });
+app.post('/api/settings', express.json(), (req, res) => { try { updateCurrentConfig(require('./settings-service').mergeSettings(currentConfig(),req.body||{})); accessTokenCache.delete(currentUser().id); res.json({success:true}); } catch(err) { res.status(400).json({success:false,error:err.message}); } });
 
 app.post('/api/creations/latest', express.json({ limit: '100mb' }), (req, res) => {
  try {
@@ -213,7 +216,7 @@ app.post('/api/creations/latest', express.json({ limit: '100mb' }), (req, res) =
  if (!Array.isArray(db.favorites)) db.favorites = [];
  const userLatest = db.latest[currentUser().id] || {};
  const existing = userLatest[payload.slot];
- userLatest[payload.slot] = { ...payload, id: existing?.id || crypto.randomUUID(), userId: currentUser().id, updatedAt: new Date().toISOString() };
+ userLatest[payload.slot] = persistCreationDataImage({ ...payload, id: crypto.randomUUID(), userId: currentUser().id, updatedAt: new Date().toISOString() },currentUser().id);
  db.latest[currentUser().id] = userLatest;
  writeCreations(db);
  res.json({ success: true, data: userLatest[payload.slot] });
@@ -258,15 +261,17 @@ app.delete('/api/creations/:id', (req, res) => {
  const [record] = db.favorites.splice(index, 1);
  const localUrl = record.output?.imageUrl;
  if (typeof localUrl === 'string' && localUrl.startsWith(`/generated/${currentUser().id}/`)) {
- const file = path.join(__dirname, '../public', localUrl.replace(/^\//, ''));
- try { if (fs.existsSync(file)) fs.unlinkSync(file); } catch {}
+ const referenced=[...Object.values(db.latest?.[currentUser().id]||{}),...db.favorites].some(r=>r.output?.imageUrl===localUrl);
+ if(!referenced && /^\/generated\/[a-zA-Z0-9-]+\/[a-zA-Z0-9-]+\.(png|jpg|webp)$/.test(localUrl))for(const base of [CREATION_ASSET_DIR,LEGACY_CREATION_ASSET_DIR]){
+ const file=path.join(base,currentUser().id,path.basename(localUrl));try{fs.rmSync(file,{force:true});}catch{}
+ }
  }
  writeCreations(db);
  res.json({ success: true });
 });
 
 // ========== 启动服务 ==========
-const PORT = process.env.PORT || 3000;
+const PORT = process.env.PORT || 3001;
 app.listen(PORT, '0.0.0.0', () => {
  console.log(`🚀 服务已启动: http://0.0.0.0:${PORT}`);
 });
@@ -306,34 +311,30 @@ app.use((req, res, next) => {
  next();
 });
 
+app.get(['/', '/agents'], (req, res) => res.sendFile(path.join(__dirname, '../public/agents.html')));
+app.get('/builtin-skills.json',(req,res)=>res.json(require('./agents/skills').listBuiltins().map(({id,name,description,experts,tools})=>({id,name,description,experts,tools,toolNames:tools.map(t=>require('./agents/registry').TOOL_CATALOG[t]?.name||t)}))));
+app.get('/studio', (req, res) => res.sendFile(path.join(__dirname, '../public/index.html')));
+// Legacy URLs remain usable, but must never fall through to public static serving.
+app.use('/generated',(req,res)=>{
+ res.set('Cache-Control','private, no-store').set('X-Content-Type-Options','nosniff');
+ const session=sessions.get(cookies(req).pixel_mango_session);
+ if(!session||session.expiresAt<Date.now()||!billing.getUser(session.userId))return res.status(401).end();
+ let parts;try{parts=decodeURIComponent(req.path).split('/').filter(Boolean);}catch{return res.status(404).end();}
+ const [owner,name]=parts;
+ if(parts.length!==2||owner!==session.userId||!/^[a-zA-Z0-9-]+$/.test(owner)||!/^[a-zA-Z0-9-]+\.(png|jpg|webp)$/.test(name))return res.status(404).end();
+ const db=readCreations(),url='/generated/'+owner+'/'+name;
+ const records=[...Object.values(db.latest?.[owner]||{}),...(db.favorites||[]).filter(r=>r.userId===owner)];
+ if(!records.some(r=>r.output?.imageUrl===url))return res.status(404).end();
+ const dest=path.join(CREATION_ASSET_DIR,owner,name),legacy=path.join(LEGACY_CREATION_ASSET_DIR,owner,name);
+ try{if(!fs.existsSync(dest)&&fs.existsSync(legacy)){fs.mkdirSync(path.dirname(dest),{recursive:true});fs.copyFileSync(legacy,dest);}if(!fs.existsSync(dest))return res.status(404).end();res.sendFile(dest);}catch{res.status(404).end();}
+});
 app.use(express.static(path.join(__dirname, '../public')));
 
-function requestCreditCost(req) {
- if (req.method !== 'POST') return null;
- const rules = {
-  '/api/ai/write': ['ai_writing',1], '/api/format':['format',1], '/api/ai/revise':['revise',1],
-  '/api/trending/report':['trending_report',1], '/api/ai/image':['image_generation',3],
-  '/api/ai/image/generate-with-style':['image_generation',3], '/api/ai/poster/background':['poster_generation',3],
-  '/api/khazix/finish':['khazix_writing',1], '/api/ai/image/prompts':['image_prompt',1],
-  '/api/ai/poster/plan':['poster_plan',1], '/api/trending/search':['trending_search',1]
- };
- if (rules[req.path]) return {feature:rules[req.path][0],cost:rules[req.path][1]};
- return null;
-}
-app.use((req,res,next)=>{
- const charge=requestCreditCost(req); if(!charge)return next();
- let reservation;
- try{reservation=billing.reserveCredits(currentUser().id,charge.cost,charge.feature);res.setHeader('X-Credit-Cost',String(charge.cost));res.setHeader('X-Credit-Balance',String(billing.wallet(currentUser().id).balance));}
- catch(error){return res.status(error.status||402).json({success:false,error:error.message,code:error.code||'BILLING_ERROR',credits:billing.wallet(currentUser().id).balance});}
- let responseSuccess=false,settled=false;
- const originalSend=res.send.bind(res);
- res.send=(body)=>{try{const value=typeof body==='string'?JSON.parse(body):body;responseSuccess=res.statusCode<400&&value?.success!==false;}catch{responseSuccess=res.statusCode<400;}return originalSend(body);};
- const settle=()=>{if(settled)return;settled=true;try{billing.settleCredits(reservation,responseSuccess);}catch(error){console.error('积分结算失败:',error);}};
- res.on('finish',settle);res.on('close',settle);next();
-});
+const { createRequestBilling, insightCreditCost } = require('./request-billing');
+app.use(createRequestBilling(billing, currentUser));
 
 // ========== 2. 配置读写 ==========
-const CONFIG_DIR = path.join(__dirname, 'config');
+const CONFIG_DIR = process.env.APP_CONFIG_DIR ? path.resolve(process.env.APP_CONFIG_DIR) : path.join(__dirname, 'config');
 if (!fs.existsSync(CONFIG_DIR)) fs.mkdirSync(CONFIG_DIR, { recursive: true });
 
 function isCompleteModelConfig(config) {
@@ -609,8 +610,12 @@ app.post('/api/ai/image/prompts', async (req, res) => {
  promptTemplate = '请根据文章内容生成 2 个 AI 绘画提示词';
  }
 
+ // 封面与专家工作台共用同一份设计规范，保持原有输出格式和选定风格。
+ const coverReference = type === 'cover'
+ ? '\n\n'+require('./agents/skills/visual--cover/scripts/design-guide').coverDesignGuide()
+ : '';
  // 替换占位符
- const prompt = promptTemplate
+ const prompt = (promptTemplate + coverReference)
  .replace(/\{\{article\}\}/g, article)
  .replace(/2\.35:1 ultra-wide landscape, 1800x766 pixels/g, size)
  .replace(/16:9 landscape, 1920x1080 pixels/g, size)
@@ -692,75 +697,7 @@ app.post('/api/ai/image/generate-with-style', async (req, res) => {
 
 app.post('/api/ai/poster/plan', async (req, res) => {
  try {
- const { topic, category, copy, style, ratio } = req.body || {};
- if (!topic || !copy) return res.json({ success: false, error: '请填写海报主题和海报文案' });
- if (!['活动宣传', '产品分享'].includes(category)) return res.json({ success: false, error: '当前仅支持活动宣传和产品分享海报' });
- const planPromptName = category === '产品分享' ? 'product-plan-prompt.md' : 'activity-plan-prompt.md';
- const template = fs.readFileSync(path.join(__dirname, `../skills/poster-gen/${planPromptName}`), 'utf8');
- const guideName = category === '产品分享' ? 'product-poster-design.md' : 'activity-poster-design.md';
- const designGuide = fs.readFileSync(path.join(__dirname, `../skills/poster-gen/${guideName}`), 'utf8');
- const styles = JSON.parse(fs.readFileSync(path.join(__dirname, '../skills/poster-gen/styles.json'), 'utf8')).styles || {};
- const posterStyle = styles[style] || styles['极简专业'];
- const fontStyles = JSON.parse(fs.readFileSync(path.join(__dirname, '../skills/poster-gen/font-styles.json'), 'utf8')).styles || {};
- const frameStyles = JSON.parse(fs.readFileSync(path.join(__dirname, '../skills/poster-gen/frame-styles.json'), 'utf8')).styles || {};
- const fontConfig = fontStyles[style] || fontStyles['极简专业'];
- const frameConfig = frameStyles[style] || frameStyles['极简专业'];
- const prompt = `${template}\n\n${designGuide}\n\n## 本次风格规范\n${posterStyle.background}\n字体系统：${JSON.stringify(fontConfig)}\n背景框系统：${JSON.stringify(frameConfig)}\n\n## 用户输入\n主题：${topic}\n类型：${category}\n视觉风格：${style}\n比例：${ratio}\n文案：\n${copy}`;
- const aiResponse = await callAIWithTimeout(prompt, getTextConfig(), 60000);
- let payload = JSON.parse(aiResponse);
- let content = payload.choices?.[0]?.message?.content || aiResponse;
- const match = content.match(/\{[\s\S]*\}/);
- if (!match) throw new Error('文本模型没有返回有效的海报方案');
- const plan = JSON.parse(match[0]);
- plan.title = String(plan.title || topic).slice(0, 40);
- plan.subtitle = String(plan.subtitle || '').slice(0, 80);
- const inputLines = String(copy).split(/\r?\n/).map(v => v.trim()).filter(v => v && v !== plan.title && v !== plan.subtitle);
- const extracted = Array.isArray(plan.details) ? plan.details.map(v => String(v).slice(0, 100)) : [];
- let verifiedDetails = extracted.filter(item => {
-   const value = item.includes('：') ? item.split('：').slice(1).join('：').trim() : item.trim();
-   return value.length >= 2 && String(copy).includes(value);
- }).slice(0, 5);
- if (category === '产品分享') {
-   const factPattern = /(价格|售价|优惠|电话|手机|联系|地址|门店|购买|规格|容量)/;
-   verifiedDetails = verifiedDetails.filter(item => factPattern.test(item));
-   for (const line of inputLines.filter(item => factPattern.test(item))) {
-     if (verifiedDetails.length >= 5) break;
-     if (!verifiedDetails.some(item => item.includes(line))) verifiedDetails.push(line.slice(0, 100));
-   }
-   const proposedPoints = Array.isArray(plan.sellingPoints) ? plan.sellingPoints.map(v => String(v).slice(0, 40)) : [];
-   plan.sellingPoints = proposedPoints.filter(item => String(copy).includes(item) && !factPattern.test(item)).slice(0, 4);
-   const pointCandidates = inputLines.filter(item => !factPattern.test(item) && item !== plan.subtitle);
-   for (const line of pointCandidates) {
-     if (plan.sellingPoints.length >= 4) break;
-     const value = line.includes('：') ? line.split('：').slice(1).join('：').trim() : line;
-     if (value && !plan.sellingPoints.includes(value)) plan.sellingPoints.push(value.slice(0, 40));
-   }
- } else {
-   const activityFactPattern = /(时间|日期|地点|地址|亮点|费用|价格|对象|人群|内容|流程|主办|承办|活动)/;
-   verifiedDetails = verifiedDetails.filter(item => activityFactPattern.test(item));
-   for (const line of inputLines.filter(item => activityFactPattern.test(item))) {
-     if (verifiedDetails.length >= 5) break;
-     if (!verifiedDetails.some(item => item.includes(line))) verifiedDetails.push(line.slice(0, 100));
-   }
-   plan.sellingPoints = [];
- }
- plan.details = verifiedDetails.slice(0, 5);
- delete plan.cta;
- plan.backgroundPrompt = String(plan.backgroundPrompt || `${style}风格的海报背景`).slice(0, 1200);
- plan.category = category;
- plan.style = style;
- plan.design = plan.design || {};
- plan.design.template = category === '产品分享' ? 'product' : 'event';
- if (!/^#[0-9a-f]{6}$/i.test(plan.design.textColor || '')) plan.design.textColor = '#FFFFFF';
- if (!/^#[0-9a-f]{6}$/i.test(plan.design.accentColor || '')) plan.design.accentColor = '#D4A357';
- if (![700, 800, 900].includes(Number(plan.design.titleWeight))) plan.design.titleWeight = 900;
- plan.typography = fontConfig;
- plan.frames = frameConfig;
- plan.design.accentColor = frameConfig.palette?.primary || plan.design.accentColor;
- plan.design.textColor = frameConfig.palette?.text || plan.design.textColor;
- plan.styleDescription = posterStyle.background;
- plan.visualKeyword = '';
- plan.useTextVisual = false;
+ const plan=await require('./agents/skills/visual--activity-poster/scripts/plan').planPoster(req.body||{},{config:getTextConfig(),callAIWithTimeout});
  res.json({ success: true, data: { plan } });
  } catch (err) {
  console.error('生成海报方案失败:', err);
@@ -992,7 +929,7 @@ function formatEscape(value) {
 }
 
 function getGeneralTheme(style) {
- const themes = JSON.parse(fs.readFileSync(path.join(__dirname, '../templates/styles.json'), 'utf8'));
+ const themes = loadGeneralThemes();
  return themes[style] || themes.business;
 }
 
@@ -1025,13 +962,13 @@ function renderGeneralFormat(structure, theme) {
  const heading = content => {
   headingIndex += 1;
   const marker = theme.headingMarker === 'number'
-   ? `<span style="display:inline-block;min-width:38px;margin-right:8px;color:${theme.accent};font-family:Consolas,monospace;font-size:${theme.headingNumberSize || '14px'};font-weight:700;line-height:1;vertical-align:baseline;">${String(headingIndex).padStart(2, '0')}</span>`
+   ? `<span style="display:inline-block;min-width:38px;margin-right:8px;color:${theme.accent};font-family:Consolas,monospace;font-size:${theme.headingNumberSize || '14px'};font-weight:700;line-height:1;vertical-align:baseline;">${formatEscape(theme.headingPrefix || '')}${String(headingIndex).padStart(2, '0')}</span>`
    : theme.headingMarker === 'dot' ? `<span style="display:inline-block;margin-right:10px;color:${theme.accent};font-size:16px;vertical-align:baseline;">●</span>` : '';
   return `<h2 style="${theme.h2}">${marker}${formatEscape(content)}</h2>`;
  };
  const blocks = Array.isArray(structure?.blocks) ? structure.blocks : [];
  const blocksHtml = blocks.map(block => {
- const type = block?.type, content = formatEscape(block?.content || '');
+ const type = block?.type, content = formatEscape(block?.content || '').replace(/\r\n|\r|\n/g, '<br>');
  if (type === 'heading') return heading(block.content || '');
  if (type === 'highlight') return `<section style="${theme.quote}">${content}</section>`;
  if (type === 'quote') return `<blockquote style="${theme.quote}">${content}</blockquote>`;
@@ -1041,7 +978,7 @@ function renderGeneralFormat(structure, theme) {
  return content ? `<p style="${theme.p}">${content.replace(/&lt;strong&gt;([\s\S]*?)&lt;\/strong&gt;/g, `<strong style="${theme.strong}">$1</strong>`)}</p>` : '';
  }).join('');
  const template = fs.readFileSync(path.join(__dirname, '../templates/general.html'), 'utf8').replace(/^<!--[\s\S]*?-->\s*/, '');
- return template.replace('{{wrapperStyle}}', wrapperStyle).replace('{{leadHtml}}', leadHtml).replace('{{blocksHtml}}', blocksHtml);
+ return template.replace('{{wrapperStyle}}', () => wrapperStyle).replace('{{leadHtml}}', () => leadHtml).replace('{{blocksHtml}}', () => blocksHtml);
 }
 
 function finalizeGeneralThemeHtml(value, theme) {
@@ -1050,7 +987,7 @@ function finalizeGeneralThemeHtml(value, theme) {
  const decorated = withoutTitle.replace(/<h2\b([^>]*)>/gi, (tag, attributes) => {
   headingIndex += 1;
   const marker = theme.headingMarker === 'number'
-   ? `<span style="display:inline-block;min-width:38px;margin-right:8px;color:${theme.accent};font-family:Consolas,monospace;font-size:${theme.headingNumberSize || '14px'};font-weight:700;line-height:1;vertical-align:baseline;">${String(headingIndex).padStart(2, '0')}</span>`
+   ? `<span style="display:inline-block;min-width:38px;margin-right:8px;color:${theme.accent};font-family:Consolas,monospace;font-size:${theme.headingNumberSize || '14px'};font-weight:700;line-height:1;vertical-align:baseline;">${formatEscape(theme.headingPrefix || '')}${String(headingIndex).padStart(2, '0')}</span>`
    : theme.headingMarker === 'dot'
     ? `<span style="display:inline-block;margin-right:10px;color:${theme.accent};font-size:16px;vertical-align:baseline;">●</span>`
     : '';
@@ -1155,21 +1092,15 @@ async function requestFormatCompletion(cfg, messages) {
  return { content: cleanFormatModelHtml(choice.message.content), finishReason: choice.finish_reason || '' };
 }
 
-app.post('/api/format', async (req, res) => {
- try {
- const { text, style, template, theme } = req.body;
-
- if (!text) {
- return res.json({ success: false, error: '请输入需要排版的文本内容' });
- }
-
+async function formatContent({text,style,template,theme},options={}) {
+ if(!text)throw new Error('请输入需要排版的文本内容');
  const cfg = getTextConfig();
 
  // 从外部文件读取排版样式配置
  const stylesFile = path.join(__dirname, '../templates/styles.json');
  let styles = {};
  try {
- styles = JSON.parse(fs.readFileSync(stylesFile, 'utf8'));
+ styles = loadGeneralThemes();
  } catch (e) {
  console.error('读取样式配置文件失败:', e);
  // 使用内联备用样式
@@ -1227,10 +1158,12 @@ app.post('/api/format', async (req, res) => {
  }
 
  // 大模型偶尔会因输出上限停在文章中途。最多续写 3 次，并用原文末尾校验完整性。
+ if (options.preserve) prompt += '\n【已确认内容】输入不含文章主标题，首段及所有小标题必须保留。只排版，不改写、不删减。输入中的 PMIMAGE数字END 是图片位置标记，逐个原样保留在原位置且只出现一次，不生成 img 或图片占位，不增加标题、摘要、日期、来源等原文没有的内容。不要将编号与项目符号视为需要删除的正文。';
  const messages = [{ role: 'user', content: `${prompt}\n\n【完整性硬性要求】必须排版至原文最后一段，不得省略任何正文。完成最后一段并闭合全部 HTML 标签后，必须在输出末尾追加 <span data-format-complete="true"></span>，该标记前不能遗漏正文。` }];
  let htmlContent = '';
  let finishReason = '';
  for (let attempt = 0; attempt < 4; attempt += 1) {
+  options.progress?.(attempt?'正在补全排版内容，不重复扣积分':'正在按模板组件排版');
   const completion = await requestFormatCompletion(cfg, messages);
   htmlContent += completion.content;
   finishReason = completion.finishReason;
@@ -1252,11 +1185,16 @@ app.post('/api/format', async (req, res) => {
   }
  }
  if (!isOutdoor) htmlContent = finalizeGeneralThemeHtml(htmlContent, currentStyle);
- res.json({ success: true, data: { html: htmlContent, style: normalizedStyle, template: isOutdoor ? 'outdoor' : 'general' } });
- } catch (err) {
- console.error('排版失败:', err);
- res.json({ success: false, error: err.message });
+ if(options.preserve){
+  try{htmlContent=require('./agents/layout-content').finishLayout(htmlContent,options.preserve);}
+  catch(error){if(options.repaired)throw error;options.progress?.('正在修复内容或图片位置，不重复扣积分');return formatContent({text,style,template,theme},{...options,repaired:true});}
  }
+ return {html:htmlContent,style:normalizedStyle,template:isOutdoor?'outdoor':'general'};
+}
+
+app.post('/api/format', async (req,res)=>{
+ try {res.json({success:true,data:await formatContent(req.body)});}
+ catch(error){console.error('排版失败:',error);res.json({success:false,error:error.message});}
 });
 
 function loadTrendingSourceConfig() {
@@ -1295,7 +1233,7 @@ function trendingSummary(value, maxLength = 180) {
  return text.length > maxLength ? `${text.slice(0, maxLength).replace(/[，、；：\s]+$/, '')}…` : text;
 }
 
-async function tavilyTrendingSearch({ query, timeRange, maxResults, sourceSelection, includeRawContent = false }) {
+async function tavilyTrendingSearch({ query, timeRange, maxResults, sourceSelection, includeRawContent = false, topic }) {
  const apiKey = getTavilyApiKey();
  if (!apiKey) throw new Error('热点搜索服务尚未配置，请联系管理员');
  const domains = getTrendingDomains(sourceSelection);
@@ -1306,12 +1244,12 @@ async function tavilyTrendingSearch({ query, timeRange, maxResults, sourceSelect
  try {
   const response = await fetch('https://api.tavily.com/search', {
    method:'POST', signal:controller.signal, headers:{ Authorization:`Bearer ${apiKey}`, 'Content-Type':'application/json' },
-   body:JSON.stringify({ query, max_results:Math.min(20, Math.max(1, maxResults)), search_depth:'basic', topic:sourceSelection.includes('social') && !sourceSelection.includes('all') ? 'general' : 'news', time_range:timeRange, include_raw_content:includeRawContent ? 'text' : false, ...(domains.length ? { include_domains:domains } : {}) })
+   body:JSON.stringify({ query, max_results:Math.min(20, Math.max(1, maxResults)), search_depth:'basic', topic:topic || (sourceSelection.includes('social') && !sourceSelection.includes('all') ? 'general' : 'news'), time_range:timeRange, include_raw_content:includeRawContent ? 'text' : false, ...(domains.length ? { include_domains:domains } : {}) })
   });
   const text = await response.text();
   let data;
   try { data = text ? JSON.parse(text) : {}; } catch { throw new Error(`Tavily 返回了无效响应（HTTP ${response.status}）`); }
-  if (!response.ok) throw new Error(data.detail?.error || data.message || data.error || `Tavily 请求失败（HTTP ${response.status}）`);
+  if (!response.ok) throw Object.assign(new Error(data.detail?.error || data.message || data.error || `Tavily 请求失败（HTTP ${response.status}）`),{httpStatus:response.status});
   return Array.isArray(data.results) ? data.results : [];
  } catch (error) {
   if (timedOut || error?.name === 'AbortError') throw new Error(`热点搜索响应超时（${Math.round(timeoutMs / 1000)}秒），请缩小返回条目或稍后重试`);
@@ -1368,30 +1306,8 @@ app.post('/api/trending/search', async (req, res) => {
 
 app.post('/api/trending/report', async (req, res) => {
  try {
-  const keyword = cleanTrendingString(req.body?.keyword);
-  const articles = Array.isArray(req.body?.articles) ? req.body.articles.slice(0, 8) : [];
-  if (articles.length < 2) return res.status(400).json({ success:false, error:'请至少选择 2 篇文章' });
-  const sourceText = articles.map((item,index) => {
-   const body = cleanTrendingString(item.rawContent || item.content || item.summary).slice(0, 10000);
-   return `[文章${index+1}]
-标题：${cleanTrendingString(item.title)}
-来源：${cleanTrendingString(item.source)}
-时间：${cleanTrendingString(item.date) || '时间待确认'}
-链接：${String(item.url || '').slice(0, 2000)}
-摘要：${cleanTrendingString(item.summary)}
-正文：${body}`;
-  }).join('\n\n');
-  const template = fs.readFileSync(path.join(__dirname, '../skills/trending-insight/report-prompt.md'), 'utf8');
-  const cfg = getTextConfig();
-  if (!cfg.apiUrl || !cfg.apiKey || !cfg.model) throw new Error('请先配置文本模型 API');
-  const prompt = template.replace(/\{\{keyword\}\}/g, keyword || '未命名主题').replace(/\{\{articles\}\}/g, sourceText);
-  const response = await requestTextModel(cfg, { messages:[{ role:'user', content:prompt }] });
-  const text = await response.text();
-  let data; try { data=text?JSON.parse(text):{}; } catch { throw new Error(`文本模型返回了无效响应（HTTP ${response.status}）`); }
-  if (!response.ok || data.error) throw new Error(data.error?.message || `文本模型请求失败（HTTP ${response.status}）`);
-  const report = String(data.choices?.[0]?.message?.content || '').replace(/^\s*```(?:html)?\s*/i,'').replace(/\s*```\s*$/,'').trim();
-  if (!report) throw new Error('文本模型没有返回报告内容');
-  res.json({ success:true, data:{ report, articleCount:articles.length, keyword } });
+  const {report,articleCount,keyword}=await require('./agents/skills/research--report/scripts/report').generateReport(req.body||{},getTextConfig());
+  res.json({ success:true, data:{ report, articleCount, keyword } });
  } catch (error) {
   console.error('生成热点报告失败:', error);
   res.status(502).json({ success:false, error:error.message });
@@ -1406,8 +1322,7 @@ function buildInsightQueries(question, analysisMode = 'quick') {
  return [...new Set(queries)].slice(0, analysisMode === 'deep' ? 5 : 3);
 }
 
-async function callTrendingInsightModel(prompt) {
- const cfg = getTextConfig();
+async function callTrendingInsightModel(prompt, cfg = getTextConfig()) {
  if (!cfg.apiUrl || !cfg.apiKey || !cfg.model) throw new Error('请先配置文本模型 API');
  const response = await requestTextModel(cfg, { messages:[{ role:'user', content:prompt }] });
  const text = await response.text();
@@ -1437,10 +1352,10 @@ function normalizeTrendingInsightNumbering(insight, topicCount) {
  return normalized;
 }
 
-async function generateTrendingInsightData({ userId, question, timeRange, sourceSelection, topicCount, analysisMode }, updateProgress = () => {}) {
+async function generateTrendingInsightData({ userId, question, timeRange, sourceSelection, topicCount, analysisMode, modelConfig }, updateProgress = () => {}) {
  const searchLimit = analysisMode === 'deep' ? 50 : 18;
  const perSearchLimit = analysisMode === 'deep' ? 12 : 6;
- const cacheKey = crypto.createHash('sha256').update(JSON.stringify([userId, question, timeRange, sourceSelection, topicCount, analysisMode])).digest('hex');
+ const cacheKey = crypto.createHash('sha256').update(JSON.stringify([userId, question, timeRange, sourceSelection, topicCount, analysisMode, modelConfig])).digest('hex');
  const cached = trendingInsightCache.get(cacheKey);
  if (cached && Date.now()-cached.createdAt < TRENDING_INSIGHT_CACHE_TTL) {
   updateProgress('complete', 100, '生成完成');
@@ -1479,7 +1394,7 @@ async function generateTrendingInsightData({ userId, question, timeRange, source
  const sourceText = sources.map(item => `[${item.id}] 标题：${item.title}\n来源：${item.source}\n时间：${item.date || '待确认'}\n网址：${item.url}\n摘要：${item.summary}`).join('\n\n');
  updateProgress('analyzing', 65, 'AI 正在分析');
  const validationInstruction = analysisMode === 'deep' ? '\n\n## 深度模式交叉验证\n同一话题应尽量分别引用权威媒体、行业报道、社交社区和海外媒体的资料，并在 sourceIds 中保留这些来源；不要把同一域名的多篇文章当成多类来源。' : '';
- const insight = normalizeTrendingInsightNumbering(await callTrendingInsightModel(`${promptTemplate}${validationInstruction}\n\n## 用户问题\n${question}\n\n## 需要返回的话题数量\n${topicCount}\n\n## 搜索资料\n${sourceText}`), topicCount);
+ const insight = normalizeTrendingInsightNumbering(await callTrendingInsightModel(`${promptTemplate}${validationInstruction}\n\n## 用户问题\n${question}\n\n## 需要返回的话题数量\n${topicCount}\n\n## 搜索资料\n${sourceText}`, modelConfig), topicCount);
  updateProgress('validating', 92, 'AI 正在校验');
  const validIds = new Set(sources.map(item => item.id));
  const validationCategories = ['authoritative','industry','social','international'];
@@ -1523,8 +1438,8 @@ app.post('/api/trending/insight-tasks', (req, res) => {
   const topicCount = Math.min(8, Math.max(3, Number.parseInt(req.body?.topicCount, 10) || 5));
   const analysisMode = req.body?.analysisMode === 'deep' ? 'deep' : 'quick';
   const user = currentUser();
-  const reservation = billing.reserveCredits(user.id, analysisMode === 'deep' ? 2 : 1, 'trending_insight');
-  res.setHeader('X-Credit-Cost',String(analysisMode === 'deep' ? 2 : 1));
+  const reservation = billing.reserveCredits(user.id, insightCreditCost(analysisMode), 'trending_insight');
+  res.setHeader('X-Credit-Cost',String(insightCreditCost(analysisMode)));
   res.setHeader('X-Credit-Balance',String(billing.wallet(user.id).balance));
   const taskId = crypto.randomUUID();
   const task = { id:taskId, userId:user.id, status:'running', stage:'queued', progress:0, message:'AI 正在准备', createdAt:Date.now(), updatedAt:Date.now(), data:null, error:'' };
@@ -1865,12 +1780,14 @@ app.post('/api/config/image', (req, res) => {
 });
 
 // 测试接口
-app.post('/api/test/text', async (req, res) => {
- res.json({ success: true, message: '连接成功' });
-});
-app.post('/api/test/image', async (req, res) => {
- res.json({ success: true, message: '连接成功' });
-});
+const xhsPublisherModule=require('./agents/xhs-publisher');
+const directXhsBinary=path.resolve(__dirname,'../tools/xhs/v2.5.5/xiaohongshu-mcp-windows-direct.exe');
+const bundledXhsBinary=fs.existsSync(directXhsBinary)?directXhsBinary:path.resolve(__dirname,'../tools/xhs/v2.5.5/xiaohongshu-mcp-windows-amd64.exe');
+const nativeXhsBinary=process.env.XHS_NATIVE_BINARY||(process.env.NODE_ENV!=='test'&&process.platform==='win32'&&fs.existsSync(bundledXhsBinary)?bundledXhsBinary:'');
+const xhsNative = nativeXhsBinary&&process.env.XHS_PUBLISHER_MODE!=='external' ? require('./agents/xhs-native').createNativePublisher({db:billing.db,binary:nativeXhsBinary,root:path.resolve(DATA_DIR,'xhs-native')}) : null;
+if(xhsNative) process.on('exit',()=>xhsNative.close());
+const xhsPublisher=xhsPublisherModule.createXhsPublisher(currentConfig,fetch,{native:xhsNative,getUserId:()=>currentUser()?.id,sessionRegistry:xhsPublisherModule.createSessionRegistry(billing.db)});
+require('./settings-service').mountSettingsTests(app,{currentUser,currentConfig,generateImage,testXhsPublisher:()=>xhsPublisher.status()});
 
 // ========== 8. 健康检查 & 全局错误 ==========
 app.get('/health', (req, res) => {
@@ -1893,7 +1810,7 @@ const accessTokenCache = new Map();
 const wechatMaterialUrlCache = new Map();
 
 // 获取 Access Token
-async function getAccessToken(authUser = currentUser()) {
+async function getAccessToken(authUser = currentUser(), options = {}) {
  if (!authUser) throw new Error('登录状态已失效，请重新登录');
  const userId = authUser.id;
  const cfg = decryptConfig(authUser.encryptedConfig);
@@ -1906,7 +1823,7 @@ async function getAccessToken(authUser = currentUser()) {
  }
 
  const url = `https://api.weixin.qq.com/cgi-bin/token?grant_type=client_credential&appid=${encodeURIComponent(wx.appId)}&secret=${encodeURIComponent(wx.appSecret)}`;
- const response = await fetch(url);
+ const response = await fetch(url, { signal: options.signal });
  const data = await response.json();
 
  if (data.access_token) {
@@ -1975,7 +1892,7 @@ app.get('/api/wechat/material/:mediaId', async (req, res) => {
    const cachedBuffer = fs.readFileSync(cacheFile);
    res.setHeader('Content-Type', meta.contentType || 'image/jpeg');
    res.setHeader('Content-Length', cachedBuffer.length);
-   res.setHeader('Cache-Control', 'private, max-age=86400');
+   res.setHeader('Cache-Control', 'private, no-store');
    return res.send(cachedBuffer);
   }
 
@@ -2017,7 +1934,7 @@ app.get('/api/wechat/material/:mediaId', async (req, res) => {
   fs.writeFileSync(metaFile, JSON.stringify({ contentType:imageType, cachedAt:new Date().toISOString() }));
   res.setHeader('Content-Type', imageType);
   res.setHeader('Content-Length', buffer.length);
-  res.setHeader('Cache-Control', 'private, max-age=86400');
+  res.setHeader('Cache-Control', 'private, no-store');
   res.send(buffer);
  } catch (err) {
   console.error('代理微信素材异常:', req.params.mediaId, err);
@@ -2025,8 +1942,8 @@ app.get('/api/wechat/material/:mediaId', async (req, res) => {
  }
 });
 
-async function uploadImageBufferToWechat(buffer, fileName, mimeType, user) {
- const token = await getAccessToken(user);
+async function uploadImageBufferToWechat(buffer, fileName, mimeType, user, options = {}) {
+ const token = await getAccessToken(user, options);
  const url = `https://api.weixin.qq.com/cgi-bin/material/add_material?access_token=${token}&type=image`;
  const boundary = '----WechatHelperBoundary' + Math.random().toString(36).substring(2);
  const requestBody = Buffer.concat([
@@ -2034,7 +1951,7 @@ async function uploadImageBufferToWechat(buffer, fileName, mimeType, user) {
   buffer,
   Buffer.from(`\r\n--${boundary}--\r\n`)
  ]);
- const response = await fetch(url, { method:'POST', headers:{ 'Content-Type':`multipart/form-data; boundary=${boundary}` }, body:requestBody });
+ const response = await fetch(url, { method:'POST', signal:options.signal, headers:{ 'Content-Type':`multipart/form-data; boundary=${boundary}` }, body:requestBody });
  const text = await response.text();
  console.log('微信返回:', text.substring(0, 200));
  let wxData; try { wxData=JSON.parse(text); } catch { throw new Error('微信API返回格式错误'); }
@@ -2126,9 +2043,9 @@ app.get('/api/wechat/diagnose', async (req, res) => {
 
 // ========== 公众号草稿箱 ==========
 
-async function getWechatMaterialImage(mediaId, token) {
+async function getWechatMaterialImage(mediaId, token, options = {}) {
  const response = await fetch(`https://api.weixin.qq.com/cgi-bin/material/get_material?access_token=${token}`, {
-  method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ media_id:mediaId })
+  method:'POST', signal:options.signal, headers:{'Content-Type':'application/json'}, body:JSON.stringify({ media_id:mediaId })
  });
  const contentType = response.headers.get('content-type') || 'application/octet-stream';
  const buffer = Buffer.from(await response.arrayBuffer());
@@ -2150,7 +2067,7 @@ async function getWechatMaterialImage(mediaId, token) {
 }
 
 async function uploadWechatContentImage(mediaId, token) {
- const { buffer, mimeType } = await getWechatMaterialImage(mediaId, token);
+ const { buffer, mimeType } = await getWechatMaterialImage(mediaId, token, {signal:AbortSignal.timeout(60000)});
  const extension = ({'image/jpeg':'jpg','image/png':'png','image/gif':'gif','image/webp':'webp'})[mimeType.split(';')[0].toLowerCase()] || 'png';
  const boundary = '----WechatContentImage' + Math.random().toString(36).slice(2);
  const requestBody = Buffer.concat([
@@ -2159,7 +2076,7 @@ async function uploadWechatContentImage(mediaId, token) {
   Buffer.from(`\r\n--${boundary}--\r\n`)
  ]);
  const response = await fetch(`https://api.weixin.qq.com/cgi-bin/media/uploadimg?access_token=${token}`, {
-  method:'POST', headers:{'Content-Type':`multipart/form-data; boundary=${boundary}`}, body:requestBody
+  method:'POST', signal:AbortSignal.timeout(60000), headers:{'Content-Type':`multipart/form-data; boundary=${boundary}`}, body:requestBody
  });
  const text = await response.text();
  let data; try { data = JSON.parse(text); } catch { throw new Error('上传正文图片失败：微信返回格式错误'); }
@@ -2245,7 +2162,8 @@ app.post('/api/wechat/create-draft', async (req, res) => {
  }
 });
 
-// ========== 卡兹克写作助手 ==========
+// ========== 观点写作助手（保留 khazix 接口名兼容现有客户端） ==========
+const { cleanOpinionArticle } = require('./opinion-writing');
 const khazixSessions = {};
 
 // 读取卡兹克 prompts 模板
@@ -2314,20 +2232,19 @@ app.post('/api/khazix/start', async (req, res) => {
  createdAt: new Date().toISOString()
  };
 
- const skill = getKhazixPrompt('start', { topic, materials });
-
- const prompt = getKhazixPrompt('start', { topic, materials, skill });
+ const prompt = getKhazixPrompt('start', { topic, materials });
 
  const cfg = getTextConfig();
  const response = await requestTextModel(cfg, { messages: [{ role: 'user', content: prompt }] });
 
+ if (!response.ok) throw new Error(`文本模型请求失败（HTTP ${response.status}）`);
  const responseText = await response.text();
  let result;
  try {
  const data = JSON.parse(responseText);
  result = JSON.parse(data.choices[0].message.content);
  } catch {
- result = { type: 'ready', analysis: '信息足够，开始写作' };
+ throw new Error('模型返回格式无效，请重试；本次积分将退回');
  }
 
  khazixSessions[sessionId].aiResponse = result;
@@ -2341,7 +2258,7 @@ app.post('/api/khazix/start', async (req, res) => {
  khazixSessions[sessionId].step = 'writing';
  res.json({
  success: true,
- data: { sessionId, step: 'writing', message: '好的，信息足够了。我现在为你写一篇卡兹克风格的文章。', analysis: result.analysis || '' }
+ data: { sessionId, step: 'writing', message: '好的，信息足够了。我现在根据你的素材和观点撰写文章。', analysis: result.analysis || '' }
  });
  }
  } catch (err) {
@@ -2371,13 +2288,14 @@ app.post('/api/khazix/chat', async (req, res) => {
  const cfg = getTextConfig();
  const response = await requestTextModel(cfg, { messages: [{ role: 'user', content: prompt }] });
 
+ if (!response.ok) throw new Error(`文本模型请求失败（HTTP ${response.status}）`);
  const responseText = await response.text();
  let result;
  try {
  const data = JSON.parse(responseText);
  result = JSON.parse(data.choices[0].message.content);
  } catch {
- result = { type: 'ready', message: '好的，我们开始写作。' };
+ throw new Error('模型返回格式无效，请重试；本次积分将退回');
  }
 
  if (result.type === 'ask') {
@@ -2403,22 +2321,21 @@ app.post('/api/khazix/finish', async (req, res) => {
  return res.json({ success: false, error: '会话已过期，请重新开始' });
  }
 
- const skill = getKhazixPrompt('start', { topic: session.topic, materials: session.materials }).split('\n')[0] || '';
  const context = session.history.map(h => `${h.role === 'user' ? '用户' : 'AI'}: ${h.content}`).join('\n');
 
  const prompt = getKhazixPrompt('finish', {
  topic: session.topic,
  materials: session.materials,
- skill,
  context
  });
 
  const cfg = getTextConfig();
  const response = await requestTextModel(cfg, { messages: [{ role: 'user', content: prompt }] });
 
+ if (!response.ok) throw new Error(`文本模型请求失败（HTTP ${response.status}）`);
  const responseText = await response.text();
  const data = JSON.parse(responseText);
- const article = data.choices[0].message.content;
+ const article = cleanOpinionArticle(data.choices[0].message.content);
 
  session.article = article;
  session.step = 'finished';
@@ -2448,6 +2365,7 @@ app.post('/api/khazix/review', async (req, res) => {
  const cfg = getTextConfig();
  const response = await requestTextModel(cfg, { messages: [{ role: 'user', content: prompt }] });
 
+ if (!response.ok) throw new Error(`文本模型请求失败（HTTP ${response.status}）`);
  const responseText = await response.text();
  const data = JSON.parse(responseText);
  const review = data.choices[0].message.content;
@@ -2547,5 +2465,8 @@ app.use((err, req, res, next) => {
  console.error('全局错误:', err);
  res.status(500).json({ success: false, error: err.message });
 });
+
+require('./agents').mountAgents(app, { billing, getTextConfig, getImageConfig, getTavilyApiKey, currentConfig, xhsPublisher,
+ requestContext, updateCurrentConfig, generateImage, generateTrendingInsightData, callAIWithTimeout, tavilyTrendingSearch, getAccessToken, uploadImageBufferToWechat, getWechatMaterialImage, renderGeneralFormat, formatContent, uploadWechatContentImage, dataDir: DATA_DIR });
 
 module.exports = app;

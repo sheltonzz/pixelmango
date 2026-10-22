@@ -1,0 +1,11 @@
+const test=require('node:test'),assert=require('node:assert/strict');
+const {DatabaseSync}=require('node:sqlite'),{createXhs}=require('../server/agents/xiaohongshu');
+for(const invalid of [false,true])test('rewrite prompts '+(invalid?'keeps originals on invalid output':'preserves copy and layout without generating images'),async t=>{
+ const db=new DatabaseSync(':memory:');t.after(()=>db.close());let settled;
+ const service=createXhs({db,billing:{reserveCredits:()=>({}),settleCredits:(r,ok)=>{settled=ok;}},tools:{withUser:(u,f)=>f(),image:()=>assert.fail('no images'),text:async(role,input)=>{assert.equal(role,'xhs_prompt_rewrite');assert.equal(input.style.name,'复古印刷');assert.equal(input.palette.name,'海盐蓝');assert.equal(input.design.pages[0].placement,'bottom');return {pages:invalid?[]:[{prompt:'完整的奖杯近景与球场环境，复古印刷质感'}]};}}});
+ const record={id:'r',userId:'u',kind:'task',status:'done',productionType:'mixed',mode:'ai',templateStyle:'retro',palette:'ocean',spent:0,budget:30,events:[],confirmedPlan:true,note:{title:'主题',body:'完整正文',tags:[],pages:[{heading:'标题',body:'逐页正文'}]},design:{pages:[{prompt:'旧提示词',layout:'balanced',density:'standard',placement:'bottom'}]},images:{0:{name:'old.png'}},publishPages:{0:{}},review:{approved:true}};
+ db.prepare('INSERT INTO xhs_records VALUES(?,?,?,?)').run('r','u','task',JSON.stringify(record));
+ assert.throws(()=>service.rewritePrompts({id:'u'},'r',{confirmedCost:0}));
+ service.rewritePrompts({id:'u'},'r',{confirmedCost:1});for(let i=0;i<100&&service.owned('u','r').status==='running';i++)await new Promise(r=>setTimeout(r,2));const out=service.owned('u','r');assert.deepEqual(out.note,record.note);assert.equal(out.design.pages[0].placement,'bottom');
+ if(invalid){assert.equal(out.status,'failed');assert.deepEqual(out.images,record.images);assert.deepEqual(out.design,record.design);assert.equal(out.spent,0);assert.equal(settled,false);}else{assert.equal(out.status,'awaiting_plan');assert.equal(out.confirmedPlan,false);assert.equal(out.spent,1);assert.deepEqual(out.images,{});assert.equal(out.imageHistory[0].image.name,'old.png');assert.match(out.design.pages[0].prompt,/复古印刷/);assert.equal(out.review,undefined);assert.equal(settled,true);}
+});

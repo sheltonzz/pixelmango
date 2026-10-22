@@ -4,6 +4,39 @@
 
 项目采用原生 HTML/CSS/JavaScript 前端和 Node.js + Express 后端。用户注册登录后，可按用户 ID 独立保存模型、搜索和微信公众号配置。
 
+## 公众号多专家工作台（2026-09）
+
+本副本默认使用 **3001** 端口。在 PowerShell 中运行：
+
+```powershell
+cd C:\Users\roger\pixelmango-0910
+npm.cmd start
+```
+
+打开 <http://localhost:3001> 使用新工作台；<http://localhost:3001/studio> 为原有创作工具，<http://localhost:3001/studio#settings> 为服务设置。若当前终端已有 `PORT` 环境变量，它仍优先于默认值，可用 `$env:PORT="3001"` 指定。
+
+工作流程：总编制定计划 → 研究员整理资料并给出三个选题 → 用户确认 → 作者写稿 → 审稿编辑检查及最多两次自动返工 → 发布专员根据文章选择原有排版 → 视觉设计师询问封面来源 → 用户选择微信素材库图片或确认 AI 生图（专家自主选择原有封面风格） → 预览并确认 → 创建公众号草稿。正式群发由用户在微信公众平台完成。
+
+- 专家使用独立的角色指令和结构化交付，复用已配置的文本、生图、Tavily 与微信服务。默认联网研究；关闭时需要在需求或品牌资料中提供事实依据。审稿只针对给定资料，不代表对所有来源全文进行核验。
+- 普通联网流程使用 AI 封面为 10 积分：总编、检索、研究、写作、审核、自动排版选型、视觉方案各 1，生图 3；使用素材库封面为 6 积分。自动返工和用户修改会产生新增步骤费用。预算默认 20，可设置 10–100；不足时停止为待处理状态，增加预算或补充账户积分后继续。
+- 交付预览提供原站 6 种通用、9 种定制排版。悬浮或点击风格显示当前文章的真实 HTML 与原有 CSS、组件，点击应用不重写正文、不扣积分。封面支持原有 4 种风格，AI 重新生成前确认 4 积分，亦可换用微信素材库图片（不扣积分）；失败保留旧封面，继续时复用已成功的视觉方案。
+- 任务导航保留完整“任务记录”和当前打开任务的快捷入口。专家卡片显示等待、工具调用中、完成与失败；执行区展示真实工具、耗时、积分和错误信息。素材库加载过程在选图窗口显示。
+- 修改已提交的作品只改变本地成果，并标记“尚未同步到公众号”；再次确认提交将创建新草稿，不修改之前的微信草稿。正文配图暂未接入。
+- 每个用户同时执行一个生成任务；修改最多五次。暂停会等待已发出的步骤结束，保留成功结果与对应扣费。重试复用成功步骤，失败步骤自动退款。
+- 任务、事件、专家结果与积分预留存放在现有 SQLite 的 `agent_tasks` / 计费表中。封面存放在 `server/data/agent-assets/`，通过鉴权接口访问。刷新后恢复最后打开的任务；服务重启后需重新登录，未完成任务可继续。
+- 提交草稿必须经过单独确认。成功结果会保存，重复确认不会再次提交。网络中断而无法判断微信是否已接收时，任务进入“待核实草稿”，必须先在公众号草稿箱核实。
+- 本副本登录 Cookie 使用 `pixel_mango_session`，与旧项目的 `session` 分开。切换到此版本后需要重新登录。
+
+实现位于 `server/agents/`、`public/agents.html`、`public/css/agents.css` 和 `public/js/agents.js`。默认页面采用深色、薄荷绿光效和专家网络。可选的 `APP_DATA_DIR`、`APP_CONFIG_DIR` 和已有的 `APP_DB_PATH` 用于测试或独立部署；默认不改变现有数据位置。
+
+验证命令：
+
+```powershell
+npm.cmd run test:agents
+```
+
+测试覆盖专家交接、扣费/退款、返工上限、暂停、预算、恢复、用户隔离、封面权限以及草稿幂等。HTTP 集成测试使用 `test-results/` 下的隔离数据库和模拟服务，不访问真实模型、Tavily 或微信。`tests/agents-browser.cjs` 为浏览器交互检查，需要安装 Playwright 或用 `PLAYWRIGHT_MODULE` 指向已有模块，`CHROME_PATH` 可指定本地 Chromium；截图同样写入 `test-results/`。模拟测试通过并不代表真实公众号凭据、权限和 IP 白名单已经验证。
+
 ## 功能概览
 
 ### 热点追踪
@@ -180,7 +213,7 @@ npm.cmd install
 CONFIG_ENCRYPTION_KEY=replace-with-a-long-random-secret
 SESSION_SECRET=replace-with-another-long-random-secret
 NODE_ENV=production
-PORT=3000
+PORT=3001
 ADMIN_USERNAMES=sheltonzz
 SMTP_HOST=smtp.example.com
 SMTP_PORT=465
@@ -224,9 +257,9 @@ openssl rand -hex 32
 npm start
 ```
 
-打开：<http://localhost:3000>
+打开：<http://localhost:3001>
 
-健康检查：<http://localhost:3000/health>
+健康检查：<http://localhost:3001/health>
 
 ### 5. 配置个人服务
 
@@ -268,7 +301,7 @@ npm run password:reset -- 用户名
 | `CONFIG_ENCRYPTION_KEY` | 生产必填 | 自动生成本地主密钥 | 加密用户第三方配置；生产环境必须固定并安全备份 |
 | `SESSION_SECRET` | 生产必填 | 无可靠生产默认值 | 会话相关密钥，应与加密密钥不同 |
 | `NODE_ENV` | 建议 | 开发模式 | 设置为 `production` 后 Cookie 增加 `Secure` 属性 |
-| `PORT` | 否 | `3000` | HTTP 服务监听端口 |
+| `PORT` | 否 | `3001` | HTTP 服务监听端口 |
 | `TAVILY_API_KEY` | 否 | `server/tavilyConfig.json` | 平台 Tavily Key；环境变量优先级更高 |
 | `ADMIN_USERNAMES` | 建议 | 空 | 可进入“运营数据”的正式用户名，多个用户名用英文逗号分隔 |
 | `SMTP_HOST` | 注册必填 | 空 | 注册邮箱验证码所用 SMTP 服务器 |
@@ -323,7 +356,7 @@ npm run password:reset -- 用户名
 推荐架构：
 
 ```text
-互联网 → HTTPS / Nginx → 127.0.0.1:3000 / Node.js → 持久化数据目录
+互联网 → HTTPS / Nginx → 127.0.0.1:3001 / Node.js → 持久化数据目录
 ```
 
 基本步骤：
@@ -333,9 +366,9 @@ npm run password:reset -- 用户名
 3. 克隆仓库并执行 `npm install --omit=dev`。
 4. 设置生产环境变量，尤其是两个固定随机密钥。
 5. 使用 PM2 启动 `npm start` 并设置开机自启。
-6. 使用 Nginx 反向代理到 `127.0.0.1:3000`。
+6. 使用 Nginx 反向代理到 `127.0.0.1:3001`。
 7. 配置域名、SSL 证书和 HTTPS。
-8. 安全组仅开放需要的 `22`、`80`、`443` 端口，不向公网开放 `3000`。
+8. 安全组仅开放需要的 `22`、`80`、`443` 端口，不向公网开放 `3001`。
 9. 将 ECS 的固定公网出口 IPv4 加入微信公众号后台 IP 白名单。
 10. 对 `server/data/` 设置持久化备份。
 
@@ -405,3 +438,17 @@ npm.cmd start
 [gzh-design-skill](https://github.com/isjiamu/gzh-design-skill) 适配，原作者为甲木（Jiamu）× 摸鱼小李（Moyu Xiaoli），按 AGPL-3.0-or-later 使用。归属及网络部署义务见 [NOTICE.md](NOTICE.md)。
 
 这些衍生主题及相关适配代码须依照 AGPL-3.0-or-later 公开源代码并保留原作者署名；完整协议以原项目 LICENSE 为准。
+
+### 知识库与工作群聊
+
+- 导航“知识库”：支持含可提取文字的 PDF、DOCX、UTF-8 TXT/Markdown，单份最大 8MB、50 万字，每账号最多 100 份。点击上传区可选择本地文件，也可直接拖入；上传时选择团队共享或指定专家。未分配、停用、解析失败的文档不参与检索。可以查看解析正文、改名/分类、重新分配和删除。
+- 上传或更新后，系统会按标题、段落和列表预先切分并建立本地全文索引，保留文档名、标题层级和 PDF 页码。检索使用本地 FTS5/BM25 关键词排序，不训练模型、不调用嵌入服务，也不扣平台积分；最多 5 个命中片段随本次请求发给文本模型。旧文档会在服务重启时自动补建索引。
+- “工作群聊”：@ 选择专家，按顺序回复。每位实际回复专家 1 积分；不 @ 时由总编接待，可邀请最多两位专家，预留最多 3 积分，未使用与失败预留退回。专家使用自己的模型、长期记忆和被分配的知识库。聊天不会自动联网、生图或发布；实际创作通过总编简报确认后进入现有任务流程。
+- 群聊支持持久化、重命名、删除、选择知识库范围、查看工具过程与检索段落出处。删除文档停止后续检索，已有聊天与任务中的历史记录不自动删除。文章正文继续不显示引用与参考资料。
+- 新增数据表 agent_documents、agent_chats 位于既有 app.db，备份时一起保留；文档解析在有内存和超时限制的子进程中执行。服务重启后未完成的解析标记失败，未完成的回复中断并退回预留积分。
+- 升级后执行 npm install 安装 mammoth、pdf-parse，重启服务，再强制刷新页面。推荐 Node.js 24（PDF 解析依赖要求现代 Node 运行时）。
+- 回归：npm run test:agents；另有 tests/knowledge-chat-browser.cjs，使用本地隔离服务器、真实文档解析和模拟专家，运行时设置 PLAYWRIGHT_MODULE、CHROME_PATH。
+
+### 小红书发布
+
+小红书图文任务支持连接独立浏览器自动化服务、扫码登录、上传最终画布和确认发布。部署与容器图片访问配置见 [docs/xiaohongshu-publishing.md](docs/xiaohongshu-publishing.md)。

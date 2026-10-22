@@ -1,0 +1,1 @@
+(function(root){const layout={"name":"口播字幕","title":[80,60,920,240],"body":[[100,880,880,420]]};if(typeof module==='object'&&module.exports)module.exports=layout;else(root.xhsLayouts||(root.xhsLayouts={}))["talk-subtitle"]=layout;})(typeof window==='undefined'?globalThis:window);

@@ -1,0 +1,1 @@
+(function(root){const layout={"name":"图文讲解","title":[80,90,920,230],"body":[[100,650,880,640]]};if(typeof module==='object'&&module.exports)module.exports=layout;else(root.xhsLayouts||(root.xhsLayouts={}))["cosmic-focus"]=layout;})(typeof window==='undefined'?globalThis:window);

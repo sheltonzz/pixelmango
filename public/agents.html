@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-ui="modern">
+<head>
+<script src="/js/session-isolation.js?v=20261021"></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090f12">
+  <title>Pixel Mango · 内容工作台</title>
+  <script src="/js/agent-theme.js?v=3"></script>
+  <link rel="stylesheet" href="/css/agents.css?v=20261020-image-actions">
+  <link rel="stylesheet" href="/css/agent-workspace.css?v=20261008-auth-gates">
+  <link rel="stylesheet" href="/css/agent-theme.css?v=20260923-typing">
+  <script src="/js/agent-expert-labels.js?v=20261005-expert-display" defer></script>
+  <script src="/js/agent-delivery.js?v=20261020-preview" defer></script>
+  <script src="/js/agent-timeline.js?v=20261004-platform" defer></script>
+  <script src="/js/agent-service-presets.js?v=20260913" defer></script>
+  <script src="/js/agent-task-status.js?v=20261018-capacity" defer></script>
+  <script src="/js/agent-settings.js?v=20261015-login-session" defer></script>
+  <script src="/js/agent-toolkit.js?v=20261005-expert-display" defer></script>
+  <script src="/js/agent-account.js?v=20261004-expert-names" defer></script>
+  <script src="/js/agent-workspace.js?v=20261007-knowledge-actions" defer></script>
+  <link rel="stylesheet" href="/css/agent-xhs.css?v=20261017-expert-questions">
+  <script src="/js/agent-xhs-presentation.js?v=20261017-review-label" defer></script><script src="/js/image-zip.js"></script><script src="/js/agent-wechat-flow.js?v=20261007-network-cards" defer></script><script src="/js/agent-xhs-flow.js?v=20261016-final-review" defer></script><script src="/templates/xiaohongshu/styles.js?v=20261017-palettes" defer></script><script src="/templates/xiaohongshu/shared/text-layout.js?v=20261017-text-regenerate" defer></script><script src="/templates/xiaohongshu/layouts/knowledge-card.js?v=20261007-publish-confirm" defer></script><script src="/templates/xiaohongshu/layouts/comparison.js?v=20261007-unified-columns" defer></script><script src="/templates/xiaohongshu/layouts/steps.js?v=20261007-publish-confirm" defer></script><script src="/templates/xiaohongshu/layouts/photo-caption.js?v=20261007-publish-confirm" defer></script><script src="/templates/xiaohongshu/layouts/grid.js?v=20261007-publish-confirm" defer></script><script src="/templates/xiaohongshu/layouts/full-bleed.js" defer></script><script src="/templates/xiaohongshu/layouts/talk-subtitle.js?v=20261007-unified-columns" defer></script><script src="/templates/xiaohongshu/layouts/cosmic-cover.js?v=20261007-unified-columns" defer></script><script src="/templates/xiaohongshu/layouts/cosmic-focus.js?v=20261007-unified-columns" defer></script><script src="/templates/xiaohongshu/layouts/journal-cover.js?v=20261007-unified-columns" defer></script><script src="/templates/xiaohongshu/layouts/parallel-reading.js?v=20261007-unified-columns" defer></script><script src="/templates/xiaohongshu/renderer.js?v=20261017-text-regenerate" defer></script><script src="/templates/xiaohongshu/reflow.js?v=20261018-capacity" defer></script><script src="/templates/xiaohongshu/plan-impact.js?v=20261016-final-review" defer></script><script src="/js/agent-xhs.js?v=20261018-handoff" defer></script>
+  <link rel="stylesheet" href="/css/agent-polish.css?v=20261008-next-step">
+  <link rel="stylesheet" href="/css/agent-skills.css?v=20260930-config">
+  <script src="/js/agent-skills.js?v=20261006-all-skills" defer></script>
+  <script src="/js/agent-article-images.js?v=20261020-preview" defer></script>
+  <script src="/js/agents.js?v=20261020-preview" defer></script>
+  <link rel="stylesheet" href="/css/agent-about.css?v=20261008-intro">
+  <link rel="stylesheet" href="/css/ui-modern.css?v=20261019-composer-focus" id="ui-modern-styles">
+</head>
+<body>
+<svg class="icon-defs" aria-hidden="true"><defs>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M4 22v-3a8 8 0 0 1 16 0v3"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
+  <symbol id="i-team" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 21v-3a6 6 0 0 1 12 0v3M16 5a3 3 0 0 1 0 6m3 10v-3a6 6 0 0 0-2-4"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="m12 3 2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5L12 3Z"/></symbol>
+  <symbol id="i-tool" viewBox="0 0 24 24"><path d="m14 5 5 5M4 20l3-7L17 3l4 4-10 10-7 3Z"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7v1"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></symbol>
+  <symbol id="i-doc" viewBox="0 0 24 24"><path d="M14 3H5v18h14V8l-5-5Zm0 0v5h5M8 12h8M8 16h6"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 4h16v12H9l-5 4V4Z"/><path d="M8 8h8M8 12h5"/></symbol>
+  <symbol id="i-memory" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="3"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4M10 10h4v4h-4z"/></symbol>
+  <symbol id="i-library" viewBox="0 0 24 24"><path d="M3 4h4v16H3zM10 4h4v16h-4zM16 5l3-1 3 15-3 1zM3 8h4M10 8h4"/></symbol>
+  <symbol id="i-expert-config" viewBox="0 0 24 24"><circle cx="8" cy="7" r="3"/><path d="M2 20v-3a6 6 0 0 1 10-4M16 4v16M13 8h8M13 16h8"/><circle cx="16" cy="8" r="2"/><circle cx="18" cy="16" r="2"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+</defs></svg>
+<aside class="sidebar" id="sidebar">
+  <a class="brand" href="/"><span class="brand-mark"><img src="/assets/brand/pixel-mango-logo.svg" alt="像素芒果 Logo" width="36" height="39"></span><span>Pixel Mango<small>像素芒果 · AGENT STUDIO</small></span></a>
+  <div class="sidebar-divider"></div>
+  <p class="nav-label">工作空间</p>
+  <nav aria-label="主导航">
+    <button class="nav active" data-view="work"><svg><use href="#i-grid"/></svg>工作台</button>
+
+    <button class="nav" data-view="history"><svg><use href="#i-clock"/></svg>任务记录</button>
+    <button class="nav" data-view="chat"><svg><use href="#i-chat"/></svg>工作群聊</button>
+    <button class="nav" data-view="knowledge"><svg><use href="#i-library"/></svg>知识库</button>
+    <button class="nav" data-view="memory"><svg><use href="#i-memory"/></svg>记忆</button>
+  </nav>
+  <div class="sidebar-divider"></div>
+  <p class="nav-label">工具与配置</p>
+  <nav aria-label="工具导航">
+    <button class="nav" data-view="team"><svg><use href="#i-team"/></svg>专家团队</button>
+    <a class="nav" href="/studio"><svg><use href="#i-tool"/></svg>创作工具<span>↗</span></a>
+    <a class="nav" href="#settings" data-view="settings"><svg><use href="#i-settings"/></svg>服务设置<span>↗</span></a>
+    <button class="nav" data-view="about"><svg aria-hidden="true"><use href="#i-info"/></svg>关于</button>
+  </nav>
+  <div class="sidebar-bottom">
+    <div class="credit-box"><span><span class="tiny-spark">✧</span> 创作积分</span><b id="credits">—</b><small>每一步消耗，清晰可见</small></div>
+    <button class="account" id="account-button" data-action="auth"><span class="avatar">P</span><span id="account-label">登录工作台<small>连接你的创作空间</small></span><span>↗</span></button>
+  </div>
+</aside>
+<div class="app-shell">
+  <header class="topbar"><div class="breadcrumb"><button class="menu-button" data-action="menu" aria-label="展开导航">☰</button><span>工作空间</span><span class="slash">/</span><strong id="view-name">公众号创作</strong><div id="workspace-platform" class="workspace-platform" role="group" aria-label="创作平台"><button type="button" data-platform="work">公众号</button><button type="button" data-platform="xhs">小红书</button></div></div><div class="topbar-right"><button type="button" id="topbar-login" class="secondary topbar-login" data-action="login">登录</button><span class="system-status" id="system-status"><i></i>等待连接</span><a href="#settings" data-view="settings" class="icon-button" aria-label="服务设置"><svg><use href="#i-settings"/></svg></a></div></header>
+  <main>
+    <section id="work-view" class="view">
+      <h1 class="sr-only">公众号创作</h1>
+      <div class="workspace-grid">
+        <div class="work-column">
+          <section class="team-canvas" aria-label="专家协作网络">
+            <div class="canvas-top"><span><i class="live-dot"></i>专家协作网络</span><button class="text-button" id="network-toggle" hidden aria-expanded="false">展开协作网络 ↗</button></div>
+            <div class="network-stage">
+              <svg class="network-lines" viewBox="0 0 700 270" preserveAspectRatio="none" aria-hidden="true"><path d="M350 135 125 57M350 135 575 57M350 135 100 135M350 135 600 135M350 135 125 218M350 135 575 218"/><ellipse cx="350" cy="135" rx="190" ry="98"/><ellipse cx="350" cy="135" rx="125" ry="65"/></svg>
+              <div class="core"><div class="core-orbit"></div><div class="core-orbit second"></div><div class="core-sphere"><svg><use href="#i-spark"/></svg></div><span>团队协作</span><small id="core-status">等待你的创作指令</small></div>
+              <div id="network-experts" class="expert-network-grid"></div>
+            </div>
+            <div class="canvas-bottom"><span id="team-caption">各有所长，协作成篇。</span><button class="text-button" data-view="team">认识你的团队 <span>↗</span></button></div>
+          </section>
+          <section id="composer-section" class="composer-section">
+            <div class="section-title"><h2>今天，想创作什么？</h2><span class="mono">从一个想法开始</span></div>
+            <form id="mission-form" class="composer">
+              <label for="brief" class="sr-only">创作需求</label><textarea id="brief" maxlength="4000" minlength="8" required placeholder="告诉总编你的想法。例如：围绕秋季露营，为我们的户外品牌策划一篇有实用价值的公众号文章，搭配一张自然风格封面……"></textarea>
+              <details class="brief-details"><summary>补充读者与品牌资料 <span>＋</span></summary><div class="brief-fields"><label>目标读者<input id="audience" maxlength="300" placeholder="例如：25–35 岁的城市户外爱好者"></label><label>品牌资料与写作要求<textarea id="brand-context" maxlength="6000" placeholder="品牌介绍、产品事实、参考资料、希望避免的表达……"></textarea></label></div></details>
+              <div class="composer-footer"><label class="search-toggle"><input type="checkbox" id="use-search" checked><span class="toggle"></span>联网研究</label><label class="budget-label">预算 <input id="budget" type="number" min="10" max="100" value="20" aria-label="任务积分预算">积分</label><button class="primary" type="submit" id="start-button">交给总编确认需求<svg><use href="#i-arrow"/></svg></button></div>
+            </form>
+            <div class="suggestions"><span>试试这些灵感</span><button data-prompt="围绕秋季露营，为户外生活品牌策划一篇公众号文章，面向周末出游的年轻人，重点提供实用建议，配自然风封面。">↗ 秋日户外企划</button><button data-prompt="围绕 AI 如何改变日常工作，写一篇给普通职场读者的公众号文章，结合可靠资料，少讲术语，多给实用建议。">↗ AI 趋势解读</button><button data-prompt="为一家独立咖啡品牌策划秋季公众号内容，面向城市咖啡爱好者，介绍秋日饮用灵感，不虚构产品或促销信息。">↗ 品牌内容故事</button></div>
+            <p class="composer-note">总编先确认意图与关键信息。你确认创作简报后，团队才开始执行。需求整理每轮 1 积分，计入预算。</p>
+          </section>
+          <section id="task-section" hidden>
+            <div class="section-title"><h2 id="task-title">创作任务</h2><span id="task-status" class="status-pill"></span><button type="button" class="text-button" data-action="new">＋ 新建任务</button></div>
+            <div class="task-meta"><span id="task-spend"></span><div id="task-controls"></div></div>
+            <div id="task-error" class="notice" hidden></div>
+            <div id="task-decisions"></div>
+            <div id="decision-jump" hidden></div>
+            <div class="timeline-heading"><span>团队协作记录</span><span class="mono">ACTIVITY LOG</span></div>
+            <div id="task-timeline" class="timeline collaboration-feed" role="region" aria-label="团队协作记录" tabindex="0"></div>
+            <button id="timeline-more" class="secondary timeline-more" hidden>有新进展 ↓</button>
+          </section>
+        </div>
+        <aside class="preview-panel">
+          <div class="preview-heading"><div><svg><use href="#i-doc"/></svg><h2>交付预览</h2></div><button class="text-button preview-expand" id="preview-expand" hidden>大屏预览 ↗</button></div>
+          <div class="preview-tabs" role="tablist" aria-label="交付成果"><button role="tab" aria-selected="true" class="active" data-preview="article">文章</button><button role="tab" aria-selected="false" data-preview="cover">封面</button><button role="tab" aria-selected="false" data-preview="sources">参考资料</button></div>
+          <div id="delivery-meta" class="delivery-meta"></div>
+          <div id="preview-body" class="preview-body"></div>
+          <div class="delivery-checklist"><p>本次交付包含</p><div id="delivery-checks"></div></div>
+          <div class="preview-footer"><span class="wechat-mark">◉</span><span>连接微信公众号<small>审核通过后，一键提交草稿箱</small></span><span id="wechat-status" class="connection-label">待连接</span></div>
+        </aside>
+      </div>
+      <footer class="workspace-footer"><span><i></i>灵感属于你，繁琐交给团队。</span><span class="mono">PIXEL MANGO / AGENT STUDIO 01</span></footer>
+    </section>
+    <section id="team-view" class="view" hidden><h1 class="sr-only">专家团队</h1><div class="team-tabs" role="tablist" aria-label="专家团队"><button type="button" data-team="wechat" role="tab" aria-selected="true">公众号团队</button><button type="button" data-team="xiaohongshu" role="tab" aria-selected="false">小红书团队</button></div><div id="expert-cards" class="expert-grid"></div><div class="team-explanation"><span class="eyebrow">协作方式</span><h2>总编统筹，专家接力，你来定稿。</h2><p>研究员交付选题，作者完成初稿，审稿编辑提出修改意见。正文审核通过后，发布专员选择排版；视觉设计师询问封面来源，再执行选图或生成。每一步的成果与积分都保存在任务中，失败后可以继续。</p><button class="primary" data-action="new">给团队一个新任务 <svg><use href="#i-arrow"/></svg></button></div></section>
+    <section id="history-view" class="view" hidden><h1 class="sr-only">任务记录</h1><div class="history-filter-row"><div class="platform-tabs history-filters" role="group" aria-label="筛选任务"><button type="button" data-history-filter="all" aria-pressed="true">全部</button><button type="button" data-history-filter="work" aria-pressed="false">公众号</button><button type="button" data-history-filter="xhs" aria-pressed="false">小红书</button></div><div class="history-toolbar-actions"><button type="button" class="history-trash-toggle" data-history-trash aria-pressed="false">回收站</button><button type="button" class="secondary history-new-task" data-action="new">＋ 新建任务</button></div></div><p id="history-trash-note" class="service-help" hidden>任务将在移入回收站 30 天后永久删除，期间可以恢复。</p><h2 id="wechat-history-heading" hidden>公众号任务</h2><div id="history-list" class="history-list"></div><h2 id="xhs-history-heading" hidden>小红书任务</h2><div id="xhs-history-list" class="history-list"></div></section>
+    <section id="settings-view" class="view" hidden><h1 class="sr-only">服务设置</h1><div id="settings-content" class="settings-grid"></div></section>
+    <section id="toolkit-view" class="view" hidden><h1 class="sr-only">专家配置</h1><div id="toolkit-content"></div></section>
+    <section id="memory-view" class="view" hidden><h1 class="sr-only">记忆与档案</h1><div class="memory-tabs" role="tablist" aria-label="记忆与档案"><button type="button" role="tab" data-memory-tab="long" aria-selected="true">长期记忆</button><button type="button" role="tab" data-memory-tab="ip" aria-selected="false">IP 档案</button></div><div id="memory-content"></div><div id="ip-memory-content" hidden><div class="ip-memory-toolbar"><div><h2>IP 档案</h2><p>与 IP 孵化教练沟通并确认后，定位卡会保存在这里。</p></div><button class="primary" id="xhs-new-ip">新建 IP 档案</button></div><div class="xhs-layout"><aside id="xhs-ip-list" class="workspace-card"></aside><div id="xhs-ip-detail" class="workspace-card"><p>选择一个 IP 档案，或开始新的定位对话。</p></div></div></div></section>
+    <section id="about-view" class="view" hidden aria-labelledby="about-title">
+      <div class="about-intro"><h1 id="about-title">关于 Pixel Mango</h1><p>Pixel Mango（像素芒果）是一款面向公众号与小红书的 AI 内容创作工作台。你可以从一个想法开始，也可以带着已有文案，让专家团队协作完成选题、写作、审核、配图与排版；还可以在工作群聊中向专家提出需求，或使用独立工具制作封面、正文配图和海报。结合知识库与长期记忆，团队能够参考你的资料与偏好，创作过程可追溯，关键步骤由你确认，帮助你将自己的观点与灵感转化为可发布的内容。</p></div>
+<nav class="about-category-nav" aria-label="关于页面问题分类"><a href="#about-create">创作入口</a><a href="#about-publish">发布配置</a><a href="#about-billing">积分与费用</a><a href="#about-skills">专家与技能</a><a href="#about-principles">创作理念</a></nav>
+<section class="about-category" id="about-create" aria-labelledby="about-create-heading"><h2 id="about-create-heading" class="about-category-heading">创作入口 · 我想生成不同内容，该从哪里开始？</h2><article class="about-card about-entry-guide" aria-labelledby="entry-guide-title">
+        <h2 id="entry-guide-title">想创作什么？从这里开始</h2>
+        <p>完整内容交给工作台的专家团队；只做某一步，可进入左侧「创作工具」或在「工作群聊」中提出要求。</p>
+        <div class="about-table-wrap"><table><caption class="sr-only">创作内容与功能入口</caption><thead><tr><th scope="col">想要的内容</th><th scope="col">入口位置</th><th scope="col">怎么开始</th></tr></thead><tbody>
+          <tr><th scope="row">公众号文章</th><td>工作台 → 公众号</td><td>描述主题、读者与要求，由团队完成写作、审核、排版与封面；确认后创建公众号草稿。</td></tr>
+          <tr><th scope="row">小红书图文笔记</th><td>工作台 → 小红书</td><td>输入想法、粘贴文案，或上传1–9张已有图片。上传图片后，文案师看图写作，审核后可用原图发布；看图、写作、审核各1积分，不收生图积分。教练简报与每轮整理各1积分，专业资料判断与实际检索各1积分；需要补查时，复核另计1积分，按实际执行步骤扣费。</td></tr>
+          <tr><th scope="row">活动／产品海报</th><td>创作工具 → AI生图 → 生成类型选「生成海报」</td><td>填写主题、文案，选择活动宣传或产品分享及风格、比例；确认方案后制作海报。也可在工作群聊请视觉设计师或配图专家先出海报方案，再进入创作工具制作。</td></tr>
+          <tr><th scope="row">公众号封面／正文配图</th><td>工作群聊 → @公众号·视觉设计师；或创作工具 → AI生图</td><td>封面和正文配图都可以在群聊生成。提供文章或段落，说明图片用途、风格与主体，例如“根据这篇文章生成一张公众号封面”或“为这一段生成一张正文配图”。只要方案时请说明“先不生图”。群聊每条消息最多生成一张，成品可下载；生成图片不会自动发布。公众号工作台也会在流程中询问封面来源。</td></tr>
+          <tr><th scope="row">已有文章排版</th><td>创作工具 → 排版助手</td><td>粘贴正文并选择模板；工作台已有成稿也可在交付预览中更换排版。</td></tr>
+          <tr><th scope="row">写作／改写</th><td>创作工具 → AI写作／风格改写</td><td>提供主题或原文和修改要求；也可在工作群聊中选择内容作者或笔记文案师。</td></tr>
+          <tr><th scope="row">热点研究／数据复盘</th><td>创作工具 → 热点追踪；或工作群聊</td><td>搜索关键词、使用 AI 热点洞察；公众号选题可找选题研究员，小红书热点与复盘可找数据分析师。分析所需的账号、服务和真实数据按任务准备。</td></tr>
+        </tbody></table></div>
+        <p><a href="/studio">打开创作工具 ↗</a> · 专家能力与依赖服务可在下方技能列表及「专家团队」中查看。</p>
+      </article></section>
+<section class="about-category" id="about-publish" aria-labelledby="about-publish-heading"><h2 id="about-publish-heading" class="about-category-heading">发布配置 · 发布前需要连接和配置什么？</h2><article class="about-card about-publish-guide" aria-labelledby="publish-guide-title">
+        <h2 id="publish-guide-title">发布前怎么配置？</h2>
+        <details open><summary>小红书：安装并连接浏览器助手</summary>
+          <ol>
+            <li><a href="/downloads/pixel-mango-browser-extension.zip" download>下载 Pixel Mango 浏览器助手</a>，将 ZIP 解压到固定文件夹。当前建议使用 Chrome 114 或更新版本。</li>
+            <li>在 Chrome 地址栏输入 <code>chrome://extensions</code>，开启「开发者模式」，点击「加载已解压的扩展程序」，选择含 <code>manifest.json</code> 的文件夹。安装后不要删除或移动这个文件夹。</li>
+            <li>回到「工作台 → 小红书」，在右侧交付预览底部点击「连接账号」，获取配对码。配对码有效期为 10 分钟，过期后重新获取。</li>
+            <li>点击浏览器工具栏中的 Pixel Mango 扩展，打开侧边栏，填写当前使用的 Pixel Mango 网站地址和配对码，点击「连接」。本地运行通常为 <code>http://localhost:3001</code>；使用线上网站时填写对应网站地址。</li>
+            <li>在同一个浏览器中打开并登录<a href="https://creator.xiaohongshu.com/" target="_blank" rel="noopener noreferrer">小红书创作中心</a>，确认是准备发布的账号。浏览器助手复用该登录状态。</li>
+            <li>回到工作台确认文案和图片，再由审核发布专员发起最终发布确认。发布期间保持 Chrome 运行，等待图片上传与发布结果。</li>
+          </ol>
+          <p>「浏览器助手已连接」表示设备配对成功，不代表小红书登录仍然有效。提示未登录时，请先登录创作中心再重试；连接离线时检查扩展是否启用、网站地址是否正确。发布结果不明确时先查看小红书创作中心，避免重复发布。</p>
+          <p>服务设置中的「小红书数据分析」扫码登录供数据分析师使用，与浏览器助手发布是两套连接；发布笔记不要求先连接小红书 MCP。</p>
+        </details>
+        <details><summary>公众号：配置 AppID、AppSecret 和 IP 白名单</summary>
+          <ol>
+            <li>由公众号管理员登录<a href="https://mp.weixin.qq.com/" target="_blank" rel="noopener noreferrer">微信公众平台</a>，找到开发者配置中的 AppID、AppSecret 和 IP 白名单。后台菜单名称可能调整，请以当前页面为准。</li>
+            <li>在像素芒果「服务设置 → 微信公众号」填写 AppID 与 AppSecret，点击「保存配置」。AppSecret 只填写在密钥配置项，不要发到工作群聊或公开截图。</li>
+            <li>将<strong>运行像素芒果后端的服务器公网出口 IP</strong>加入公众号 IP 白名单。使用线上服务时向网站管理员获取；本机运行时使用该电脑访问微信接口的公网出口 IP。不要填写网站域名、<code>localhost</code>、<code>127.0.0.1</code> 或局域网地址。</li>
+            <li>保存白名单后，返回服务设置点击「测试已保存配置」。若返回 <code>40164</code> 或 <code>invalid ip … not in whitelist</code>，核对错误中显示的出口 IP，并添加到白名单后再次测试。更换服务器或网络后，出口 IP 可能变化。</li>
+            <li>凭据验证成功后，还需公众号具备素材上传和草稿相关接口权限；具体权限以该账号后台为准。工作台中确认成稿后会创建公众号草稿，正式发布由你在微信公众平台完成。</li>
+          </ol>
+          <p>本项目的素材上传与草稿提交不需要你额外配置消息回调 URL、Token 或 EncodingAESKey；不要为此修改公众号已有的消息接收服务。</p>
+        </details>
+      </article></section>
+<section class="about-category" id="about-billing" aria-labelledby="about-billing-heading"><h2 id="about-billing-heading" class="about-category-heading">积分与费用 · 怎样扣积分，失败会退回吗？</h2><article class="about-card" aria-labelledby="billing-title"><h2 id="billing-title">计费规则</h2><p>新用户符合注册赠送条件时获得 100 积分，永久有效。月度会员：99 元 / 1,000 积分，199 元 / 2,500 积分；每笔积分到账后独立有效 30 天，未用完的积分到期清零。再次购买不延长之前积分的有效期，不自动续费。优先使用最早到期的会员积分，再使用永久积分；失败退回的积分保留原有效期。</p><p>按实际执行的步骤计费，一次任务可能包含多个步骤。任务预算是消耗上限，不是一次性收费。</p>
+        <div class="about-rates"><div><strong>1 <small>积分 / 步</small></strong><span>文本生成、审核与修改</span></div><div><strong>3 <small>积分 / 张</small></strong><span>AI 图片生成与重新生成</span></div><div><strong>失败退回</strong><span>已成功完成的步骤保留扣费</span></div></div>
+        <div class="about-table-wrap"><table><caption>功能与积分明细</caption><thead><tr><th scope="col">功能</th><th scope="col">积分</th><th scope="col">说明</th></tr></thead><tbody>
+          <tr><th scope="row">公众号与小红书专家任务</th><td>1 / 步</td><td>需求识别、追问、定位、选题、写作、审核、修改、拆页、视觉方案、风格推荐、数据分析等，按实际执行步骤累计。</td></tr>
+          <tr><th scope="row">联网研究与工具检索</th><td>1 / 次计费调用</td><td>Tavily、TikHub、小红书 MCP 按所在流程的计费步骤收取；一个步骤可能包含多个底层请求。TikHub 每条群聊消息最多 3 次真实请求，失败请求也占次数。</td></tr>
+          <tr><th scope="row">AI 图片、封面与海报</th><td>3 / 张</td><td>重新生成同价；方案或提示词生成另计 1 积分。小红书「生成全部页视觉」只生成缺图页，按成功页数计费。</td></tr>
+          <tr><th scope="row">工作群聊</th><td>文本 1 / 次，工具另计</td><td>每位专家的模型回复、调用工具后的模型回复各 1 积分；检索工具 1 积分 / 次、生图 3 积分 / 张。知识库检索与模板排版工具免费。群聊每条消息最多生图一次、生成一张；成功后直接交付，失败不自动重试。</td></tr>
+          <tr><th scope="row">热点洞察</th><td>快速 1 / 次，深度 2 / 次</td><td>同步接口、后台任务与专家工具同价；群聊的模型回复另计。查询任务进度不重复扣费。</td></tr>
+          <tr><th scope="row">创作工具</th><td>1 / 次</td><td>AI 写作、风格改写、AI 排版、生图提示词、海报方案、热点报告与关键词搜索。海报方案确认后生成背景另计3积分，本地素材合成免费。</td></tr>
+        </tbody></table></div>
+      </article><div class="about-notes"><article class="about-card"><h2>哪些操作不扣积分</h2><p>手动编辑与保存、切换模板预览、程序模板渲染、预览、复制与下载；知识库上传、本地解析与检索；技能管理与选择；自动记忆判断与保存；公众号提交草稿与小红书浏览器助手发布。</p><p>工作台点击“应用此排版”由 AI 更换排版，每次 1 积分，失败退回。其他 AI 生成、改写或审核按对应规则计费。</p></article>
+      <article class="about-card"><h2>扣费与退回</h2><p>执行前预扣积分，成功后结算，失败步骤退回。余额不足时不会执行该计费步骤。多步骤任务中，之前成功的步骤不会随之后的失败退费。</p><p>例如生成 3 页 AI 图片共需 9 积分；若只成功 2 页，图片部分实际消耗 6 积分。文案、审核与方案费用另计。可在左下角积分记录中查看消耗和退回。</p></article>
+      <article class="about-card"><h2>第三方服务费用</h2><p>平台积分与模型、Tavily、TikHub 等服务商的费用分别结算。使用你配置的 API Key 时，服务商可能另行收费；目前自备 Key 不免除平台积分。</p><p>即使某项操作不扣平台积分（如自动记忆判断），调用外部模型仍可能产生服务商费用。平台失败退回积分，不代表服务商也会退款。</p></article></div></section>
+<section class="about-category" id="about-skills" aria-labelledby="about-skills-heading"><h2 id="about-skills-heading" class="about-category-heading">专家与技能 · 有哪些技能，如何使用？</h2><article class="about-card about-skills"><h2>全部内置技能</h2><p>按专家列出当前内置技能。共享技能会在所属专家下分别展示；自定义技能在专家团队中管理。技能按需使用，不代表每次对话都会调用工具。</p><div id="about-skill-list" aria-live="polite">正在加载技能列表…</div></article></section>
+<section class="about-category" id="about-principles" aria-labelledby="about-principles-heading"><h2 id="about-principles-heading" class="about-category-heading">创作理念 · 能保证爆款吗？</h2><article class="about-card about-creation-notice" aria-labelledby="creation-notice-title">
+        <h2 id="creation-notice-title">重要说明：参考爆款，不保证爆款</h2>
+        <p><strong>像素芒果可以帮助你分析、借鉴或模仿热门推文与笔记的选题、结构和表达方法，但无法保证生成的内容成为爆款，也不承诺阅读量、点赞量、涨粉或转化效果。</strong>内容表现受选题、受众、账号基础、发布时间、平台分发等多种因素影响。</p>
+        <p>创作本应百花齐放。我们鼓励你结合自己的观察、经验与观点，尝试新的题材、叙事和视觉表达，不拘泥于模仿已有爆款。把热门案例当作学习素材，形成属于自己的内容，而不是照搬他人的作品。</p>
+      </article></section>
+    </section>
+  </main>
+</div>
+<dialog id="auth-dialog"><form id="login-form" class="dialog-content"><button type="button" class="dialog-close" data-close="auth-dialog" aria-label="关闭登录">×</button><span class="eyebrow">WELCOME TO YOUR STUDIO</span><h2>让你的团队就位。</h2><p>登录后保存任务、专家成果与公众号配置。</p><label>用户名<input id="username" autocomplete="username" required></label><label>密码<input id="password" type="password" autocomplete="current-password" required></label><p id="auth-error" class="form-error" role="alert"></p><button type="submit" class="primary">登录工作台 <svg><use href="#i-arrow"/></svg></button><button type="button" class="secondary" data-action="guest">先以访客体验 · 10 积分</button><a href="/studio" class="dialog-link">注册账户 / 找回密码 ↗</a></form></dialog>
+<dialog id="publish-dialog"><div class="dialog-content"><button class="dialog-close" data-close="publish-dialog" aria-label="关闭确认">×</button><span class="eyebrow">READY FOR YOUR APPROVAL</span><h2>提交到公众号草稿箱？</h2><p id="publish-summary"></p><p>将上传本次封面并创建一篇公众号草稿。之后可在微信公众平台编辑并正式发布。</p><button class="primary" id="confirm-publish">确认并提交草稿 <svg><use href="#i-arrow"/></svg></button><button class="secondary" data-close="publish-dialog">再检查一下</button></div></dialog>
+<div id="toast" role="status" hidden></div>
+<dialog id="layout-dialog" class="layout-dialog"><div class="dialog-content"><button class="dialog-close" data-close="layout-dialog" aria-label="关闭排版风格">×</button><span class="eyebrow">LIVE HTML / ORIGINAL TEMPLATES</span><h2>为这篇文章，换一种表达。</h2><p>点击模板可免费预览真实正文与组件。应用后由 AI 按此模板排版，成功收取 1 积分，失败退回；生成期间保留原排版。</p><div class="layout-picker"><div id="layout-options" class="layout-options"></div><div class="layout-live"><p id="layout-preview-name">选择一个排版风格</p><iframe id="layout-preview-frame" sandbox="allow-same-origin" title="模板 CSS 与组件实时预览"></iframe><p id="layout-preview-status" role="status"></p></div></div><button id="apply-layout" class="primary" disabled>应用此排版 · 1 积分</button></div></dialog>
+<dialog id="cover-dialog" class="cover-dialog"><div class="dialog-content"><button class="dialog-close" data-close="cover-dialog" aria-label="关闭封面选择">×</button><span class="eyebrow">VISUAL DESIGNER / YOUR CHOICE</span><h2>这次封面，你想用哪一种？</h2><p>正文保持不变。选择已有素材，或让视觉设计师生成新封面。</p><div class="cover-source-tabs"><button data-cover-source="ai">AI 生成</button><button data-cover-source="material">微信素材库</button></div><section id="ai-cover-options"><div id="cover-styles" class="cover-styles"></div><p class="cover-cost">视觉方案 1 积分 ＋ 生图 3 积分，共 4 积分。失败步骤退回，已有封面保留至新图成功。</p><button class="primary" id="generate-cover">确认生成 · 4 积分</button></section><section id="material-cover-options" hidden><p id="material-status" role="status"></p><div id="material-grid" class="material-grid"></div><div class="material-pagination"><button id="material-prev" class="secondary">上一页</button><span id="material-page"></span><button id="material-next" class="secondary">下一页</button></div><button id="apply-material" class="primary" disabled>使用所选图片 · 不扣积分</button></section></div></dialog>
+<dialog id="preview-dialog" class="preview-dialog"><div class="dialog-content"><button class="dialog-close" data-close="preview-dialog" aria-label="关闭大屏预览">×</button><h2>交付预览</h2><p id="expanded-meta"></p><div id="expanded-content"></div></div></dialog>
+</body>
+</html>
+

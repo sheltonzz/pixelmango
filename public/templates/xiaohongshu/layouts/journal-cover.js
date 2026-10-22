@@ -1,0 +1,1 @@
+(function(root){const layout={"name":"上文下图","title":[50,90,980,290],"body":[[40,400,1000,350]]};if(typeof module==='object'&&module.exports)module.exports=layout;else(root.xhsLayouts||(root.xhsLayouts={}))["journal-cover"]=layout;})(typeof window==='undefined'?globalThis:window);

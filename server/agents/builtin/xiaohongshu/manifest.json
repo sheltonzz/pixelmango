@@ -1,0 +1,84 @@
+{
+  "version": 4,
+  "visibility": "internal",
+  "documents": [
+    {
+      "id": "image-guide",
+      "file": "image-guide.md",
+      "name": "小红书图片生成规范.md",
+      "kind": "reference",
+      "experts": [
+        "xhs_designer",
+        "xhs_publisher"
+      ],
+      "sha256": "bc03f2cbb508afe662e0662108ec786d32404cb01daa7c3ca05c81ce70ac63cd"
+    },
+    {
+      "id": "ip-card",
+      "file": "ip-card.md",
+      "name": "IP定位卡-格式与示例.md",
+      "kind": "reference",
+      "experts": [
+        "xhs_coach"
+      ],
+      "sha256": "2c25752286a3d0f56e8711a85be29c7b45abbb62cded4f888dfcaa2eb6632a79"
+    },
+    {
+      "id": "method-01",
+      "file": "method-01.md",
+      "name": "01_IP定位与内容方向.md",
+      "kind": "reference",
+      "experts": [
+        "xhs_coach"
+      ],
+      "sha256": "6d78ff87655c57a4c8ec528e890a2733a09a04dc49254670406e4e579d6f77b6"
+    },
+    {
+      "id": "method-02",
+      "file": "method-02.md",
+      "name": "02_账号搭建与首批内容_小红书版.md",
+      "kind": "reference",
+      "experts": [
+        "xhs_coach",
+        "xhs_writer"
+      ],
+      "sha256": "23cf562b3161b169e2ac75a9dffd6e1f9e672099ca7b265c95fb955fe72ca1b1"
+    },
+    {
+      "id": "method-03",
+      "file": "method-03.md",
+      "name": "03_首轮发布与调整_小红书版.md",
+      "kind": "reference",
+      "experts": [
+        "xhs_coach",
+        "xhs_analyst",
+        "xhs_publisher"
+      ],
+      "sha256": "017ae171facc4205b965903030234da9065a7105bddb4fc3f39bfa40559e4392"
+    },
+    {
+      "id": "method-04",
+      "file": "method-04.md",
+      "name": "04_爆款内容方法与选题验证.md",
+      "kind": "reference",
+      "experts": [
+        "xhs_coach",
+        "xhs_writer",
+        "xhs_analyst"
+      ],
+      "sha256": "b15fef9c90fd6b684e3c0b0675d109d55760f387bae26bfd66d1aa936e101d7c"
+    },
+    {
+      "id": "operations-basics",
+      "file": "operations-basics.md",
+      "name": "小红书基础运营知识.md",
+      "kind": "reference",
+      "experts": [
+        "xhs_writer",
+        "xhs_analyst",
+        "xhs_publisher"
+      ],
+      "sha256": "3f2bbf292e7e569ca9d59b58256fd6b4337dd8fe86e0b4636f454d49adafd2f4"
+    }
+  ]
+}

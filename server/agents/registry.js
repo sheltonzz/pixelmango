@@ -1,0 +1,20 @@
+const EXPERT_TOOLS={
+  xhs_coach:['text','memory','knowledge','search'],xhs_writer:['text','memory','knowledge','search'],xhs_designer:['text','memory','knowledge','image','search'],xhs_analyst:['text','memory','knowledge','tikhub_search','tikhub_blogger','tikhub_user','tikhub_hot','tikhub_note','xhs_me','xhs_hot','xhs_search','xhs_profile','xhs_feed'],
+  chief:['text','memory','intent','revision_plan'],research:['text','memory','search'],
+  writer:['text','memory','scoped_edit'],reviewer:['text','memory','review_search'],
+  visual:['text','memory','image','material'],publisher:['text','memory','format','upload','draft']
+};
+EXPERT_TOOLS.research.push('trending_insight','trending_report');
+EXPERT_TOOLS.visual.push('body_image','poster_plan');EXPERT_TOOLS.xhs_designer.push('poster_plan');
+EXPERT_TOOLS.xhs_publisher=['text','memory','knowledge'];
+const TOOL_CATALOG={intent:{name:'意图识别与调度',description:'每轮识别目标与缺口，自主选择追问、研究或写作'},text:{name:'文本模型',description:'使用该专家的独立模型；未覆盖时沿用服务设置'},memory:{name:'长期记忆',description:'读取当前账号的共享偏好及本专家记忆'},revision_plan:{name:'修改范围规划',description:'安排标题、章节、正文及交付修改'},search:{name:'Tavily 资料检索',description:'联网研究与来源整理'},scoped_edit:{name:'局部编辑',description:'限定标题或指定章节的修改范围'},review_search:{name:'审稿补查',description:'发现依据不足时按预算补查，并重新审核'},image:{name:'AI 封面生成',description:'使用服务设置中的生图模型，须先选择 AI 生成'},material:{name:'微信素材校验',description:'使用用户选中的公众号图片'},format:{name:'HTML 排版',description:'应用原有模板、CSS 和组件'},upload:{name:'封面上传',description:'提交草稿时上传或复用封面'},draft:{name:'公众号草稿',description:'用户确认后创建草稿，不自动正式发布'}};
+Object.assign(TOOL_CATALOG,{xhs_hot:{name:'小红书热门搜索',description:'按时间、笔记类型和互动指标筛选真实搜索样本，去重并生成榜单'},xhs_me:{name:'小红书账号分析',description:'读取当前用户专属账号的主页与公开笔记数据'},xhs_search:{name:'小红书对标搜索',description:'按关键词搜索对标内容，返回账号和笔记标识'},xhs_profile:{name:'小红书主页分析',description:'读取指定对标账号的公开主页与笔记数据'},xhs_feed:{name:'小红书笔记分析',description:'读取指定公开笔记的互动数据，不加载全部评论'}});
+TOOL_CATALOG.tikhub_search={name:'TikHub 小红书搜索',description:'按用户明确要求搜索公开图文笔记、热门样本或对标账号；使用个人 TikHub Token，每次请求由 TikHub 计费'};
+Object.assign(TOOL_CATALOG,{tikhub_blogger:{name:'TikHub 对标博主筛选',description:'按领域搜索蒲公英博主，支持粉丝、图文互动中位数、图文千赞比例排序'},tikhub_user:{name:'TikHub 账号详情',description:'使用真实用户 ID 读取公开账号详情'},tikhub_hot:{name:'TikHub 图文热门榜',description:'读取蒲公英近 3、7、14 或 30 天图文榜单'},tikhub_note:{name:'TikHub 图文笔记详情',description:'使用真实笔记 ID 读取公开图文详情和互动数据'}});
+for(const tools of Object.values(EXPERT_TOOLS))if(!tools.includes('knowledge'))tools.push('knowledge');
+TOOL_CATALOG.knowledge={name:'知识库检索',description:'从分配给本专家的启用文档中检索相关段落，本地检索不扣平台积分'};
+Object.assign(TOOL_CATALOG,{trending_insight:{name:'深度热点洞察',description:'复用热点研究流程，多来源检索、交叉比较与来源校验；快速1积分，深度2积分'},trending_report:{name:'热点摘要报告',description:'从2至8篇已有文章生成带来源的报告，1积分'},poster_plan:{name:'海报方案',description:'活动或产品海报方案，1积分；用户确认后在制作页生成背景并合成素材'},body_image:{name:'正文配图生成',description:'生成16:9正文配图，3积分/张'}});
+const roleOwner=role=>role.startsWith('chat_')?role.slice(5):({xhs_writer_fact_plan:'xhs_writer',xhs_fact_plan:'xhs_coach',xhs_brief:'xhs_coach',xhs_photo_read:'xhs_writer',xhs_photo_note:'xhs_writer',xhs_intake:'xhs_coach',xhs_topics:'xhs_coach',xhs_profile:'xhs_coach',xhs_local_titles:'xhs_writer',xhs_text_pagination:'xhs_writer',xhs_reflow:'xhs_writer',xhs_page_titles:'xhs_writer',xhs_draft_summary:'xhs_writer',xhs_page_copy:'xhs_writer',xhs_note:'xhs_writer',xhs_revision:'xhs_writer',xhs_capacity_copy:'xhs_writer',xhs_prompt_rewrite:'xhs_designer',xhs_design:'xhs_designer',xhs_style:'xhs_designer',xhs_report:'xhs_analyst',xhs_review:'xhs_publisher',intake:'chief',revision_planner:'chief',title_editor:'writer',section_editor:'writer'}[role]||role);
+function expertModel(config,role,fallback){const own=config?.expertModels?.[roleOwner(role)];return own?.enabled?own:fallback();}
+function safeModel(model={}){return {enabled:Boolean(model.enabled),provider:model.provider||'custom',billingMode:model.billingMode||'custom',apiUrl:model.apiUrl||'',model:model.model||'',apiKeyConfigured:Boolean(model.apiKey)};}
+module.exports={EXPERT_TOOLS,TOOL_CATALOG,roleOwner,expertModel,safeModel};

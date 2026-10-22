@@ -1,0 +1,1 @@
+(function(root){const layout={"name":"知识卡","title":[80,90,920,230],"body":[[80,390,920,870]]};if(typeof module==='object'&&module.exports)module.exports=layout;else(root.xhsLayouts||(root.xhsLayouts={}))["knowledge-card"]=layout;})(typeof window==='undefined'?globalThis:window);

@@ -24,9 +24,10 @@ function extractAliyunImage(data) {
  return item?.image || item?.image_url || item?.url || '';
 }
 
-async function generateWithAliyun({ apiUrl, apiKey, model, prompt, size }) {
+async function generateWithAliyun({ apiUrl, apiKey, model, prompt, size, referenceImages, signal }) {
  const response = await fetch(normalizeAliyunImageApiUrl(apiUrl), {
   method: 'POST',
+  signal,
   headers: {
    Authorization: `Bearer ${apiKey}`,
    'Content-Type': 'application/json'
@@ -34,7 +35,7 @@ async function generateWithAliyun({ apiUrl, apiKey, model, prompt, size }) {
   body: JSON.stringify({
    model,
    input: {
-    messages: [{ role: 'user', content: [{ text: prompt }] }]
+    messages: [{ role: 'user', content: [...(referenceImages||[]).map(image=>({image})),{ text: prompt }] }]
    },
    parameters: {
     size,

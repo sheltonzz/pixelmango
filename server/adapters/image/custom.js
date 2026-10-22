@@ -15,30 +15,31 @@ function extractCompatibleImage(data) {
   || dataUrlFromBase64(data?.output?.images?.[0]?.b64_json || '');
 }
 
-async function request(apiUrl, apiKey, body) {
+async function request(apiUrl, apiKey, body, signal) {
  const response = await fetch(apiUrl, {
   method: 'POST',
+  signal,
   headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
   body: JSON.stringify(body)
  });
  return { response, text: await response.text() };
 }
 
-async function generateWithCustom({ apiUrl, apiKey, model, prompt, size, resolution = '2K' }) {
+async function generateWithCustom({ apiUrl, apiKey, model, prompt, size, resolution = '2K', signal }) {
  let result = await request(apiUrl, apiKey, {
   model,
   prompt,
   size: resolution,
   output_format: 'png',
   watermark: false
- });
+ }, signal);
 
  if (!result.response.ok && result.response.status === 400 && /(input\.messages|width.*height|<width>.*<height>|Expected format)/i.test(result.text)) {
   result = await request(apiUrl, apiKey, {
    model,
    input: { messages: [{ role: 'user', content: [{ text: prompt }] }] },
    parameters: { size, n: 1, output_format: 'png', watermark: false }
-  });
+  }, signal);
  }
 
  const data = parseJsonResponse(result.text, '自定义');

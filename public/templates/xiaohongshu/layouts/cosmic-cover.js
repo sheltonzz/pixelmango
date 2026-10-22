@@ -1,0 +1,1 @@
+(function(root){const layout={"name":"居中大标题","title":[80,480,920,340],"body":[[100,1020,880,270]]};if(typeof module==='object'&&module.exports)module.exports=layout;else(root.xhsLayouts||(root.xhsLayouts={}))["cosmic-cover"]=layout;})(typeof window==='undefined'?globalThis:window);

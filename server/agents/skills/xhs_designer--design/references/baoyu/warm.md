@@ -1,0 +1,9 @@
+# 温暖亲和（warm）
+
+参考：https://github.com/JimLiu/baoyu-skills/blob/main/skills/baoyu-xhs-images/references/presets/warm.md
+
+奶油底、暖橙与陶土色，柔和手绘，温暖的生活场景。
+
+默认配色：#fff4e5 / #513a2b / #b75935 / #f6e2ce。选择独立配色时只替换颜色，保留笔触和构图规则。
+
+默认推荐：AI 整页生成。全文或文字密集时优先程序排字；用户可更改推荐。整页生成需准确呈现已确认文字，程序排字则只生成无字素材。

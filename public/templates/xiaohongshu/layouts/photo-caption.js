@@ -1,0 +1,1 @@
+(function(root){const layout={"name":"照片留白","title":[80,80,920,230],"body":[[80,910,920,370]]};if(typeof module==='object'&&module.exports)module.exports=layout;else(root.xhsLayouts||(root.xhsLayouts={}))["photo-caption"]=layout;})(typeof window==='undefined'?globalThis:window);

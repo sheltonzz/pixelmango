@@ -3,7 +3,12 @@
   "version": "1.0.0",
   "main": "server/server.js",
   "scripts": {
+    "xhs:install": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/install-xhs.ps1",
+    "xhs:build-windows": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-xhs-windows.ps1",
+    "extension:build": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-browser-extension.ps1",
+    "start:native": "node scripts/start-native.cjs",
     "start": "node server/server.js",
+    "test:agents": "node --test tests/agents.test.js tests/agents-http.test.cjs tests/settings.test.cjs tests/agent-recovery.test.cjs tests/agent-experts.test.cjs tests/agent-memory-advisor.test.cjs tests/agent-knowledge-chat.test.cjs tests/chat-tools.test.cjs tests/builtin-knowledge.test.cjs tests/xiaohongshu.test.cjs tests/xhs-publisher.test.cjs tests/xhs-native.test.cjs tests/xhs-publish-safety.test.cjs tests/browser-publisher.test.cjs tests/agent-skills.test.cjs tests/tikhub.test.cjs tests/xhs-pages.test.cjs tests/xhs-visual-v2.test.cjs tests/request-billing.test.cjs tests/legacy-skills.test.cjs tests/chat-downloads.test.cjs",
     "code:create": "node server/create-redemption-codes.js",
     "password:reset": "node server/reset-user-password.js"
   },
@@ -20,8 +25,10 @@
     "cors": "^2.8.5",
     "express": "^4.18.2",
     "form-data": "^4.0.0",
+    "mammoth": "^1.12.2",
     "multer": "^1.4.5-lts.1",
     "node-fetch": "^2.7.0",
-    "nodemailer": "^9.0.6"
+    "nodemailer": "^9.0.6",
+    "pdf-parse": "^2.4.5"
   }
 }

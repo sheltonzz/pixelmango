@@ -1,0 +1,1 @@
+(function(root){const layout={"name":"内容矩阵","title":[80,90,920,230],"body":[[70,380,450,435],[560,380,450,435],[70,850,450,435],[560,850,450,435]]};if(typeof module==='object'&&module.exports)module.exports=layout;else(root.xhsLayouts||(root.xhsLayouts={}))["grid"]=layout;})(typeof window==='undefined'?globalThis:window);

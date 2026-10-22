@@ -1,0 +1,1 @@
+(function(root){const layout={name:'纯图无边框'};if(typeof module==='object'&&module.exports)module.exports=layout;else(root.xhsLayouts||(root.xhsLayouts={}))["full-bleed"]=layout;})(typeof window==='undefined'?globalThis:window);

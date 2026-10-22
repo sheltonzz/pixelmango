@@ -1,0 +1,1 @@
+(function(root){const layout={"name":"双栏对照","title":[80,90,920,230],"body":[[70,390,450,900],[560,390,450,900]]};if(typeof module==='object'&&module.exports)module.exports=layout;else(root.xhsLayouts||(root.xhsLayouts={}))["comparison"]=layout;})(typeof window==='undefined'?globalThis:window);

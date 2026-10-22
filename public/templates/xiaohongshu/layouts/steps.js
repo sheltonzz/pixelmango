@@ -1,0 +1,1 @@
+(function(root){const layout={"name":"步骤时间轴","title":[80,90,920,230],"body":[[150,380,850,205],[150,610,850,205],[150,840,850,205],[150,1070,850,205]]};if(typeof module==='object'&&module.exports)module.exports=layout;else(root.xhsLayouts||(root.xhsLayouts={}))["steps"]=layout;})(typeof window==='undefined'?globalThis:window);
