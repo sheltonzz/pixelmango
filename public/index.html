@@ -486,7 +486,7 @@
  #xhs-direct-pairing{padding:12px 0 0;border:0;border-top:1px solid var(--border);border-radius:0;gap:8px}#xhs-direct-pairing strong{font-size:21px;letter-spacing:2px}#xhs-direct-pairing p{line-height:1.7}
  @media(max-width:1100px){.xhs-setup-steps{grid-template-columns:1fr}.xhs-setup-step{padding:16px}.xhs-setup-step>p{margin-bottom:12px}}
  </style>
-<link rel="stylesheet" href="/css/ui-modern.css?v=20261013-auth-center" id="ui-modern-styles">
+<link rel="stylesheet" href="/css/ui-modern.css?v=20261022-icp" id="ui-modern-styles">
 </head>
 <body>
 <div id="auth-overlay" class="auth-overlay"><div id="auth-card" class="auth-card"><h2 id="auth-title" style="margin-bottom:6px">登录像素芒果</h2><p id="auth-subtitle" style="color:var(--text-secondary);margin-bottom:20px">配置将按用户独立加密保存</p><div class="form-group"><label>用户名</label><input id="auth-username" autocomplete="username" minlength="3" maxlength="32" pattern="(?=.*[A-Za-z])(?=.*\d)[A-Za-z\d]{3,32}" title="3-32 位英文字母与数字组合，且必须同时包含字母和数字"><small id="auth-username-hint" class="hidden" style="display:block;margin-top:6px;color:var(--text-muted);font-size:11px">3–32 位，只能使用英文字母和数字，且两者都要包含</small></div><div class="form-group"><label>密码</label><input id="auth-password" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter'&&!registrationMode)login()"></div><div id="auth-register-fields" class="auth-register-fields hidden"><div class="form-group"><label>邮箱</label><div class="auth-email-row"><input id="auth-email" type="email" autocomplete="email" placeholder="用于接收注册验证码"><button id="send-email-code-btn" type="button" class="btn btn-sm" onclick="sendRegistrationEmailCode()">发送验证码</button></div></div><div class="form-group"><label>邮箱验证码</label><input id="auth-email-code" inputmode="numeric" maxlength="6" placeholder="6位验证码"></div><div class="form-group"><label>手机号</label><input id="auth-phone" type="tel" autocomplete="tel" maxlength="11" placeholder="中国大陆手机号"></div></div><div id="auth-login-actions" style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn btn-primary" onclick="login()">登录</button><button class="btn" onclick="showRegistrationForm()">注册</button><button class="btn btn-ghost" onclick="enterGuestMode()">免费试用</button></div><div id="auth-register-actions" class="hidden" style="gap:10px;flex-wrap:wrap"><button class="btn btn-primary" onclick="register()">创建账户</button><button class="btn" onclick="hideRegistrationForm()">返回登录</button></div><div class="auth-help">忘记密码？<button type="button" onclick="showForgotPasswordHelp()">查看处理方式</button></div><p style="margin-top:12px;color:var(--text-muted);font-size:12px">访客获得 10 个体验积分；每台设备仅首次注册可获 100 积分（永久有效）。</p><div id="auth-status" class="auth-status" style="margin-top:12px;color:#e0746a"></div></div></div>
@@ -527,6 +527,7 @@
  <div class="sidebar-footer">
  <div class="theme-toggle" id="themeToggle"><span class="label">主题</span><div class="toggle-track"><div class="thumb"></div></div></div>
  <div class="sidebar-user" onclick="openAccountPanel()" title="查看账户与积分"><div class="user-avatar">AI</div><div class="user-info"><div class="name" id="sidebar-account-name">创作者</div><div class="role" id="sidebar-account-role">账户</div></div></div>
+ <a class="icp-filing" href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">京ICP备2026070228号-1</a>
  </div>
 </aside>
 

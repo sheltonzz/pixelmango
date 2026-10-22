@@ -10,6 +10,7 @@ const { AsyncLocalStorage } = require('async_hooks');
 const { detectImageProvider, detectImageBillingMode, generateWithImageAdapter } = require('./adapters/image');
 const { detectTextProvider, detectTextBillingMode, requestTextModel } = require('./adapters/text');
 const billing = require('./billing');
+const {defaultModelConfig,personalModelForm}=require('./model-defaults');
 
 const app = express();
 app.set('trust proxy', 1);
@@ -153,7 +154,7 @@ app.post('/api/auth/register', express.json(), (req, res) => {
  const deviceHash=registrationDevice(req,res);
  const guestSession=sessions.get(cookies(req).pixel_mango_session); const guestUser=guestSession ? billing.getUser(guestSession.userId) : null;
  const p = passwordHash(password); const user={ id: crypto.randomUUID(), username, email, phone, registrationIpHash:ipHash,registrationDeviceHash:deviceHash,passwordSalt: p.salt, passwordHash: p.hash, encryptedConfig: encryptConfig({}), createdAt: new Date().toISOString() };
- db.users.push(user); writeUsers(db); const bonus=billing.claimRegistrationBonus(user.id,deviceHash,100);
+ db.users.push(user); writeUsers(db); const bonus=billing.claimRegistrationBonus(user.id,deviceHash);
  if(guestUser?.isGuest){billing.transferGuest(guestUser.id,user.id);migrateCreationOwner(guestUser.id,user.id);guestSession.userId=user.id;guestSession.expiresAt=Date.now()+SESSION_TTL;}
  else createSession(res,user.id);
  res.json({ success: true, user:{id:user.id,username:user.username}, autoLogin:true,registrationBonusGranted:bonus.granted,message:bonus.granted?'注册成功，已获得100积分（永久有效）':'注册成功；该设备已领取过注册奖励，本次不再赠送积分' });
@@ -197,7 +198,7 @@ app.get('/api/settings', (req, res) => {
   const text=getTextConfig(),image=getImageConfig();
   return res.json({success:true,data:{platformManaged:true,platformProvider:{text:`${detectTextProvider(text)}_${detectTextBillingMode(text)}`,image:`${detectImageProvider(image)}_${detectImageBillingMode(image)}`},tavilyApiKeyConfigured:Boolean(getPlatformTavilyApiKey())}});
  }
- const c=currentConfig(),personalText=c.text||{},personalImage=c.image||{};
+ const c=currentConfig(),personalText=personalModelForm('text',c.text||{}),personalImage=personalModelForm('image',c.image||{});
  res.json({success:true,data:{
   platformManaged:false,
   text:{provider:detectTextProvider(personalText),billingMode:detectTextBillingMode(personalText),apiUrl:personalText.apiUrl||'',model:personalText.model||'',apiKeyConfigured:Boolean(personalText.apiKey),usingPlatform:!isCompleteModelConfig(personalText)},
@@ -342,6 +343,8 @@ function isCompleteModelConfig(config) {
 }
 
 function readDefaultModelConfig(fileName, fallback) {
+ // Explicit server credentials take priority over legacy platform JSON files.
+ if (isCompleteModelConfig(fallback)) return fallback;
  const configPath = path.join(CONFIG_DIR, fileName);
  try {
   const config = JSON.parse(fs.readFileSync(configPath, 'utf8'));
@@ -357,7 +360,7 @@ function getTextConfig() {
  const userConfig = currentConfig().text;
  if (isCompleteModelConfig(userConfig)) return userConfig;
  const fileName = currentUser()?.isGuest ? 'guest-text.json' : 'member-text.json';
- return readDefaultModelConfig(fileName, { provider:'aliyun', billingMode:'token_plan', apiUrl:'https://token-plan.cn-beijing.maas.aliyuncs.com/compatible-mode/v1/chat/completions', apiKey:'', model:'' });
+ return readDefaultModelConfig(fileName, defaultModelConfig('text'));
 }
 function saveTextConfig(config) {
  updateCurrentConfig({ text: config });
@@ -479,7 +482,7 @@ function getImageConfig() {
  const userConfig = currentConfig().image;
  if (isCompleteModelConfig(userConfig)) return userConfig;
  const fileName = currentUser()?.isGuest ? 'guest-image.json' : 'member-image.json';
- return readDefaultModelConfig(fileName, { provider:'aliyun', billingMode:'token_plan', apiUrl:'https://token-plan.cn-beijing.maas.aliyuncs.com/api/v1/services/aigc/multimodal-generation/generation', apiKey:'', model:'' });
+ return readDefaultModelConfig(fileName, defaultModelConfig('image'));
 }
 function saveImageConfig(config) {
  updateCurrentConfig({ image: config });
