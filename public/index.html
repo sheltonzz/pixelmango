@@ -486,7 +486,7 @@
  #xhs-direct-pairing{padding:12px 0 0;border:0;border-top:1px solid var(--border);border-radius:0;gap:8px}#xhs-direct-pairing strong{font-size:21px;letter-spacing:2px}#xhs-direct-pairing p{line-height:1.7}
  @media(max-width:1100px){.xhs-setup-steps{grid-template-columns:1fr}.xhs-setup-step{padding:16px}.xhs-setup-step>p{margin-bottom:12px}}
  </style>
-<link rel="stylesheet" href="/css/ui-modern.css?v=20261022-icp" id="ui-modern-styles">
+<link rel="stylesheet" href="/css/ui-modern.css?v=20261022-workbench-link" id="ui-modern-styles">
 </head>
 <body>
 <div id="auth-overlay" class="auth-overlay"><div id="auth-card" class="auth-card"><h2 id="auth-title" style="margin-bottom:6px">登录像素芒果</h2><p id="auth-subtitle" style="color:var(--text-secondary);margin-bottom:20px">配置将按用户独立加密保存</p><div class="form-group"><label>用户名</label><input id="auth-username" autocomplete="username" minlength="3" maxlength="32" pattern="(?=.*[A-Za-z])(?=.*\d)[A-Za-z\d]{3,32}" title="3-32 位英文字母与数字组合，且必须同时包含字母和数字"><small id="auth-username-hint" class="hidden" style="display:block;margin-top:6px;color:var(--text-muted);font-size:11px">3–32 位，只能使用英文字母和数字，且两者都要包含</small></div><div class="form-group"><label>密码</label><input id="auth-password" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter'&&!registrationMode)login()"></div><div id="auth-register-fields" class="auth-register-fields hidden"><div class="form-group"><label>邮箱</label><div class="auth-email-row"><input id="auth-email" type="email" autocomplete="email" placeholder="用于接收注册验证码"><button id="send-email-code-btn" type="button" class="btn btn-sm" onclick="sendRegistrationEmailCode()">发送验证码</button></div></div><div class="form-group"><label>邮箱验证码</label><input id="auth-email-code" inputmode="numeric" maxlength="6" placeholder="6位验证码"></div><div class="form-group"><label>手机号</label><input id="auth-phone" type="tel" autocomplete="tel" maxlength="11" placeholder="中国大陆手机号"></div></div><div id="auth-login-actions" style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn btn-primary" onclick="login()">登录</button><button class="btn" onclick="showRegistrationForm()">注册</button><button class="btn btn-ghost" onclick="enterGuestMode()">免费试用</button></div><div id="auth-register-actions" class="hidden" style="gap:10px;flex-wrap:wrap"><button class="btn btn-primary" onclick="register()">创建账户</button><button class="btn" onclick="hideRegistrationForm()">返回登录</button></div><div class="auth-help">忘记密码？<button type="button" onclick="showForgotPasswordHelp()">查看处理方式</button></div><p style="margin-top:12px;color:var(--text-muted);font-size:12px">访客获得 10 个体验积分；每台设备仅首次注册可获 100 积分（永久有效）。</p><div id="auth-status" class="auth-status" style="margin-top:12px;color:#e0746a"></div></div></div>
@@ -513,6 +513,8 @@
  <div class="brand-text"><h2>像素芒果</h2><div class="sub">PIXEL MANGO</div></div>
  </div>
  <nav class="sidebar-nav">
+ <a class="nav-item workbench-link" href="/agents"><svg viewBox="0 0 24 24" aria-hidden="true" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5m7-7-7 7 7 7"/></svg><span>返回工作台</span></a>
+ <div class="studio-nav-divider" role="separator"></div>
  <div class="nav-item active" data-tab="trending"><svg viewBox="0 0 24 24"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg><span>热点追踪</span></div>
  <div class="nav-item" data-tab="write"><svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg><span>AI写作</span></div>
  <div class="nav-item" data-tab="revise"><svg viewBox="0 0 24 24"><path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg><span>风格改写</span></div>
@@ -900,7 +902,7 @@ document.getElementById('themeToggle').addEventListener('click', toggleTheme);
 (function(){ const saved=localStorage.getItem('theme'); if(saved) document.documentElement.setAttribute('data-theme',saved); })();
 
 // 导航
-const navItems=document.querySelectorAll('.nav-item');
+const navItems=document.querySelectorAll('.nav-item[data-tab]');
 const panels={trending:document.getElementById('trending-panel'),write:document.getElementById('write-panel'),revise:document.getElementById('revise-panel'),format:document.getElementById('format-panel'),image:document.getElementById('image-panel'),creations:document.getElementById('creations-panel'),publish:document.getElementById('publish-panel'),'xhs-publish':document.getElementById('xhs-publish-panel'),admin:document.getElementById('admin-panel'),settings:document.getElementById('settings-panel')};
 navItems.forEach(item=>{item.addEventListener('click',function(){const tab=this.dataset.tab;navItems.forEach(n=>n.classList.remove('active'));this.classList.add('active');Object.keys(panels).forEach(k=>panels[k].classList.toggle('active',k===tab));if(tab==='publish'&&window.loadMaterials)window.loadMaterials(true);if(tab==='xhs-publish'&&window.loadStudioXhsStatus)window.loadStudioXhsStatus();if(tab==='creations'&&window.loadCreationRecords)window.loadCreationRecords();if(tab==='admin'&&window.loadAdminDashboard)window.loadAdminDashboard();if(window.closeMobileSidebar)window.closeMobileSidebar();})});
 </script>

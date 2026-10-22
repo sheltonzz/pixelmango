@@ -62,3 +62,6 @@ body:has(.main-wrapper){background:var(--bg);color:var(--text)}.sidebar:has(.sid
 .sidebar .icp-filing{display:flex;align-items:center;justify-content:center;min-height:44px;width:100%;margin-top:8px;padding:4px 0;font-size:12px;line-height:1.5;text-align:center;color:var(--muted);text-decoration:none;overflow-wrap:anywhere}
 .sidebar .icp-filing:hover{color:var(--text);text-decoration:underline}
 .sidebar .icp-filing:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+.sidebar-nav .workbench-link{text-decoration:none;flex-shrink:0}
+.sidebar-nav .workbench-link:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.sidebar-nav .studio-nav-divider{height:1px;flex-shrink:0;margin:6px 10px 10px;background:var(--line)}

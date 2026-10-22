@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Pixel Mango 浏览器助手",
   "description": "使用当前 Chrome 中已登录的小红书账号，完成 Pixel Mango 图文发布任务。",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "minimum_chrome_version": "114",
   "action": {
     "default_title": "Pixel Mango 浏览器助手",
