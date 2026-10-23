@@ -13,7 +13,8 @@ const billing = require('./billing');
 const {defaultModelConfig,personalModelForm}=require('./model-defaults');
 
 const app = express();
-app.set('trust proxy', 1);
+// Only the local Nginx proxy may supply forwarded client addresses.
+app.set('trust proxy', 'loopback');
 const requestContext = new AsyncLocalStorage();
 const DATA_DIR = process.env.APP_DATA_DIR ? path.resolve(process.env.APP_DATA_DIR) : path.join(__dirname, 'data');
 const USER_DB_PATH = path.join(DATA_DIR, 'users.json');
@@ -30,6 +31,17 @@ const TRENDING_DATE_CACHE_TTL = 24 * 60 * 60 * 1000;
 const trendingDateCache = new Map();
 if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
 if (!fs.existsSync(WECHAT_MATERIAL_CACHE_DIR)) fs.mkdirSync(WECHAT_MATERIAL_CACHE_DIR, { recursive: true });
+
+const securityAudit = require('./security-audit').createSecurityAudit({
+ directory: process.env.APP_AUDIT_DIR ? path.resolve(process.env.APP_AUDIT_DIR) : path.join(DATA_DIR,'security-logs'),
+ identityHash: securityHash
+});
+app.use(securityAudit.middleware);
+securityAudit.write('service_start');
+const auditHeartbeat=setInterval(()=>securityAudit.write('service_heartbeat'),60000);
+auditHeartbeat.unref();
+process.on('exit',()=>securityAudit.write('service_exit'));
+process.on('uncaughtExceptionMonitor',()=>securityAudit.write('uncaught_exception'));
 
 // Some public HTTP paths can truncate or rewrite application/json bodies.
 // Accept a URL-encoded JSON envelope as a transport-compatible alternative.
@@ -100,6 +112,7 @@ function currentConfig() { const user = currentUser(); return user && !user.isGu
 function updateCurrentConfig(patch) { const user = currentUser(); if (!user) throw new Error('未登录'); if (user.isGuest) throw new Error('访客不能保存敏感配置，请先注册或登录'); const db = readUsers(); const stored = db.users.find(item => item.id === user.id); stored.encryptedConfig = encryptConfig({ ...decryptConfig(stored.encryptedConfig), ...patch }); stored.updatedAt = new Date().toISOString(); writeUsers(db); user.encryptedConfig = stored.encryptedConfig; }
 
 function createSession(res, userId) {
+ res.locals.auditUserId = userId;
  const token = crypto.randomBytes(32).toString('base64url'); sessions.set(token, { userId, expiresAt: Date.now() + SESSION_TTL });
  res.append('Set-Cookie', `pixel_mango_session=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${SESSION_TTL / 1000}${process.env.NODE_ENV === 'production' ? '; Secure' : ''}`);
  return token;
@@ -157,6 +170,7 @@ app.post('/api/auth/register', express.json(), (req, res) => {
  db.users.push(user); writeUsers(db); const bonus=billing.claimRegistrationBonus(user.id,deviceHash);
  if(guestUser?.isGuest){billing.transferGuest(guestUser.id,user.id);migrateCreationOwner(guestUser.id,user.id);guestSession.userId=user.id;guestSession.expiresAt=Date.now()+SESSION_TTL;}
  else createSession(res,user.id);
+ res.locals.auditUserId=user.id;
  res.json({ success: true, user:{id:user.id,username:user.username}, autoLogin:true,registrationBonusGranted:bonus.granted,message:bonus.granted?'注册成功，已获得100积分（永久有效）':'注册成功；该设备已领取过注册奖励，本次不再赠送积分' });
 });
 app.post('/api/auth/login', express.json(), (req, res) => {
@@ -170,7 +184,7 @@ app.post('/api/auth/guest', (req,res)=>{
  const fingerprint=crypto.createHash('sha256').update(`${req.ip}|${req.headers['user-agent']||''}`).digest('hex');
  const user=billing.createGuest(fingerprint); createSession(res,user.id); res.json({success:true,user:{id:user.id,username:user.username,isGuest:true}});
 });
-app.post('/api/auth/logout', (req, res) => { sessions.delete(cookies(req).pixel_mango_session); res.setHeader('Set-Cookie', 'pixel_mango_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0'); res.json({ success: true }); });
+app.post('/api/auth/logout', (req, res) => { res.locals.auditUserId=sessions.get(cookies(req).pixel_mango_session)?.userId; sessions.delete(cookies(req).pixel_mango_session); res.setHeader('Set-Cookie', 'pixel_mango_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0'); res.json({ success: true }); });
 app.use('/api', (req, res, next) => { res.set('Cache-Control','private, no-store'); if (['/auth/register','/auth/login','/auth/logout','/auth/guest','/auth/email-code'].includes(req.path)||req.path.startsWith('/browser-agent/')) return next(); const s = sessions.get(cookies(req).pixel_mango_session); if (!s || s.expiresAt < Date.now()) return res.status(401).json({ success: false, error: '请先登录' }); const user = billing.getUser(s.userId); if (!user) return res.status(401).json({ success: false, error: '用户不存在' }); req.authUser = user; requestContext.run({ user }, next); });
 app.post('/api/auth/change-password',express.json(),(req,res)=>{
  try{
@@ -312,7 +326,12 @@ app.use((req, res, next) => {
  next();
 });
 
-app.get(['/', '/agents'], (req, res) => res.sendFile(path.join(__dirname, '../public/agents.html')));
+app.get('/', (req, res) => res.sendFile(path.join(__dirname, '../public/agents.html')));
+// Keep bookmarks compatible; browsers inherit the original fragment on redirect.
+app.get(['/agents', '/agents.html'], (req, res) => {
+ const queryIndex = req.originalUrl.indexOf('?');
+ res.redirect(308, '/' + (queryIndex === -1 ? '' : req.originalUrl.slice(queryIndex)));
+});
 app.get('/builtin-skills.json',(req,res)=>res.json(require('./agents/skills').listBuiltins().map(({id,name,description,experts,tools})=>({id,name,description,experts,tools,toolNames:tools.map(t=>require('./agents/registry').TOOL_CATALOG[t]?.name||t)}))));
 app.get('/studio', (req, res) => res.sendFile(path.join(__dirname, '../public/index.html')));
 // Legacy URLs remain usable, but must never fall through to public static serving.
@@ -751,7 +770,7 @@ app.post('/api/ai/write', async (req, res) => {
  }
 
  const cfg = getTextConfig();
- console.log('cfg:', cfg);
+
 
  if (!cfg.apiUrl || !cfg.apiKey || !cfg.model) {
  return res.send(JSON.stringify({ success: false, error: '请先配置 API' }));
@@ -1794,7 +1813,8 @@ require('./settings-service').mountSettingsTests(app,{currentUser,currentConfig,
 
 // ========== 8. 健康检查 & 全局错误 ==========
 app.get('/health', (req, res) => {
- res.json({ status: 'ok' });
+ const audit=securityAudit.health();
+ res.status(audit.healthy?200:503).json({ status:audit.healthy?'ok':'degraded',securityLog:audit.healthy?'ok':'unavailable' });
 });
 
 // ========== 9. 微信素材库路由 ==========
@@ -2421,7 +2441,7 @@ app.post('/api/ai/revise', async (req, res) => {
  const prompt = `${promptTemplate}\n\n---\n\n## 待改写原文\n\n${content}\n\n请严格遵守上述规则，只输出改写后的完整文章。`;
 
  const cfg = getTextConfig();
- console.log('风格改写 - cfg:', cfg);
+
  const response = await requestTextModel(cfg, { messages: [{ role: 'user', content: prompt }] });
 
  const responseText = await response.text();

@@ -22,3 +22,5 @@ public/generated/
 .tmp/
 backups/
 *.log
+security-logs/
+*.jsonl.gz

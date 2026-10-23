@@ -15,8 +15,10 @@ function fromMarkdown(markdown){
  if(typeof markdown!=='string'||!markdown.trim()||markdown.length>30000)throw new Error('IP_PROFILE.md 不能为空或过长');
  const text=clean(markdown).replace(/^---[\s\S]*?---\s*/,'');
  const card={};
- const heading=/^##\s+([^\n]+)\n([\s\S]*?)(?=^##\s+|$)/gm;let m;
+ const heading=/^##[ \t]+([^\n]+)\n([\s\S]*?)(?=^##[ \t]+|(?![\s\S]))/gm;let m;
  const byTitle=new Map(fields.map(([key,title])=>[title,key]));
+ byTitle.set('人设','persona');
+ byTitle.set('方向与栏目','directions');
  while((m=heading.exec(text))){const key=byTitle.get(m[1].trim());if(key)card[key]=clean(m[2]).replace(/^>\s?/gm,'').trim();}
  const name=text.match(/^#\s+([^\n]+)/m);if(name)card.name=clean(name[1]);
  for(const [key,title] of fields)if(!card[key])card[key]=key==='name'?'未命名 IP':'待补充';

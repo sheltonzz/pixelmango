@@ -48,5 +48,13 @@ test('model settings HTTP: default forms and platform credentials remain separat
     const personal=(await request('/api/config/text',undefined,cookie)).payload.data;
     assert.equal(personal.model,'personal-model');
     assert.equal(personal.apiKey,undefined);
+    await request('/api/auth/login',{username:'fixture1',password:'wrong-fixture-password'});
+    const auditDir=path.join(dir,'security-logs');
+    const auditText=fs.readdirSync(auditDir).map(file=>fs.readFileSync(path.join(auditDir,file),'utf8')).join('');
+    const auditRows=auditText.trim().split('\n').map(JSON.parse);
+    assert.ok(auditRows.some(row=>row.event==='authentication'&&row.outcome==='failure'&&row.status===401));
+    assert.ok(auditRows.some(row=>row.event==='authentication'&&row.outcome==='success'&&row.userId));
+    assert.ok(auditRows.some(row=>row.event==='configuration'&&row.method==='POST'&&row.userId));
+    assert.doesNotMatch(auditText,/platform-fixture-secret|personal-secret|wrong-fixture-password|pixel_mango_session/);
   } finally { await stop(); }
 });

@@ -81,3 +81,17 @@
 #xhs-team-decisions .xhs-question-card .service-help{margin:14px 0 0;font-size:12px;line-height:1.7}
 #xhs-team-decisions .xhs-question-card>button{min-height:44px;margin-top:4px}
 @media(max-width:640px){#xhs-team-decisions>.xhs-question-card{padding:18px}.xhs-question-author{gap:10px;margin-bottom:18px}.xhs-question-author>.expert-platform-badge{flex-shrink:0}}
+
+/* IP coaching conversation */
+.ip-coach-chat{border:1px solid var(--line);border-radius:16px;background:var(--panel);overflow:hidden;margin-bottom:24px;min-width:0}
+.ip-coach-header{display:flex;align-items:center;gap:12px;padding:20px 22px;border-bottom:1px solid var(--line)}
+.ip-coach-header .expert-avatar{width:44px;height:44px;flex:0 0 44px}.ip-coach-header>div{min-width:0}.ip-coach-header h3{margin:0;font-size:16px;font-weight:600}.ip-coach-header p{margin:4px 0 0;font-size:12px;color:var(--muted)}
+.ip-coach-status{margin-left:auto;flex-shrink:0;font-size:12px;color:var(--accent);background:var(--soft);padding:5px 10px;border-radius:20px}
+.ip-coach-messages{max-height:440px;max-height:min(52dvh,540px);overflow-y:auto;overscroll-behavior:contain;padding:24px 22px;background:var(--bg);scrollbar-width:thin;scrollbar-color:var(--line) transparent}.ip-coach-messages:focus-visible{outline:2px solid var(--accent);outline-offset:-3px}
+.ip-coach-message{display:flex;flex-direction:column;align-items:flex-start;gap:7px;margin:0 0 24px;min-width:0}.ip-coach-message:last-child{margin-bottom:0}.ip-message-author{font-size:12px;font-weight:600;color:var(--muted)}
+.ip-message-bubble{max-width:100%;box-sizing:border-box;padding:16px 18px;border:1px solid var(--line);border-radius:4px 14px 14px 14px;background:var(--panel);color:var(--text);font-size:14px;line-height:1.9;white-space:pre-wrap;overflow-wrap:anywhere}
+.ip-coach-message.is-user{align-items:flex-end;padding-left:36px}.is-user .ip-message-bubble{background:var(--soft);border-color:transparent;border-radius:14px 4px 14px 14px}.ip-coach-empty,.ip-coach-thinking{margin:0;font-size:13px;line-height:1.7;color:var(--muted)}
+.ip-coach-chat #xhs-talk{padding:18px 22px 20px;margin:0;border-top:1px solid var(--line)}.ip-coach-chat #xhs-talk label{display:block;margin:0 0 10px;font-size:13px;font-weight:600;color:var(--text)}
+.ip-coach-chat #xhs-talk textarea{display:block;width:100%;box-sizing:border-box;min-height:100px;max-height:240px;resize:vertical;border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:var(--bg);color:var(--text);font:inherit;font-size:14px;line-height:1.7}.ip-coach-chat #xhs-talk textarea:focus{outline:2px solid var(--accent);outline-offset:2px}
+.ip-coach-actions{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:14px}.ip-coach-actions>span{font-size:12px;line-height:1.7;color:var(--muted)}.ip-coach-actions b{font-weight:600;color:var(--text)}.ip-coach-actions .primary{flex-shrink:0;min-height:44px;margin:0;padding:11px 18px;font-size:14px;border-radius:10px}
+@media(max-width:600px){.ip-coach-header{padding:16px;flex-wrap:wrap}.ip-coach-status{font-size:11px}.ip-coach-messages{padding:18px 14px}.ip-coach-chat #xhs-talk{padding:16px}.ip-message-bubble{padding:12px 14px}.ip-coach-actions{align-items:stretch;flex-direction:column;gap:10px}.ip-coach-actions .primary{width:100%}.ip-coach-message.is-user{padding-left:20px}}

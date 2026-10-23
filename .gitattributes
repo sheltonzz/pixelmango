@@ -1,0 +1,2 @@
+scripts/*.sh text eol=lf
+deploy/security/* text eol=lf

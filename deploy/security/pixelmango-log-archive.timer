@@ -1,0 +1,10 @@
+[Unit]
+Description=Archive and check security logs hourly
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=1h
+Unit=pixelmango-log-archive.service
+
+[Install]
+WantedBy=timers.target
