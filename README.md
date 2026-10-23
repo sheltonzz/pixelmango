@@ -302,6 +302,7 @@ npm run password:reset -- 用户名
 | `SESSION_SECRET` | 生产必填 | 无可靠生产默认值 | 会话相关密钥，应与加密密钥不同 |
 | `NODE_ENV` | 建议 | 开发模式 | 设置为 `production` 后 Cookie 增加 `Secure` 属性 |
 | `PORT` | 否 | `3001` | HTTP 服务监听端口 |
+| `APP_BIND_HOST` | 否 | `127.0.0.1` | HTTP 服务监听地址；生产环境保持回环地址，由 Nginx 对外提供 HTTPS |
 | `TAVILY_API_KEY` | 否 | `server/tavilyConfig.json` | 平台 Tavily Key；环境变量优先级更高 |
 | `ADMIN_USERNAMES` | 建议 | 空 | 可进入“运营数据”的正式用户名，多个用户名用英文逗号分隔 |
 | `SMTP_HOST` | 注册必填 | 空 | 注册邮箱验证码所用 SMTP 服务器 |

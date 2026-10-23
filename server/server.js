@@ -287,8 +287,9 @@ app.delete('/api/creations/:id', (req, res) => {
 
 // ========== 启动服务 ==========
 const PORT = process.env.PORT || 3001;
-app.listen(PORT, '0.0.0.0', () => {
- console.log(`🚀 服务已启动: http://0.0.0.0:${PORT}`);
+const APP_BIND_HOST = String(process.env.APP_BIND_HOST || '127.0.0.1').trim() || '127.0.0.1';
+app.listen(PORT, APP_BIND_HOST, () => {
+ console.log(`🚀 服务已启动: http://${APP_BIND_HOST}:${PORT}`);
 });
 
 // ========== 1. 中间件配置 ==========
