@@ -54,14 +54,18 @@ function createBrowserPublisher(db,{taskTimeoutMs=8*60*1000,onlineMs=75*1000}={}
   );
   CREATE INDEX IF NOT EXISTS idx_browser_tasks_queue ON browser_publish_tasks(user_id,status,created_at);
  `);
- db.prepare("UPDATE browser_publish_tasks SET status='unknown',error='服务重启，发布结果待确认',completed_at=? WHERE status IN ('queued','claimed')").run(now());
+ const taskColumns=db.prepare('PRAGMA table_info(browser_publish_tasks)').all().map(column=>column.name);
+ if(!taskColumns.includes('stage'))db.exec('ALTER TABLE browser_publish_tasks ADD COLUMN stage TEXT');
+ db.prepare("UPDATE browser_publish_tasks SET status='unknown',stage='unknown',error='服务重启，发布结果待确认',completed_at=? WHERE status IN ('queued','claimed','paused')").run(now());
  const waiters=new Map(),listeners=new Map();
  const cleanName=value=>String(value||'Chrome').trim().slice(0,60)||'Chrome';
  const activeDevice=userId=>db.prepare(`SELECT id,name,last_seen_at lastSeenAt FROM browser_devices
   WHERE user_id=? AND revoked_at IS NULL AND last_seen_at>=? ORDER BY last_seen_at DESC LIMIT 1`).get(userId,new Date(Date.now()-onlineMs).toISOString());
  function status(userId){
   const device=activeDevice(userId),paired=db.prepare('SELECT id,name,last_seen_at lastSeenAt,revoked_at revokedAt FROM browser_devices WHERE user_id=? ORDER BY last_seen_at DESC LIMIT 1').get(userId);
-  return {available:true,connected:Boolean(device),device:device||paired||null};
+  const task=db.prepare(`SELECT id,status,COALESCE(stage,status) stage,progress,created_at createdAt,completed_at completedAt
+   FROM browser_publish_tasks WHERE user_id=? ORDER BY created_at DESC LIMIT 1`).get(userId);
+  return {available:true,connected:Boolean(device),device:device||paired||null,task:task||null};
  }
  function pairing(userId){
   db.prepare('DELETE FROM browser_pairings WHERE user_id=? OR expires_at<?').run(userId,now());
@@ -94,12 +98,12 @@ function createBrowserPublisher(db,{taskTimeoutMs=8*60*1000,onlineMs=75*1000}={}
  function heartbeat(device){db.prepare('UPDATE browser_devices SET last_seen_at=? WHERE id=?').run(now(),device.id);return {connected:true};}
  function revoke(userId,deviceId){const result=db.prepare('UPDATE browser_devices SET revoked_at=? WHERE id=? AND user_id=?').run(now(),deviceId,userId);if(!result.changes)throw fail('设备不存在',404);return {id:deviceId};}
  function publicTask(row){
-  const payload=JSON.parse(row.payload);return {requestId:row.id,tool:'xhs_post',input:{title:payload.title,body:payload.body,tags:payload.tags,images:payload.images.map((image,index)=>({index,name:image.name,type:image.type,url:`/api/browser-agent/tasks/${row.id}/images/${index}`}))}};
+  const payload=JSON.parse(row.payload);return {requestId:row.id,tool:'xhs_post',input:{expiresAt:new Date(Date.parse(row.created_at)+taskTimeoutMs).toISOString(),title:payload.title,body:payload.body,tags:payload.tags,images:payload.images.map((image,index)=>({index,name:image.name,type:image.type,url:`/api/browser-agent/tasks/${row.id}/images/${index}`}))}};
  }
  function next(device){
   const row=db.prepare("SELECT * FROM browser_publish_tasks WHERE user_id=? AND status='queued' ORDER BY created_at LIMIT 1").get(device.userId);
   if(!row)return null;
-  const claimed=db.prepare("UPDATE browser_publish_tasks SET status='claimed',device_id=?,claimed_at=? WHERE id=? AND status='queued'").run(device.id,now(),row.id);
+  const claimed=db.prepare("UPDATE browser_publish_tasks SET status='claimed',stage='opening',device_id=?,claimed_at=? WHERE id=? AND status='queued'").run(device.id,now(),row.id);
   if(!claimed.changes)return null;
   listeners.get(row.id)?.('浏览器助手已领取任务，正在打开小红书创作页');
   return publicTask(row);
@@ -112,32 +116,43 @@ function createBrowserPublisher(db,{taskTimeoutMs=8*60*1000,onlineMs=75*1000}={}
   const row=db.prepare('SELECT payload FROM browser_publish_tasks WHERE id=? AND user_id=?').get(taskId,device.userId);if(!row)throw fail('发布任务不存在',404);
   const item=JSON.parse(row.payload).images[Number(index)];if(!item||!fs.existsSync(item.path))throw fail('发布图片不存在',404);return item;
  }
- function progress(device,taskId,message){
+ function progress(device,taskId,message,stage='working'){
   const row=db.prepare("SELECT id FROM browser_publish_tasks WHERE id=? AND user_id=? AND device_id=? AND status='claimed'").get(taskId,device.userId,device.id);if(!row)throw fail('发布任务不存在或已结束',404);
-  const text=String(message||'').trim().slice(0,200);if(text){db.prepare('UPDATE browser_publish_tasks SET progress=? WHERE id=?').run(text,taskId);listeners.get(taskId)?.(text);}return {accepted:true};
+  const text=String(message||'').trim().slice(0,200),safeStage=String(stage||'working').trim().slice(0,40)||'working';if(text){db.prepare('UPDATE browser_publish_tasks SET progress=?,stage=? WHERE id=?').run(text,safeStage,taskId);listeners.get(taskId)?.(text);}return {accepted:true,stage:safeStage};
  }
  function complete(device,taskId,output){
   const row=db.prepare("SELECT * FROM browser_publish_tasks WHERE id=? AND user_id=? AND device_id=?").get(taskId,device.userId,device.id);if(!row)throw fail('发布任务不存在',404);
   if(!['claimed','queued'].includes(row.status))return {accepted:false,status:row.status};
+  if(output?.retryable===true&&output?.unknown!==true){
+   const error=String(output?.error||'请处理小红书页面后继续本次发布').slice(0,1000);
+   db.prepare("UPDATE browser_publish_tasks SET status='paused',stage='paused',progress=?,error=? WHERE id=?").run(error,error,taskId);listeners.get(taskId)?.(error);
+   return {accepted:true,status:'paused'};
+  }
   const ok=output?.ok===true,unknown=output?.unknown===true,status=ok?'done':unknown?'unknown':'failed',completedAt=now(),error=ok?'':String(output?.error||'浏览器自动发布失败').slice(0,1000);
-  db.prepare('UPDATE browser_publish_tasks SET status=?,result=?,error=?,completed_at=? WHERE id=?').run(status,JSON.stringify(output?.data||{}),error,completedAt,taskId);
+  db.prepare('UPDATE browser_publish_tasks SET status=?,stage=?,result=?,error=?,completed_at=? WHERE id=?').run(status,status,JSON.stringify(output?.data||{}),error,completedAt,taskId);
   const waiter=waiters.get(taskId);if(waiter){waiters.delete(taskId);listeners.delete(taskId);if(ok)waiter.resolve({...(output.data||{}),channel:'browser-extension'});else waiter.reject(Object.assign(new Error(error),{submitted:true,unknown}));}
   return {accepted:true,status};
+ }
+ function resume(device,taskId){
+  const row=db.prepare("SELECT id FROM browser_publish_tasks WHERE id=? AND user_id=? AND device_id=? AND status='paused'").get(taskId,device.userId,device.id);
+  if(!row)throw fail('没有可继续的发布任务',404);
+  db.prepare("UPDATE browser_publish_tasks SET status='queued',stage='queued',progress='等待浏览器助手继续',device_id=NULL,claimed_at=NULL,error=NULL WHERE id=?").run(taskId);
+  listeners.get(taskId)?.('已继续本次发布，正在重新检查页面');return {accepted:true,status:'queued'};
  }
  function publish(userId,xhsTaskId,payload,{onProgress}={}){
   const device=activeDevice(userId);if(!device)throw fail('Pixel Mango 浏览器助手未连接，请先完成配对',409);
   const id=crypto.randomUUID(),createdAt=now();
-  db.prepare('INSERT INTO browser_publish_tasks(id,user_id,xhs_task_id,status,payload,created_at) VALUES(?,?,?,?,?,?)').run(id,userId,xhsTaskId,'queued',JSON.stringify(payload),createdAt);
+  db.prepare('INSERT INTO browser_publish_tasks(id,user_id,xhs_task_id,status,stage,payload,created_at) VALUES(?,?,?,?,?,?,?)').run(id,userId,xhsTaskId,'queued','queued',JSON.stringify(payload),createdAt);
   if(onProgress)listeners.set(id,onProgress);onProgress?.('任务已发送到浏览器助手，等待领取');
   return new Promise((resolve,reject)=>{
    const timeout=setTimeout(()=>{
-    waiters.delete(id);listeners.delete(id);db.prepare("UPDATE browser_publish_tasks SET status='unknown',error=?,completed_at=? WHERE id=? AND status IN ('queued','claimed')").run('浏览器助手响应超时，发布结果待确认',now(),id);
+    waiters.delete(id);listeners.delete(id);db.prepare("UPDATE browser_publish_tasks SET status='unknown',stage='unknown',error=?,completed_at=? WHERE id=? AND status IN ('queued','claimed','paused')").run('浏览器助手响应超时，发布结果待确认',now(),id);
     reject(Object.assign(new Error('浏览器助手响应超时，请检查小红书页面；结果不明确时不要重复发布'),{submitted:true,unknown:true}));
    },taskTimeoutMs);
    waiters.set(id,{resolve:value=>{clearTimeout(timeout);resolve(value);},reject:error=>{clearTimeout(timeout);reject(error);}});
   });
  }
- return {status,pairing,pair,authenticate,heartbeat,revoke,next,waitNext,image,progress,complete,publish};
+ return {status,pairing,pair,authenticate,heartbeat,revoke,next,waitNext,image,progress,complete,resume,publish};
 }
 
 function mountBrowserPublisher(app,{publisher,route,dataDir}){
@@ -163,7 +178,8 @@ function mountBrowserPublisher(app,{publisher,route,dataDir}){
  app.post('/api/browser-agent/heartbeat',(req,res)=>{try{res.json({success:true,data:publisher.heartbeat(auth(req))});}catch(error){res.status(error.status||401).json({success:false,error:error.message});}});
  app.get('/api/browser-agent/tasks/next',async(req,res)=>{try{const task=await publisher.waitNext(auth(req),req.query.wait);if(!task)return res.status(204).end();res.json({success:true,data:task});}catch(error){res.status(error.status||401).json({success:false,error:error.message});}});
  app.get('/api/browser-agent/tasks/:id/images/:index',(req,res)=>{try{const item=publisher.image(auth(req),req.params.id,req.params.index);res.type(item.type||'image/png').sendFile(item.path);}catch(error){res.status(error.status||404).json({success:false,error:error.message});}});
- app.post('/api/browser-agent/tasks/:id/progress',(req,res)=>{try{res.json({success:true,data:publisher.progress(auth(req),req.params.id,req.body?.message)});}catch(error){res.status(error.status||400).json({success:false,error:error.message});}});
+ app.post('/api/browser-agent/tasks/:id/progress',(req,res)=>{try{res.json({success:true,data:publisher.progress(auth(req),req.params.id,req.body?.message,req.body?.stage)});}catch(error){res.status(error.status||400).json({success:false,error:error.message});}});
+ app.post('/api/browser-agent/tasks/:id/resume',(req,res)=>{try{res.json({success:true,data:publisher.resume(auth(req),req.params.id)});}catch(error){res.status(error.status||400).json({success:false,error:error.message});}});
  app.post('/api/browser-agent/tasks/:id/result',(req,res)=>{try{res.json({success:true,data:publisher.complete(auth(req),req.params.id,req.body||{})});}catch(error){res.status(error.status||400).json({success:false,error:error.message});}});
 }
 

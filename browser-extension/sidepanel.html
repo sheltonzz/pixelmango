@@ -1,5 +1,7 @@
 <!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pixel Mango 浏览器助手</title><link rel="stylesheet" href="sidepanel.css"></head><body>
 <main><div class="brand"><img src="icons/icon-48.png" width="40" height="40" alt="Pixel Mango Logo"><div><b>Pixel Mango</b><small>浏览器助手</small></div></div>
 <section id="setup"><h1>连接创作空间</h1><p>在 Pixel Mango 的“小红书连接账号”中获取配对码，然后在这里完成连接。</p><form id="pair-form"><label>Pixel Mango 地址<input id="server" type="url" value="https://pixelmango.cn" required></label><label>配对码<input id="code" maxlength="8" autocomplete="one-time-code" placeholder="8 位配对码" required></label><button>连接</button></form></section>
-<section id="connected" hidden><i></i><h1>浏览器助手已连接</h1><p id="device"></p><p>发布任务到达后，会打开你已登录的小红书创作页。请保持 Chrome 运行。</p><button id="check" class="secondary">立即检查任务</button><button id="disconnect" class="link">断开此设备</button></section>
+<section id="connected" hidden><i></i><h1>浏览器助手已连接</h1><p id="device"></p><p>发布任务到达后，会打开你已登录的小红书创作页。请保持 Chrome 运行。</p>
+<div id="task-card" class="task-card" aria-live="polite"><div class="task-head"><b>当前发布任务</b><span id="task-stage">等待任务</span></div><p id="task-message">尚无发布任务</p><div class="task-actions"><button id="open-creator" class="secondary">打开发布页</button><button id="inspect-page" class="secondary muted">重新检测</button><button id="resume-task" class="secondary wide">继续本次发布</button></div></div>
+<button id="check" class="secondary">立即检查任务</button><button id="disconnect" class="link">断开此设备</button></section>
 <p id="status" role="status"></p></main><script src="sidepanel.js"></script></body></html>

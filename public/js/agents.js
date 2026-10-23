@@ -28,6 +28,20 @@
   }
   function canLeaveView(){if((view==='xhs'||(view==='memory'&&memoryTab==='ip'))&&!xhsUI.canLeave())return false;return view==='settings'?settingsUI.canLeave():['toolkit','memory'].includes(view)?toolkitUI.canLeave():true;}
   function selectMemoryTab(tab){memoryTab=tab==='ip'?'ip':'long';$('memory-content').hidden=memoryTab!=='long';$('ip-memory-content').hidden=memoryTab!=='ip';document.querySelectorAll('[data-memory-tab]').forEach(button=>button.setAttribute('aria-selected',String(button.dataset.memoryTab===memoryTab)));}
+  function setSidebarOpen(open) {
+    $('sidebar').classList.toggle('open', open);
+    $('workspace-nav-backdrop').hidden = !open;
+    const toggle = document.querySelector('[data-action="menu"]');
+    toggle.setAttribute('aria-expanded', String(open));
+    toggle.setAttribute('aria-label', open ? '收起导航' : '展开导航');
+  }
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && $('sidebar').classList.contains('open')) {
+      setSidebarOpen(false);
+      document.querySelector('[data-action="menu"]').focus();
+    }
+  });
+  window.matchMedia('(max-width:700px)').addEventListener('change', () => setSidebarOpen(false));
   function setView(next) {
     if(next==='toolkit')next='team';
     if(next!==view&&!canLeaveView())return false;
@@ -39,7 +53,7 @@
     ['work','team','history','settings','toolkit','knowledge','chat','memory','xhs','about'].forEach(name => $(`${name}-view`).hidden = name !== next);
     document.querySelectorAll('.nav[data-view]').forEach(button => { button.classList.toggle('active', (button.dataset.view === next || (next==='xhs'&&button.dataset.view==='work'))); button.setAttribute('aria-current', button.dataset.view === next ? 'page' : 'false'); });
     $('view-name').textContent = { work:'公众号创作', team:'专家团队', history:'任务记录', settings:'服务设置',toolkit:'专家配置',knowledge:'知识库',chat:'工作群聊',memory:'记忆',xhs:'小红书创作',about:'关于' }[next];
-    $('sidebar').classList.remove('open');
+    setSidebarOpen(false);
     if(['settings','toolkit','memory'].includes(next)) {(next==='settings'?settingsUI:toolkitUI).open();if(next==='memory'){selectMemoryTab(memoryTab);if(memoryTab==='ip')xhsUI?.open('ips');}history.replaceState(null,'','#'+(requested==='ips'?'memory':next));}
     else if(['#ips','#xhs','#settings','#toolkit','#knowledge','#chat','#memory','#about'].includes(location.hash))history.replaceState(null,'',location.pathname);
     if(next==='about'){history.replaceState(null,'','#about');renderAboutSkills();}
@@ -259,7 +273,8 @@
         case 'new': newTask(); break;
         case 'brief-preview': await taskAction('brief-preview');break;
         case 'brief-back': await taskAction('brief-back');break;
-        case 'menu': $('sidebar').classList.toggle('open'); break;
+        case 'menu': setSidebarOpen(!$('sidebar').classList.contains('open')); break;
+        case 'close-menu': setSidebarOpen(false); break;
         case 'login': $('auth-dialog').showModal(); break;
         case 'xhs-new-task': setView('xhs');document.querySelector('[data-xhs-new]').click();break;
         case 'auth':

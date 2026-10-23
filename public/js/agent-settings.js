@@ -18,7 +18,7 @@ window.createServiceSettings = ({api,esc,onSaved}) => {
     }
     form.classList.remove('guest-service-card');
     if(type==='xiaohongshu'&&model.managed){
-     form.innerHTML='<div class="service-card-heading"><div><h2>小红书数据分析</h2><p>独立账号 · MCP 数据服务</p></div></div><span class="service-state">由网站管理</span><fieldset><p class="service-help">无需填写地址和令牌。在此连接供数据分析师使用的小红书账号。发布任务在工作台通过浏览器助手完成。</p><button class="secondary" type="button" data-test-service="xiaohongshu">检查状态</button><button class="secondary" type="button" data-analysis-login>扫码登录</button></fieldset><p class="service-result" role="status"></p><div class="service-test-image"></div>';
+     form.innerHTML='<div class="service-card-heading"><span class="service-symbol" aria-hidden="true">小</span><div><h2>小红书数据分析</h2><p>独立账号 · MCP 数据服务</p></div></div><span class="service-state">由网站管理</span><fieldset><p class="service-help">无需填写地址和令牌。在此连接供数据分析师使用的小红书账号。发布任务在工作台通过浏览器助手完成。</p><button class="secondary" type="button" data-test-service="xiaohongshu">检查状态</button><button class="secondary" type="button" data-analysis-login>扫码登录</button></fieldset><p class="service-result" role="status"></p><div class="service-test-image"></div>';
      form.dataset.savedState=form.querySelector('.service-state').textContent;snapshots.set(type,snapshot(form));edited.delete(type);return;
     }
     let inputs,configured,platform;
