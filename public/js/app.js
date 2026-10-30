@@ -140,13 +140,15 @@ async function toggleCreditProducts(){
  const wrap=document.getElementById('credit-products-wrap');wrap.classList.toggle('hidden');if(wrap.classList.contains('hidden'))return;
  try{const response=await apiFetch(API_BASE+'/billing/products');const data=await response.json();if(!response.ok||!data.success)throw new Error(data.error||'套餐加载失败');
   document.getElementById('credit-products').innerHTML=data.data.products.map(product=>`<button class="credit-product" onclick="purchaseCredits('${product.id}')"><strong>${escapeHtml(product.name)} · ${product.credits}积分</strong><span>¥${product.price_cents/100}</span></button>`).join('');
-  document.getElementById('payment-note').textContent=currentAccount?.user?.isGuest?'请先注册正式账户。':'每笔积分到账后独立有效30天，到期清零，不自动续费。在线支付暂未开放。';
+  document.getElementById('credit-products').insertAdjacentHTML('beforeend','<button type="button" onclick="PixelMangoPayments.orders()">查看购买订单</button>');
+  document.getElementById('payment-note').textContent=currentAccount?.user?.isGuest?'请先注册正式账户。':`每笔积分到账后独立有效30天，到期清零，不自动续费。${data.data.paymentEnabled?'使用支付宝付款。':'在线支付暂未开放。'}`;
  }catch(error){document.getElementById('payment-note').textContent=error.message;}
 }
 async function purchaseCredits(productId){
  if(currentAccount?.user?.isGuest){showRegistrationFromGuest();return;}
- alert('在线支付暂未开放。');
+ await window.PixelMangoPayments.start(productId);
 }
+window.addEventListener('pixelmango-payment-updated',()=>loadAccountSummary(true).catch(()=>{}));
 function togglePasswordForm(show){const form=document.getElementById('password-form');form.classList.toggle('hidden',!show);document.getElementById('password-status').textContent='';if(show)document.getElementById('current-password').focus();}
 async function changePassword(){
  const oldPassword=document.getElementById('current-password').value,newPassword=document.getElementById('new-password').value,confirmPassword=document.getElementById('confirm-password').value,status=document.getElementById('password-status');

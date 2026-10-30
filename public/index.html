@@ -910,7 +910,9 @@ const panels={trending:document.getElementById('trending-panel'),write:document.
 navItems.forEach(item=>{item.addEventListener('click',function(){const tab=this.dataset.tab;navItems.forEach(n=>n.classList.remove('active'));this.classList.add('active');Object.keys(panels).forEach(k=>panels[k].classList.toggle('active',k===tab));if(tab==='publish'&&window.loadMaterials)window.loadMaterials(true);if(tab==='xhs-publish'&&window.loadStudioXhsStatus)window.loadStudioXhsStatus();if(tab==='creations'&&window.loadCreationRecords)window.loadCreationRecords();if(tab==='admin'&&window.loadAdminDashboard)window.loadAdminDashboard();if(window.closeMobileSidebar)window.closeMobileSidebar();})});
 </script>
 <script src="js/poster-renderer.js?v=202608181430"></script>
-<script src="js/app.js?v=20261006-skills"></script>
+<link rel="stylesheet" href="/css/payments.css?v=20261030">
+<script src="/js/payments.js?v=20261030"></script>
+<script src="js/app.js?v=20261030-payments"></script>
 <script>
 document.addEventListener('DOMContentLoaded', () => {
  if (location.hash === '#settings') document.querySelector('.nav-item[data-tab="settings"]')?.click();

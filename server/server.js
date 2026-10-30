@@ -43,6 +43,15 @@ auditHeartbeat.unref();
 process.on('exit',()=>securityAudit.write('service_exit'));
 process.on('uncaughtExceptionMonitor',()=>securityAudit.write('uncaught_exception'));
 
+const alipayPayment=require('./alipay-payment').createAlipayPayment({billing,audit:securityAudit.write});
+// Alipay calls this endpoint without a browser session. Parse the original form,
+// before the generic JSON envelope middleware, and authenticate it by RSA2 signature.
+app.post('/api/payments/alipay/notify',express.urlencoded({extended:false,limit:'32kb'}),(req,res)=>{
+ res.set('Cache-Control','no-store');
+ try{alipayPayment.notify(req.body);res.type('text/plain').send('success');}
+ catch{securityAudit.write('payment_notification_rejected',{outcome:'failure'});res.status(400).type('text/plain').send('failure');}
+});
+
 // Some public HTTP paths can truncate or rewrite application/json bodies.
 // Accept a URL-encoded JSON envelope as a transport-compatible alternative.
 const jsonEnvelopeParser = express.urlencoded({ extended: false, limit: '100mb' });
@@ -200,7 +209,22 @@ app.post('/api/auth/change-password',express.json(),(req,res)=>{
 });
 app.get('/api/auth/me', (req, res) => {const user=currentUser(),w=billing.ensureWallet(user.id,user.isGuest?10:0);res.json({ success: true, user: { id:user.id,username:user.username,isGuest:Boolean(user.isGuest),credits:w.balance } });});
 app.get('/api/account', (req,res)=>{const user=currentUser(),w=billing.ensureWallet(user.id,user.isGuest?10:0);res.json({success:true,data:{user:{id:user.id,username:user.username,isGuest:Boolean(user.isGuest),isAdmin:isAdminUser(user)},wallet:w,transactions:billing.transactions(user.id,12),simulationEnabled:process.env.NODE_ENV!=='production'}});});
-app.get('/api/billing/products',(req,res)=>res.json({success:true,data:{products:billing.products(),simulationEnabled:process.env.NODE_ENV!=='production'}}));
+app.get('/api/billing/products',(req,res)=>res.json({success:true,data:{products:billing.products(),paymentEnabled:alipayPayment.enabled,simulationEnabled:process.env.NODE_ENV!=='production'}}));
+app.get('/api/billing/orders',(req,res)=>res.json({success:true,data:{orders:billing.paymentOrders(currentUser().id)}}));
+app.post('/api/billing/orders/:id/alipay',express.json(),(req,res)=>{
+ try{
+  if(currentUser().isGuest)return res.status(403).json({success:false,error:'请先注册正式账户'});
+  const order=billing.paymentOrder(currentUser().id,req.params.id);
+  if(!order)return res.status(404).json({success:false,error:'订单不存在'});
+  res.json({success:true,data:{paymentUrl:alipayPayment.checkout(order)}});
+ }catch{res.status(400).json({success:false,error:'暂时无法发起付款，请确认支付已开放且订单未超过30分钟'});}
+});
+app.post('/api/billing/orders/:id/check',express.json(),async(req,res)=>{
+ const order=billing.paymentOrder(currentUser().id,req.params.id);
+ if(!order)return res.status(404).json({success:false,error:'订单不存在'});
+ try{const result=await alipayPayment.reconcile(order);res.json({success:true,data:{order:result,wallet:billing.wallet(currentUser().id)}});}
+ catch{res.status(502).json({success:false,error:'支付结果暂未确认，请稍后重试；请勿重复付款'});}
+});
 app.post('/api/billing/orders',express.json(),(req,res)=>{try{if(currentUser().isGuest)return res.status(403).json({success:false,error:'访客请先注册后月度会员'});res.json({success:true,data:{order:billing.createOrder(currentUser().id,String(req.body.productId||''))}});}catch(error){res.status(400).json({success:false,error:error.message});}});
 app.post('/api/billing/orders/:id/simulate-pay',(req,res)=>{try{if(process.env.NODE_ENV==='production')return res.status(403).json({success:false,error:'生产环境已禁用模拟支付'});const order=billing.simulatePay(currentUser().id,req.params.id);res.json({success:true,data:{order,wallet:billing.wallet(currentUser().id)}});}catch(error){res.status(400).json({success:false,error:error.message});}});
 app.post('/api/billing/redeem',express.json(),(req,res)=>{try{if(currentUser().isGuest)return res.status(403).json({success:false,error:'请先注册正式账户再使用兑换码'});const result=billing.redeemCode(currentUser().id,req.body?.code);res.json({success:true,data:{...result,wallet:billing.wallet(currentUser().id)}});}catch(error){res.status(400).json({success:false,error:error.message});}});

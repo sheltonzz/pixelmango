@@ -21,6 +21,9 @@ public/index_new.html
 public/generated/
 .tmp/
 backups/
+alipay-payment/
+secrets/
+app-private-key.*
 *.log
 security-logs/
 *.jsonl.gz

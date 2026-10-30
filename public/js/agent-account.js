@@ -19,12 +19,15 @@ window.createAgentAccount=({api,esc,onBalance,onRegistered,canLogout})=>{
   dialog.addEventListener('close',()=>{dialog.querySelectorAll('form').forEach(f=>f.reset());dialog.querySelectorAll('details').forEach(d=>d.open=false);});
   $('ac-buy').onclick=()=>action($('ac-buy'),async()=>{
     const wrap=$('ac-products');wrap.hidden=!wrap.hidden;if(wrap.hidden){status('');return;}
-    const data=await api('/billing/products');wrap.innerHTML=`<h3>选择月度会员</h3><div class="ac-packages">${data.products.map(p=>`<div><b>${esc(p.name)}</b><strong>${esc(p.credits)} 积分</strong><span>¥${esc((p.price_cents/100).toFixed(2))}</span></div>`).join('')}</div><p class="service-help">每笔积分到账后独立有效30天，到期清零，不自动续费。在线支付暂未开放。</p>`;status('');
+    const data=await api('/billing/products');wrap.innerHTML=`<h3>选择月度会员</h3><div class="ac-packages">${data.products.map(p=>`<div><b>${esc(p.name)}</b><strong>${esc(p.credits)} 积分</strong><span>¥${esc((p.price_cents/100).toFixed(2))}</span><button type="button" data-purchase="${esc(p.id)}" ${data.paymentEnabled?'':'disabled'}>支付宝购买</button></div>`).join('')}</div><p class="service-help">每笔积分到账后独立有效30天，到期清零，不自动续费。${data.paymentEnabled?'':'在线支付暂未开放。'}</p><button type="button" data-orders>查看购买订单</button>`;
+    wrap.querySelectorAll('[data-purchase]').forEach(button=>button.onclick=()=>window.PixelMangoPayments.start(button.dataset.purchase));
+    wrap.querySelector('[data-orders]').onclick=()=>window.PixelMangoPayments.orders();status('');
   });
   $('ac-redeem').onsubmit=e=>{e.preventDefault();const form=e.currentTarget;action(form.querySelector('button'),async()=>{const result=await api('/billing/redeem',{code:form.elements.code.value.trim()});form.reset();status(`兑换成功，${result.credits} 积分已到账`);try{await refresh();}catch{status('兑换已成功，余额刷新失败，请重新打开账户中心查看。');}});};
   $('ac-password-form').onsubmit=e=>{e.preventDefault();const form=e.currentTarget;action(form.querySelector('button'),async()=>{const values=Object.fromEntries(new FormData(form));if(values.newPassword!==values.confirmPassword)throw new Error('两次输入的新密码不一致');await api('/auth/change-password',{oldPassword:values.oldPassword,newPassword:values.newPassword});form.reset();$('ac-password').open=false;status('密码修改成功');});};
   $('ac-send-code').onclick=()=>action($('ac-send-code'),async()=>{const field=$('ac-register-form').elements.email;if(!field.reportValidity())throw new Error('请先填写有效邮箱');const result=await api('/auth/email-code',{email:field.value.trim()});status(result.message||'验证码已发送，请检查邮箱');});
   $('ac-register-form').onsubmit=e=>{e.preventDefault();const form=e.currentTarget;action(form.querySelector('button[type="submit"]')||form.querySelector('.primary'),async()=>{await api('/auth/register',Object.fromEntries(new FormData(form)));form.reset();status('注册成功');await onRegistered();await refresh();});};
   $('ac-logout').onclick=()=>{if(!canLogout())return;action($('ac-logout'),async()=>{await api('/auth/logout',{});location.reload();});};
+  window.addEventListener('pixelmango-payment-updated',()=>{if(dialog.open)refresh().catch(()=>{});});
   return {async open(){if(!dialog.open)dialog.showModal();status('正在加载账户…');$('ac-products').hidden=true;try{await refresh();status('');}catch(error){status(error.message);}}};
 };

@@ -81,6 +81,11 @@ db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_users_phone ON users(phone) WHERE
 
 ensureColumn('products','validity_days','INTEGER');
 ensureColumn('orders','validity_days','INTEGER');
+ensureColumn('orders','provider_trade_no','TEXT');
+ensureColumn('orders','payment_app_id','TEXT');
+ensureColumn('orders','payment_seller_id','TEXT');
+ensureColumn('orders','payment_environment','TEXT');
+db.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_orders_provider_trade ON orders(provider_trade_no) WHERE provider_trade_no IS NOT NULL");
 db.exec(`CREATE TABLE IF NOT EXISTS membership_lots (
  id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id), order_id TEXT UNIQUE REFERENCES orders(id),
  remaining INTEGER NOT NULL CHECK(remaining>=0), expires_at TEXT NOT NULL
@@ -272,6 +277,41 @@ function createOrder(userId, productId) {
   .run(id,orderNo,userId,product.id,product.price_cents,product.credits,'pending',now(),product.validity_days);
  return db.prepare('SELECT * FROM orders WHERE id=?').get(id);
 }
+function paymentOrders(userId) {
+ return db.prepare('SELECT * FROM orders WHERE user_id=? ORDER BY created_at DESC LIMIT 30').all(userId);
+}
+function paymentOrder(userId,id) {
+ return db.prepare('SELECT * FROM orders WHERE id=? AND user_id=?').get(id,userId);
+}
+function bindAlipayOrder(id,appId,sellerId,environment){
+ const order=db.prepare('SELECT * FROM orders WHERE id=?').get(id);
+ if(!order||order.status!=='pending')throw new Error('订单状态不允许支付');
+ if(order.payment_app_id&&(order.payment_app_id!==appId||order.payment_seller_id!==sellerId||order.payment_environment!==environment))throw new Error('订单支付配置已改变，请重新创建订单');
+ db.prepare('UPDATE orders SET payment_app_id=?,payment_seller_id=?,payment_environment=? WHERE id=?').run(appId,sellerId,environment,id);
+}
+function settleAlipayPayment(payment) {
+ db.exec('BEGIN IMMEDIATE');
+ try {
+  const order=db.prepare('SELECT * FROM orders WHERE order_no=?').get(payment.orderNo);
+  if(!order||order.amount_cents!==payment.amountCents)throw new Error('支付订单或金额不匹配');
+  if(order.payment_app_id!==payment.appId||order.payment_seller_id!==payment.sellerId||order.payment_environment!==payment.environment)throw new Error('订单支付身份不匹配');
+  if(!['TRADE_SUCCESS','TRADE_FINISHED'].includes(payment.status)||!/^\d{10,64}$/.test(payment.tradeNo))throw new Error('支付状态无效');
+  if(order.status==='paid'){
+   if(order.payment_method!=='alipay'||order.provider_trade_no!==payment.tradeNo)throw new Error('交易号冲突');
+   db.exec('COMMIT');return order;
+  }
+  if(order.status!=='pending')throw new Error('订单状态不允许入账');
+  const paidAt=now();
+  db.prepare("UPDATE orders SET status='paid',payment_method='alipay',provider_trade_no=?,paid_at=? WHERE id=?").run(payment.tradeNo,paidAt,order.id);
+  ensureWallet(order.user_id,0);
+  db.prepare('UPDATE wallets SET balance=balance+?,updated_at=? WHERE user_id=?').run(order.credits,paidAt,order.user_id);
+  if(order.validity_days)db.prepare('INSERT INTO membership_lots(id,user_id,order_id,remaining,expires_at) VALUES(?,?,?,?,?)').run(crypto.randomUUID(),order.user_id,order.id,order.credits,new Date(Date.parse(paidAt)+order.validity_days*86400000).toISOString());
+  const balance=wallet(order.user_id).balance;
+  db.prepare('INSERT INTO credit_transactions(id,user_id,amount,type,status,feature,order_id,balance_after,created_at) VALUES(?,?,?,?,?,?,?,?,?)').run(crypto.randomUUID(),order.user_id,order.credits,'purchase','settled','credit_purchase',order.id,balance,paidAt);
+  db.prepare('INSERT INTO payment_callbacks(id,order_id,provider,payload,processed,created_at) VALUES(?,?,?,?,1,?)').run(crypto.randomUUID(),order.id,'alipay',JSON.stringify({tradeNo:payment.tradeNo,status:payment.status}),paidAt);
+  db.exec('COMMIT');return paymentOrder(order.user_id,order.id);
+ } catch(error){db.exec('ROLLBACK');throw error;}
+}
 function simulatePay(userId, orderId) {
  db.exec('BEGIN IMMEDIATE');
  try {
@@ -412,4 +452,4 @@ function adminUsers({page=1,limit=20,query=''}={}) {
  return {page:safePage,limit:safeLimit,total,pages:Math.max(1,Math.ceil(total/safeLimit)),users:rows.map(row=>({...row,features:featureQuery.all(row.id)}))};
 }
 
-module.exports={db,listUsers,getUser,getUserByUsername,saveUsers,migrateUsers,createGuest,wallet,ensureWallet,grantRegistrationCredits,claimRegistrationBonus,registrationIpStatus,createEmailVerification,consumeEmailVerification,reserveCredits,settleCredits,transactions,products,createOrder,simulatePay,transferGuest,createRedemptionCodes,redeemCode,adminStats,adminUsers};
+module.exports={db,listUsers,getUser,getUserByUsername,saveUsers,migrateUsers,createGuest,wallet,ensureWallet,grantRegistrationCredits,claimRegistrationBonus,registrationIpStatus,createEmailVerification,consumeEmailVerification,reserveCredits,settleCredits,transactions,products,createOrder,simulatePay,paymentOrders,paymentOrder,bindAlipayOrder,settleAlipayPayment,transferGuest,createRedemptionCodes,redeemCode,adminStats,adminUsers};
