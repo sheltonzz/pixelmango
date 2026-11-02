@@ -523,7 +523,7 @@
  <div class="nav-item" data-tab="creations"><svg viewBox="0 0 24 24"><path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3l-5.6 2.9 1.1-6.2L3 9.6l6.2-.9L12 3z"/></svg><span>创作记录</span></div>
  <div class="nav-item" data-tab="publish"><svg viewBox="0 0 24 24"><path d="M12 2v12"/><path d="M16 6l-4-4-4 4"/><path d="M22 16v4a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-4"/></svg><span>发布公众号</span></div>
  <div class="nav-item" data-tab="xhs-publish"><svg viewBox="0 0 24 24" aria-hidden="true" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="5"/><path d="M12 7v10M7 12h10"/></svg><span>发布小红书</span></div>
- <div class="nav-item" data-tab="admin" style="display:none"><svg viewBox="0 0 24 24"><path d="M4 19V9M10 19V5M16 19v-7M22 19V3"/><path d="M2 19h22"/></svg><span>运营数据</span></div>
+ <div class="nav-item" data-tab="admin" style="display:none"><svg viewBox="0 0 24 24"><path d="M4 19V9M10 19V5M16 19v-7M22 19V3"/><path d="M2 19h22"/></svg><span>用户数据</span></div>
  <div class="nav-item" data-tab="settings"><svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1.08-1.5 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6h.08A1.65 1.65 0 0 0 10 3.09V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.12.6.65 1.03 1.27 1H21a2 2 0 1 1 0 4h-.09A1.65 1.65 0 0 0 19.4 15z"/></svg><span>设置</span></div>
  </nav>
  <div class="sidebar-footer">
@@ -844,9 +844,9 @@
 </section>
 
 <section id="admin-panel" class="panel">
- <div class="panel-header"><div class="title-group"><h2>运营数据</h2><span class="en-sub">Admin · Insights</span></div><p>查看用户活跃度、功能使用和积分消耗</p></div>
+ <div class="panel-header"><div class="title-group"><h2>用户数据</h2><span class="en-sub">Admin · User Data</span></div><p>查看用户活跃度、功能使用和积分消耗</p></div>
  <div class="admin-toolbar"><div class="admin-toolbar-copy"><strong id="admin-range-note">最近7天数据</strong><small id="admin-updated-at">等待加载</small></div><div class="admin-toolbar-actions"><select id="admin-range" class="admin-range-select" aria-label="统计周期"><option value="7">最近7天</option><option value="30">最近30天</option><option value="90">最近90天</option></select><div class="admin-range-tabs" role="group" aria-label="统计周期"><button type="button" class="admin-range-btn active" data-days="7" onclick="setAdminRange(7)">7天</button><button type="button" class="admin-range-btn" data-days="30" onclick="setAdminRange(30)">30天</button><button type="button" class="admin-range-btn" data-days="90" onclick="setAdminRange(90)">90天</button></div><button type="button" class="btn btn-sm btn-ghost admin-refresh-btn" onclick="loadAdminDashboard()">↻ 刷新</button></div></div>
- <div id="admin-loading" class="loading">正在加载运营数据</div>
+ <div id="admin-loading" class="loading">正在加载用户数据</div>
  <div id="admin-content" class="hidden">
   <div id="admin-overview" class="admin-overview"></div>
   <div class="admin-metrics">
@@ -856,6 +856,13 @@
    <div class="admin-metric" data-code="新"><small>新增正式用户</small><strong id="admin-new-users">0</strong><span>累计 <b id="admin-registered">0</b> 位正式用户</span></div>
   </div>
   <div class="admin-secondary"><div class="admin-secondary-item">调用成功率 <b id="admin-success-rate">0%</b></div><div class="admin-secondary-item">失败并退回 <b id="admin-failed">0</b></div><div class="admin-secondary-item">兑换积分 <b><span id="admin-redeemed">0</span> / <span id="admin-redeemed-codes">0</span>码</b></div></div>
+  <div id="admin-operations" hidden>
+   <div class="admin-card"><h3>创作任务概况</h3><p id="ops-task-note" class="ops-note"></p><div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>平台</th><th>创建任务</th><th>当前已交付</th><th>曾交付率</th><th>运行中</th><th>待确认</th><th>失败</th><th>已暂停</th><th>发布待核实</th><th>未开始</th></tr></thead><tbody id="ops-task-rows"></tbody></table></div></div>
+   <div class="admin-card"><h3>新用户创作转化</h3><div id="ops-funnel" class="ops-funnel"></div><p id="ops-funnel-note" class="ops-note"></p></div>
+   <div class="admin-card"><h3>生成与交付速度</h3><p class="ops-note">P50 为一半样本能完成的耗时，P95 为95%样本能完成的耗时。步骤耗时包含内部重试；首次交付总耗时包含用户等待确认，仅统计上线后新任务。超时率仅使用可识别错误原因的已结束步骤，创作工具旧调用不计入超时率。</p><div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>类型</th><th>样本数</th><th>P50</th><th>P95</th><th>明确超时率</th></tr></thead><tbody id="ops-speed-rows"></tbody></table></div></div>
+   <div class="admin-card"><h3>异常与长时间等待任务</h3><p class="ops-note">显示当前未解决的问题，不受上方日期范围限制。运行超过30分钟或等待操作超过24小时会列出，长时间等待不等于失败。退款状态仅指失败步骤。</p><div class="ops-filters"><label>平台<select id="ops-platform"><option value="">全部平台</option><option value="wechat">公众号</option><option value="xiaohongshu">小红书</option></select></label><label>状态<select id="ops-status"><option value="">全部状态</option><option value="failed">失败</option><option value="unknown">发布待核实</option><option value="running">运行时间过长</option><option value="waiting">等待用户确认</option><option value="paused">已暂停</option></select></label></div><p id="ops-anomaly-count" class="ops-note"></p><div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>任务编号／用户</th><th>状态／失败步骤</th><th>原因分类</th><th>状态持续时间</th><th>退款情况</th></tr></thead><tbody id="ops-anomaly-rows"></tbody></table></div></div>
+   <div class="admin-card"><h3>IP 定位对话失败记录</h3><p class="ops-note">按所选周期统计失败轮次；后续重试成功仍保留记录。定位对话不计入创作任务数与创作转化。仅展示原因分类，不展示对话内容。</p><p id="ops-profile-count" class="ops-note"></p><div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>对话编号／用户</th><th>失败时间</th><th>耗时</th><th>原因</th><th>退款</th><th>当前对话状态</th></tr></thead><tbody id="ops-profile-rows"></tbody></table></div></div>
+  </div>
   <div class="admin-grid">
    <div class="admin-card"><h3>每日使用趋势</h3><small class="admin-card-sub">柱高代表当天功能调用次数</small><div id="admin-daily" class="admin-bars"></div></div>
    <div class="admin-card"><h3>用户构成</h3><small class="admin-card-sub">按统计周期内实际使用功能的账户计算</small><div id="admin-audience" class="admin-funnel"></div></div>
@@ -910,9 +917,11 @@ const panels={trending:document.getElementById('trending-panel'),write:document.
 navItems.forEach(item=>{item.addEventListener('click',function(){const tab=this.dataset.tab;navItems.forEach(n=>n.classList.remove('active'));this.classList.add('active');Object.keys(panels).forEach(k=>panels[k].classList.toggle('active',k===tab));if(tab==='publish'&&window.loadMaterials)window.loadMaterials(true);if(tab==='xhs-publish'&&window.loadStudioXhsStatus)window.loadStudioXhsStatus();if(tab==='creations'&&window.loadCreationRecords)window.loadCreationRecords();if(tab==='admin'&&window.loadAdminDashboard)window.loadAdminDashboard();if(window.closeMobileSidebar)window.closeMobileSidebar();})});
 </script>
 <script src="js/poster-renderer.js?v=202608181430"></script>
+<link rel="stylesheet" href="css/admin-operations.css?v=20261026">
+<script src="js/admin-operations.js?v=20261026-profiles"></script>
 <link rel="stylesheet" href="/css/payments.css?v=20261030">
 <script src="/js/payments.js?v=20261030"></script>
-<script src="js/app.js?v=20261030-payments"></script>
+<script src="js/app.js?v=20261102-user-data"></script>
 <script>
 document.addEventListener('DOMContentLoaded', () => {
  if (location.hash === '#settings') document.querySelector('.nav-item[data-tab="settings"]')?.click();

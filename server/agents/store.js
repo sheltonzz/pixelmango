@@ -4,10 +4,13 @@ function createStore(db) {
   db.exec(`CREATE TABLE IF NOT EXISTS agent_tasks (
     id TEXT PRIMARY KEY, user_id TEXT NOT NULL, updated_at TEXT NOT NULL, payload TEXT NOT NULL
   ); CREATE INDEX IF NOT EXISTS agent_tasks_owner ON agent_tasks(user_id, updated_at);`);
+  const operations = require('../admin-operations');
+  operations.backfill(db, 'agent_tasks', 'wechat');
   const save = task => {
     task.updatedAt = new Date().toISOString();
     db.prepare('INSERT INTO agent_tasks VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET updated_at=excluded.updated_at,payload=excluded.payload')
       .run(task.id, task.userId, task.updatedAt, JSON.stringify(task));
+    operations.observe(db, task, 'wechat');
     return task;
   };
   return {

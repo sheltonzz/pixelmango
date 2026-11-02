@@ -3,6 +3,19 @@ const assert=require('node:assert/strict');
 const {DatabaseSync}=require('node:sqlite');
 const {createXhsPublisher,createSessionRegistry,normalizeBaseUrl}=require('../server/agents/xhs-publisher');
 
+test('notification reader uses mentions REST route, keeps session scope and reports unsupported HTTP status',async()=>{
+ let user='alice',unsupported=false;
+ const adapter=createXhsPublisher(()=>({xiaohongshuPublisher:{baseUrl:'http://127.0.0.1:18070',authToken:'private'}}),async(url,options)=>{
+   assert.equal(url,'http://127.0.0.1:18070/api/v1/notifications/list?tab=mentions&limit=20');
+   assert.equal(options.headers.Authorization,'Bearer private');
+   return unsupported?new Response('404 page not found',{status:404}):Response.json({success:true,data:{data:{items:[]}}});
+ },{getUserId:()=>user});
+ const read=adapter.scopedNotificationReader();
+ assert.deepEqual(await read(),{data:{items:[]}});
+ unsupported=true;await assert.rejects(read(),e=>e.upstreamStatus===404);
+ user='bob';assert.throws(()=>read(),/连接分析账号/);
+});
+
 test('concurrent login checks share a request and subsequent checks refresh',async()=>{
  let calls=0,release;
  const gate=new Promise(resolve=>release=resolve);
@@ -36,6 +49,33 @@ test('publisher adapter uses bearer auth and expected REST endpoints',async()=>{
   assert.deepEqual(calls.map(c=>c.url),['http://127.0.0.1:18060/api/v1/login/status','http://127.0.0.1:18060/api/v1/login/qrcode','http://127.0.0.1:18060/api/v1/login/status','http://127.0.0.1:18060/api/v1/user/me','http://127.0.0.1:18060/api/v1/feeds/search','http://127.0.0.1:18060/api/v1/user/profile','http://127.0.0.1:18060/api/v1/feeds/detail']);
   assert.equal(calls[0].options.headers.Authorization,'Bearer secret');
   assert.equal(JSON.parse(calls[4].options.body).keyword,'咖啡');
+});
+
+test('analysis logout deletes current cookies and invalidates cached readiness',async()=>{
+ let online=true,statusCalls=0;const calls=[];
+ const publisher=createXhsPublisher(()=>({xiaohongshuPublisher:{baseUrl:'http://127.0.0.1:18060'}}),async(url,options)=>{
+  const path=new URL(url).pathname;calls.push({path,method:options.method});
+  if(path==='/api/v1/login/cookies'){assert.equal(options.method,'DELETE');online=false;return Response.json({success:true,data:{message:'cookies deleted'}});}
+  if(path==='/api/v1/login/status')statusCalls++;
+  return Response.json({success:true,data:{is_logged_in:online}});
+ });
+ await publisher.ensureConnected();await publisher.me();assert.equal(statusCalls,1);
+ assert.equal((await publisher.logout()).loggedOut,true);
+ await assert.rejects(publisher.me(),/连接分析账号/);
+ assert.equal(statusCalls,2);assert.deepEqual(calls.filter(call=>call.path==='/api/v1/login/cookies').map(call=>call.method),['DELETE']);
+});
+
+test('managed analysis logout is isolated to the active product user',async()=>{
+ let user='alice';const online={alice:true,bob:true},deleted=[];
+ const native={config:id=>({baseUrl:id==='alice'?'http://127.0.0.1:18070':'http://127.0.0.1:18071'}),ensure:async()=>{}};
+ const publisher=createXhsPublisher(()=>({}),async(url,options)=>{
+  const account=new URL(url).port==='18070'?'alice':'bob',path=new URL(url).pathname;
+  if(path==='/api/v1/login/cookies'){deleted.push(account);online[account]=false;return Response.json({success:true});}
+  return Response.json({success:true,data:{is_logged_in:online[account]}});
+ },{getUserId:()=>user,native});
+ assert.equal((await publisher.status()).is_logged_in,true);user='bob';assert.equal((await publisher.status()).is_logged_in,true);
+ user='alice';await publisher.logout();assert.deepEqual(deleted,['alice']);assert.equal((await publisher.status()).is_logged_in,false);
+ user='bob';assert.equal((await publisher.status()).is_logged_in,true);
 });
 
 test('one publisher endpoint cannot be shared by different product users',async()=>{
@@ -75,7 +115,7 @@ test('QR acquisition is shared and native scan polling waits for cookie write be
  const [qr]=await Promise.all([a,b]);assert.equal(qr.waitMs,240000);
  for(let i=0;i<5;i++)assert.equal((await p.loginProgress()).waiting_for_scan,true);
  assert.equal(calls.length,1);
- revision='new';assert.equal((await p.loginProgress()).is_logged_in,true);assert.equal(calls.length,2);
+ revision='new';assert.equal((await p.loginProgress()).scan_confirmed,true);await new Promise(r=>setImmediate(r));assert.equal((await p.loginProgress()).is_logged_in,true);assert.equal(calls.length,2);
 });
 
 test('remote login progress verifies with upstream; failed QR can be retried',async()=>{
@@ -86,4 +126,27 @@ test('remote login progress verifies with upstream; failed QR can be retried',as
  await assert.rejects(p.qrcode(),/无法连接/);fail=false;
  assert.equal((await p.qrcode()).waitMs,120000);
  await p.loginProgress();assert.equal(calls,3);
+});
+
+test('loopback connection failure explains server-side service deployment',async()=>{
+ const adapter=createXhsPublisher(()=>({xiaohongshuPublisher:{baseUrl:'http://127.0.0.1:18060',authToken:'private-test-key'}}),async()=>{throw new TypeError('fetch failed');});
+ await assert.rejects(adapter.qrcode(),error=>error.message.includes('网站服务器自身')&&error.message.includes('二维码')&&!error.message.includes('private-test-key'));
+});
+test('remote connection failure does not describe endpoint as loopback',async()=>{
+ const adapter=createXhsPublisher(()=>({xiaohongshuPublisher:{baseUrl:'https://analysis.example.test'}}),async()=>{throw new TypeError('fetch failed');});
+ await assert.rejects(adapter.status(),error=>error.message.includes('网站服务器能访问')&&!error.message.includes('服务器自身'));
+});
+
+test('scan confirmation returns before slow verification and never marks failure logged in',async()=>{
+ let revision='old',rejectCheck,calls=0;
+ const p=createXhsPublisher(()=>({}),async url=>{
+  if(url.endsWith('qrcode'))return Response.json({data:{timeout:'4m0s'}});
+  calls++;return await new Promise((resolve,reject)=>{rejectCheck=reject;});
+ },{getUserId:()=> 'alice',native:{config:()=>({baseUrl:'http://localhost:18070'}),ensure:async()=>{},loginRevision:()=>revision}});
+ await p.qrcode();revision='saved';
+ assert.deepEqual(await p.loginProgress(),{is_logged_in:false,scan_confirmed:true,verifying:true});
+ await new Promise(r=>setImmediate(r));
+ assert.equal((await p.loginProgress()).verifying,true);assert.equal(calls,1);
+ rejectCheck(Error('offline'));await new Promise(r=>setImmediate(r));
+ await assert.rejects(p.loginProgress(),/无法连接/);
 });

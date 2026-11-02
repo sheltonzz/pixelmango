@@ -1,0 +1,14 @@
+#admin-operations {display:grid;gap:24px;margin:24px 0;min-width:0}
+#admin-operations[hidden] {display:none}
+#admin-operations .admin-card {min-width:0}
+#admin-operations .admin-table {min-width:620px}
+#admin-operations .admin-table th,#admin-operations .admin-table td {padding:12px 10px;vertical-align:top}
+#admin-operations .admin-table code {font-size:12px;overflow-wrap:anywhere}
+.ops-funnel {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin:20px 0}
+.ops-stage {display:flex;flex-direction:column;gap:8px;padding:16px;border:1px solid var(--border);border-radius:12px;background:var(--bg-input)}
+.ops-stage strong {font-size:28px;font-variant-numeric:tabular-nums}
+.ops-stage small,.ops-note {color:var(--text-muted);line-height:1.65}
+.ops-filters {display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:16px 0}
+.ops-filters label {display:flex;align-items:center;gap:8px}
+.ops-filters select {min-height:44px;width:auto;max-width:100%}
+@media(max-width:700px){.ops-funnel{grid-template-columns:repeat(2,minmax(0,1fr))}.ops-filters label{flex:1 1 180px}.ops-filters select{flex:1}}

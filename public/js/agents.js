@@ -17,7 +17,7 @@
   let user = null, config = null, tasks = [], task = null, preview = 'article', pollTimer, toastTimer, busy = false, view = 'work', loadingTask = 0;
   const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[ch]));
   const icon = name => `<svg aria-hidden="true"><use href="#i-${name}"/></svg>`;
-  const authGate = (title,description) => `<div class="auth-gate"><span class="auth-gate-mark">✦</span><h2>${esc(title)}</h2><p>${esc(description)}</p><button type="button" class="primary" data-action="auth">登录工作台 ↗</button><a href="/studio">注册账户</a></div>`;
+  const authGate = (title,description) => `<div class="auth-gate"><span class="auth-gate-mark">✦</span><h2>${esc(title)}</h2><p>${esc(description)}</p><button type="button" class="primary" data-action="login">登录工作台 ↗</button><a href="/studio?auth=register">注册账户</a></div>`;
   const avatar = expert => `<span class="expert-avatar ${expert.color} expert-${expert.id}"><span class="avatar-fallback">${expert.mark}</span></span>`;
   function toast(message) { $('toast').textContent = message; $('toast').hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').hidden = true, 6500); }
   async function api(endpoint, body) {
@@ -357,5 +357,13 @@
   xhsUI=window.createXhsUI({api,esc,avatar,setView,toast,onBalance:async()=>{if(user)await refreshConfig();}});
   document.addEventListener('click',e=>{const b=e.target.closest('[data-xhs-task]');if(b)xhsUI.load(b.dataset.xhsTask).catch(error=>toast(error.message));});
   const initialSettings=['#ips','#xhs','#settings','#toolkit','#knowledge','#chat','#memory','#about'].includes(location.hash)?location.hash.slice(1):'';
-  render(); initialize().then(()=>{setView(initialSettings||activePlatform);});
+  render(); initialize().then(()=>{setView(initialSettings||activePlatform);
+    const draftKey='pixelmango-new-xhs-brief';
+    const brief=initialSettings==='xhs' && user && sessionStorage.getItem(draftKey);
+    if(brief){
+      sessionStorage.removeItem(draftKey);
+      xhsUI.newTask();
+      const input=document.querySelector('#xhs-create textarea[name="brief"]');
+      if(input){input.value=brief.slice(0,6000);input.dispatchEvent(new Event('input',{bubbles:true}));input.focus();}
+    }});
 })();

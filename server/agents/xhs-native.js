@@ -8,6 +8,13 @@ function createNativePublisher({db, binary, root, fetchImpl = fetch, spawnImpl =
   db.exec('CREATE TABLE IF NOT EXISTS xhs_native_instances(user_id TEXT PRIMARY KEY, port INTEGER NOT NULL UNIQUE, token TEXT NOT NULL)');
   const children = new Map(), starting = new Map();
   const base = path.resolve(root);
+  const {seedBrowser}=require('./xhs-browser-cache');
+  let bootQueue=Promise.resolve(),sharedBrowser;
+  function sharedPath(){
+    // A changed service binary gets a separate distribution cache.
+    sharedBrowser ||= path.join(base,'browser-programs',createHash('sha256').update(fs.readFileSync(binary)).digest('hex'),process.platform+'-'+process.arch,'browser');
+    return sharedBrowser;
+  }
   function config(userId) {
     if (!userId) throw new Error('请先登录后连接小红书');
     let row = db.prepare('SELECT * FROM xhs_native_instances WHERE user_id=?').get(userId);
@@ -29,17 +36,19 @@ function createNativePublisher({db, binary, root, fetchImpl = fetch, spawnImpl =
   }
   async function boot(userId) {
     const cfg = config(userId);
-    if (await healthy(cfg)) return;
+    const alreadyHealthy=await healthy(cfg);
     if (!fs.existsSync(binary)) throw new Error('原生小红书服务尚未安装，请先运行 npm run xhs:install');
     const dir = path.join(base, createHash('sha256').update(String(userId)).digest('hex'));
     fs.mkdirSync(dir, {recursive:true, mode:0o700});
     const browserBundle=path.join(path.dirname(path.resolve(binary)),'browser-cache');
     const userCache=path.join(dir,process.platform==='win32'?'local':'cache','xiaohongshu-mcp');
-    if(fs.existsSync(browserBundle)&&!fs.existsSync(path.join(userCache,'.bundle-ready'))) {
-      fs.mkdirSync(path.dirname(userCache),{recursive:true,mode:0o700});
-      fs.cpSync(browserBundle,userCache,{recursive:true});
-      fs.writeFileSync(path.join(userCache,'.bundle-ready'),'v2.5.5');
-    }
+    const userBrowser=path.join(userCache,'browser'),shared=sharedPath();
+    fs.mkdirSync(userCache,{recursive:true,mode:0o700});
+    fs.mkdirSync(path.dirname(shared),{recursive:true,mode:0o700});
+    seedBrowser(shared,userBrowser);
+    seedBrowser(path.join(browserBundle,'browser'),userBrowser);
+    // Publish only after the upstream service has finished preparing the browser.
+    if(alreadyHealthy){seedBrowser(userBrowser,shared);return;}
     const existing = children.get(userId);
     if (!existing || existing.exitCode !== null) {
       const log = fs.openSync(path.join(dir, 'service.log'), 'a', 0o600);
@@ -57,8 +66,8 @@ function createNativePublisher({db, binary, root, fetchImpl = fetch, spawnImpl =
       child.on('exit', () => { if(children.get(userId)===child) children.delete(userId); });
     }
     // Retry startup, never replay a browser action or publish request.
-    for(let i=0;i<45;i++) {
-      if(await healthy(cfg)) return;
+    for(let i=0;i<600;i++) {
+      if(await healthy(cfg)){seedBrowser(userBrowser,shared);return;}
       if(!children.has(userId)) throw new Error('小红书原生服务启动失败，请检查该用户的 service.log');
       await new Promise(resolve=>setTimeout(resolve,1000));
     }
@@ -72,7 +81,11 @@ function createNativePublisher({db, binary, root, fetchImpl = fetch, spawnImpl =
       try {const stat=fs.statSync(path.join(dir,'cookies.json'));return stat.mtimeMs+':'+stat.ctimeMs+':'+stat.size;} catch {return '';}
     },
     ensure(userId) {
-      if(!starting.has(userId)) starting.set(userId, boot(userId).finally(()=>starting.delete(userId)));
+      if(!starting.has(userId)){
+        const pending=bootQueue.then(()=>boot(userId));
+        bootQueue=pending.catch(()=>{});
+        starting.set(userId,pending.finally(()=>starting.delete(userId)));
+      }
       return starting.get(userId);
     },
     close() {

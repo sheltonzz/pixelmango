@@ -42,7 +42,13 @@ async function sendRegistrationEmailCode(){const email=document.getElementById('
 async function register() { try { const username=document.getElementById('auth-username').value.trim();if(!/^(?=.*[A-Za-z])(?=.*\d)[A-Za-z\d]{3,32}$/.test(username)){showAuthError('用户名需为 3-32 位英文字母与数字组合，且必须同时包含字母和数字');return;}const data=await authRequest('/auth/register', { username, password:document.getElementById('auth-password').value,email:document.getElementById('auth-email').value.trim(),emailCode:document.getElementById('auth-email-code').value.trim(),phone:document.getElementById('auth-phone').value.trim() }); if(data.autoLogin){if(!data.registrationBonusGranted)alert(data.message);await initializeAccountSession();return;} document.getElementById('auth-status').style.color='#65c18c';document.getElementById('auth-status').textContent=data.message||'注册成功，请登录'; } catch(e) { showAuthError(e.message); } }
 async function enterGuestMode(){try{await authRequest('/auth/guest');await initializeAccountSession();}catch(e){document.getElementById('auth-status').textContent=e.message;}}
 async function logout() { await authRequest('/auth/logout'); location.reload(); }
-async function checkAuth() { try { const r=await apiFetch(API_BASE+'/auth/me'); if (!r.ok) throw new Error(); await initializeAccountSession(); } catch { document.getElementById('auth-overlay').style.display='flex'; } }
+async function checkAuth() { try { const r=await apiFetch(API_BASE+'/auth/me'); if (!r.ok) throw new Error(); await initializeAccountSession(); } catch { document.getElementById('auth-overlay').style.display='flex'; }
+ const requestedAuth=new URLSearchParams(location.search).get('auth');
+ if(requestedAuth==='register'||requestedAuth==='recover'){
+  document.getElementById('auth-overlay').style.display='flex';showRegistrationForm();
+  if(requestedAuth==='recover')showForgotPasswordHelp();
+ }
+}
 
 let currentAccount=null;
 async function loadAccountSummary(renderPanel=true){
@@ -74,11 +80,12 @@ async function loadAdminDashboard(){
  const days=Number(range?.value)||7;
  document.querySelectorAll('.admin-range-btn').forEach(button=>button.classList.toggle('active',Number(button.dataset.days)===days));
  const loading=document.getElementById('admin-loading'),content=document.getElementById('admin-content');
- loading.style.display='block';loading.textContent='正在加载运营数据';content.classList.add('hidden');
+ loading.style.display='block';loading.textContent='正在加载用户数据';content.classList.add('hidden');
  try{
   const response=await apiFetch(`${API_BASE}/admin/stats?days=${days}`,{cache:'no-store'}),payload=await response.json();
-  if(!response.ok||!payload.success)throw new Error(payload.error||'运营数据加载失败');
+  if(!response.ok||!payload.success)throw new Error(payload.error||'用户数据加载失败');
   const data=payload.data||{},summary=data.summary||{},previous=data.previous||{},audience=data.audience||{};
+  window.renderAdminOperations?.(data.operations);
   const set=(id,value)=>{const node=document.getElementById(id);if(node)node.textContent=String(value??0);};
   set('admin-registered',summary.registeredUsers);set('admin-new-users',summary.newUsers);set('admin-active',summary.activeUsers);
   set('admin-calls',summary.totalCalls);set('admin-consumed',summary.creditsConsumed);set('admin-failed',summary.failedCalls);

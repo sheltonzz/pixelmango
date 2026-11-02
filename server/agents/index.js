@@ -23,6 +23,10 @@ function mountAgents(app, deps) {
   const browserModule=require('./browser-publisher');
   const browserPublisher=browserModule.createBrowserPublisher(deps.billing.db);
   browserModule.mountBrowserPublisher(app,{publisher:browserPublisher,route,dataDir:deps.dataDir});
+  if (process.env.PIXELMANGO_EXTENSION) {
+    const extensionPath = require('node:path').resolve(process.env.PIXELMANGO_EXTENSION);
+    require(extensionPath).mount(app, deps, route);
+  }
   const xhs=require('./xiaohongshu');
   xhs.mountXhs(app,{service:xhs.createXhs({db:deps.billing.db,tools,billing:deps.billing,publisher:deps.xhsPublisher,browserPublisher,memoryAdvisor}),route});
   require('./toolkit').mountToolkit(app,{deps,engine,memory,tools,route});

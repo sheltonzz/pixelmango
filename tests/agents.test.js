@@ -58,6 +58,11 @@ async function ready(f) {
 }
 test('experts hand off real outputs; publishing requires approval and is idempotent', async () => {
   const f=fixture(), task=await ready(f);
+  for(const step of Object.values(task.steps)){
+    assert.match(step.activity[0].message,/开始执行工具/);
+    assert.match(step.activity.at(-1).message,/工具执行完成/);
+    assert.ok(Number.isFinite(Date.parse(step.activity[0].at)));
+  }
   assert.equal(task.status,'awaiting_review'); assert.equal(task.spent,10); assert.equal(f.balance(),190);
   assert.ok(!task.artifacts.html.includes('https://example.com'));assert.ok(!task.artifacts.html.includes('参考资料'));
   assert.deepEqual(f.calls.slice(0,5),['chief','search','research','writer','reviewer']);
@@ -220,7 +225,7 @@ test('layout-only revision reuses article and cover without rewriting or reviewi
 test('search transient failure retries once with one reservation; authorization failure does not retry',async()=>{
  let calls=0;const f=fixture({async search(){calls++;if(calls===1)throw Object.assign(new Error('temporarily unavailable'),{httpStatus:503});return [];}});
  const task=f.engine.create(user,{brief:'请研究公众号写作的相关资料',budget:20});await f.engine.idle(task.id);
- const updated=f.store.get(task.id,user.id);assert.equal(updated.status,'awaiting_topic');assert.equal(calls,2);assert.equal(updated.spent,3);assert.equal(updated.steps.search.activity.length,1);
+ const updated=f.store.get(task.id,user.id);assert.equal(updated.status,'awaiting_topic');assert.equal(calls,2);assert.equal(updated.spent,3);assert.equal(updated.steps.search.activity.filter(item=>item.message.includes('自动重试')).length,1);assert.match(updated.steps.search.activity.at(-1).message,/工具执行完成/);
  let denied=0;const g=fixture({async search(){denied++;throw Object.assign(new Error('denied'),{httpStatus:403});}});
  const failed=g.engine.create(user,{brief:'请研究公众号写作的相关资料',budget:20});await g.engine.idle(failed.id);assert.equal(denied,1);assert.equal(g.store.get(failed.id,user.id).spent,1);
 });

@@ -79,6 +79,7 @@ function createEngine({ store, billing, tools, memoryAdvisor, intakeRequired=tru
     event(task, expert, label, key);
     try {
       const notify=message=>{checkStop(task);record.progress=message;(record.activity ||= []).push({message,at:new Date().toISOString()});store.save(task);};
+      notify('开始执行工具 · '+record.tool);
       const withSources=()=>tools.withKnowledge?tools.withKnowledge(sources=>{record.knowledgeSources=sources;store.save(task);},work):work();
       const execute=()=>tools.withProgress?tools.withProgress(notify,withSources):withSources();
       let result;
@@ -88,6 +89,7 @@ function createEngine({ store, billing, tools, memoryAdvisor, intakeRequired=tru
         await new Promise(resolve=>setTimeout(resolve,1200));checkStop(task);
         result=await execute();
       }
+      (record.activity ||= []).push({message:'工具执行完成 · '+record.tool,at:new Date().toISOString()});
       record.progress='';
       record.result = result;
       record.status = 'done';
@@ -101,6 +103,7 @@ function createEngine({ store, billing, tools, memoryAdvisor, intakeRequired=tru
     } catch (error) {
       if (record.status !== 'done') {
         record.status = 'failed';
+        (record.activity ||= []).push({message:'工具执行失败 · '+record.tool,at:new Date().toISOString()});
         record.error = error.message;
         record.recovery = recoveryFor(error);
         record.progress = '';

@@ -12,9 +12,11 @@ const visualExamples=require('./xhs-visual-examples.json');
 const fail=message=>Object.assign(new Error(message),{status:400});
 function createXhs({db,tools,billing,publisher,browserPublisher,memoryAdvisor}){
  db.exec('CREATE TABLE IF NOT EXISTS xhs_records(id TEXT PRIMARY KEY,user_id TEXT NOT NULL,kind TEXT NOT NULL,payload TEXT NOT NULL)');
+ const operations=require('../admin-operations');
+ operations.backfill(db,'xhs_records','xiaohongshu');
  const active=new Set();
  const publishing=new Map(), accountQueue=new Map();
- const save=r=>{if(r.kind==='task')syncBrief(r);r.updatedAt=new Date().toISOString();db.prepare('INSERT INTO xhs_records VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload').run(r.id,r.userId,r.kind,JSON.stringify(r));return r;};
+ const save=r=>{if(r.kind==='task')syncBrief(r);r.updatedAt=new Date().toISOString();db.prepare('INSERT INTO xhs_records VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload').run(r.id,r.userId,r.kind,JSON.stringify(r));if(['task','profile'].includes(r.kind))operations.observe(db,r,'xiaohongshu');return r;};
  const record=(u,id,kind)=>{const row=db.prepare('SELECT payload FROM xhs_records WHERE id=? AND user_id=?').get(id,u);if(!row)throw fail('记录不存在');const r=JSON.parse(row.payload);if(kind&&r.kind!==kind)throw fail('记录类型不匹配');return r;};
  const owned=(u,id,kind)=>{const r=record(u,id,kind);if(r.deletedAt)throw fail('记录不存在');return normalizeReview(r);};
  const cleanup=r=>{for(const image of [...(r.originalPhotos||[]),...Object.values(r.images||{}),...(r.imageHistory||[]).map(x=>x.image),...Object.values(r.publishPages||{})]){try{require('node:fs').rmSync(tools.assetPath(image),{force:true});}catch{}}};
@@ -29,9 +31,9 @@ function createXhs({db,tools,billing,publisher,browserPublisher,memoryAdvisor}){
   if(r.kind==='task'&&r.spent+cost>r.budget)throw fail('任务预算不足，请增加预算后继续');
   const feature=label.includes('审核发布专员')?'xhs_publisher':label.includes('笔记文案师')?'xhs_writer':label.includes('配图专家')?'xhs_designer':label.includes('数据分析师')?'xhs_analyst':label.includes('IP 孵化教练')?'xhs_coach':'agent_xhs';
   const reservation=billing.reserveCredits(user.id,cost,feature);
-  const event={label,status:'running',at:new Date().toISOString(),cost,activity:[],knowledgeSources:[]};r.events.push(event);save(r);
-  try{const execute=()=>tools.withProgress?tools.withProgress(message=>{event.activity.push({message,at:new Date().toISOString()});save(r);},work):work();const withKnowledge=()=>tools.withKnowledge?tools.withKnowledge(sources=>{event.knowledgeSources=sources;save(r);},execute):execute();const out=await tools.withUser(user,withKnowledge);billing.settleCredits(reservation,true);r.spent+=cost;event.status='done';event.completedAt=new Date().toISOString();event.durationMs=Date.parse(event.completedAt)-Date.parse(event.at);event.result=/生图$/.test(label)?{message:'本页图片已生成，请在交付预览中查看。'}:structuredClone(out);save(r);return out;}
-  catch(e){billing.settleCredits(reservation,false);event.status='failed';event.completedAt=new Date().toISOString();event.durationMs=Date.parse(event.completedAt)-Date.parse(event.at);event.error=e.message;save(r);throw e;}
+  const event={label,status:'running',at:new Date().toISOString(),cost,reservation,activity:[{message:'开始执行工具 · '+label,at:new Date().toISOString()}],knowledgeSources:[]};r.events.push(event);save(r);
+  try{const execute=()=>tools.withProgress?tools.withProgress(message=>{event.activity.push({message,at:new Date().toISOString()});save(r);},work):work();const withKnowledge=()=>tools.withKnowledge?tools.withKnowledge(sources=>{event.knowledgeSources=sources;save(r);},execute):execute();const out=await tools.withUser(user,withKnowledge);event.activity.push({message:'工具执行完成 · '+label,at:new Date().toISOString()});billing.settleCredits(reservation,true);r.spent+=cost;event.status='done';event.completedAt=new Date().toISOString();event.durationMs=Date.parse(event.completedAt)-Date.parse(event.at);event.result=/生图$/.test(label)?{message:'本页图片已生成，请在交付预览中查看。'}:structuredClone(out);save(r);return out;}
+  catch(e){event.activity.push({message:'工具执行失败 · '+label,at:new Date().toISOString()});billing.settleCredits(reservation,false);event.status='failed';event.completedAt=new Date().toISOString();event.durationMs=Date.parse(event.completedAt)-Date.parse(event.at);event.error=e.message;save(r);throw e;}
  }
  function run(user,r,work){
   if(active.has(r.id)||r.status==='running')throw fail('当前操作尚未完成');
@@ -319,24 +321,26 @@ function createXhs({db,tools,billing,publisher,browserPublisher,memoryAdvisor}){
   trash(user,id){const r=record(user.id,id,'task');if(['running'].includes(r.status)||active.has(r.id)||publishing.has(r.id))throw fail('请等待任务完成后再删除');r.deletedAt=new Date().toISOString();return save(r);},
   restore(user,id){const r=record(user.id,id,'task');delete r.deletedAt;return save(r);},
   remove(user,id,input){if(input.confirmed!==true)throw fail('请确认永久删除');const r=record(user.id,id,'task');if(!r.deletedAt)throw fail('只能永久删除回收站中的任务');cleanup(r);db.prepare('DELETE FROM xhs_records WHERE id=? AND user_id=?').run(id,user.id);return {id};},
-  createProfile(user){check(user);if(list(user.id,'profile').length>=30)throw fail('最多保存30个 IP 档案');return save({id:randomUUID(),userId:user.id,kind:'profile',status:'idle',name:'新的 IP 对话',messages:[],versions:[],events:[],spent:0});},
+  createProfile(user){check(user);if(list(user.id,'profile').length>=30)throw fail('最多保存30个 IP 档案');return save({id:randomUUID(),userId:user.id,kind:'profile',createdAt:new Date().toISOString(),status:'idle',name:'新的 IP 对话',messages:[],versions:[],events:[],spent:0});},
   talk(user,id,input){check(user);const r=owned(user.id,id,'profile');const message=bounded(input.message,6000,'消息');if(input.confirmedCost!==1)throw fail('请确认本轮1积分');if(r.messages.length>=100)throw fail('本次定位对话过长，请创建新的对话');
-   return run(user,r,async()=>{r.messages.push({role:'user',text:message});r.draft=null;save(r);
+   return run(user,r,async()=>{r.messages.push({role:'user',text:message});save(r);
     if(memoryAdvisor)void memoryAdvisor.consider(user,{text:message,platform:'xiaohongshu',expert:'xhs_coach',source:'IP 教练对话',sourceRef:`profile:${r.id}:message:${r.messages.length}`}).catch(error=>console.warn('[记忆判断失败]',error.message));
-    const result=await paid(user,r,1,'IP 孵化教练 · 沟通定位',()=>text('xhs_profile',{conversation:r.messages,profileMarkdown:r.profileMarkdown||null,profile:r.card||null}));
+    const result=await paid(user,r,1,'IP 孵化教练 · 沟通定位',()=>text('xhs_profile',{conversation:r.messages,profileMarkdown:r.profileMarkdown||null,profile:r.card||null,previousDraft:r.draft||null}));
     r.messages.push({role:'coach',text:result.reply});r.draft=result.card;r.status=result.ready?'awaiting_confirmation':'idle';});
   },
-  confirmProfile(user,id,input){check(user);const r=owned(user.id,id,'profile');if(r.status!=='awaiting_confirmation'||!r.draft||input.confirmed!==true)throw fail('请先与教练沟通并确认定位卡草稿');
-   const card=parse('xhs_profile',{reply:'确认',ready:true,card:input.markdown?fromMarkdown(input.markdown):(input.card||r.draft)}).card;
+  confirmProfile(user,id,input){check(user);const r=owned(user.id,id,'profile');if(!['awaiting_confirmation','failed'].includes(r.status)||!r.draft||input.confirmed!==true)throw fail('请先与教练沟通并确认定位卡草稿');
+   const checked=parse('xhs_profile',{reply:'确认',ready:true,card:input.markdown?fromMarkdown(input.markdown):(input.card||r.draft)});
+   if(!checked.ready||!checked.card)throw fail(checked.reply);
+   const card=checked.card;
    const version=r.versions.length+1;const at=new Date().toISOString();
-   r.card=card;r.profileMarkdown=toMarkdown(card,{version,updatedAt:at});r.name=card.name;r.versions.push({version,at,card:structuredClone(card),markdown:r.profileMarkdown});r.status='confirmed';r.draft=null;return save(r);
+   r.card=card;r.profileMarkdown=toMarkdown(card,{version,updatedAt:at});r.name=card.name;r.versions.push({version,at,card:structuredClone(card),markdown:r.profileMarkdown});r.status='confirmed';r.error='';r.draft=null;return save(r);
   },
   createTask(user,input){check(user);const photos=input.photos?originals.decodePhotos(input.photos):null;const creationMode=photos?'photos':input.creationMode==='draft'?'draft':input.creationMode==='idea'?'idea':'auto';let profile=null;if(input.profileId){profile=owned(user.id,input.profileId,'profile');if(!profile.card)throw fail('请先确认 IP 定位卡');}
    let sourceNote=null,brief;if(creationMode==='draft'){const n=input.note||{};const title=bounded(n.title,50,'笔记标题');bounded(n.body,3000,'笔记正文');if(!Array.isArray(n.tags)||n.tags.length>10)throw fail('话题最多填写10个');sourceNote={title:n.title,body:n.body,tags:n.tags.map(t=>bounded(t,30,'话题标签'))};brief=`用户已有文案：${title}`;}else brief=bounded(input.brief||(photos?'请根据这些图片写一篇小红书分享笔记，无法确认的事实请省略。':''),6000,'创作需求');
    const minBudget=creationMode==='draft'?2:3;if(!Number.isInteger(input.budget)||input.budget<minBudget||input.budget>100||input.confirmed!==true)throw fail(`请确认${minBudget}–100积分的任务预算`);
    if(list(user.id,'task').length>=100)throw fail('小红书任务已达100个');
    const profileMarkdown=profile?(profile.profileMarkdown||toMarkdown(profile.card,{version:profile.versions.length})):null;
-   const r={id:randomUUID(),userId:user.id,kind:'task',platform:'xiaohongshu',workflowVersion:3,creationMode,profileId:profile?.id||null,profile:profile?structuredClone(profile.card):null,profileMarkdown,profileVersion:profile?.versions.length||0,sourceNote,brief,budget:input.budget,spent:0,status:'idle',events:[],images:{},publishPages:{}};
+   const r={id:randomUUID(),userId:user.id,kind:'task',createdAt:new Date().toISOString(),platform:'xiaohongshu',workflowVersion:3,creationMode,profileId:profile?.id||null,profile:profile?structuredClone(profile.card):null,profileMarkdown,profileVersion:profile?.versions.length||0,sourceNote,brief,budget:input.budget,spent:0,status:'idle',events:[],images:{},publishPages:{}};
    if(photos){r.originalPhotos=originals.savePhotos(r.id,photos,tools.assetPath,user.id);r.photoOrder=photos.map((_,i)=>i);r.mode='original';r.images=Object.fromEntries(r.originalPhotos.map((image,i)=>[i,image]));}
    r.useHot=input.useHot!==false;save(r);return run(user,r,()=>creationMode==='draft'?planDraft(user,r):prepare(user,r));
   },
@@ -416,6 +420,7 @@ function createXhs({db,tools,billing,publisher,browserPublisher,memoryAdvisor}){
   analysisStatus(user){check(user);return tools.withUser(user,async()=>{try{return {configured:Boolean(publisher?.configured()),...(publisher?.configured()?await publisher.status():{})};}catch{throw Object.assign(new Error('小红书 MCP 分析服务未连接，请在服务设置中检查数据分析服务并连接分析账号'),{status:409,code:'XHS_CONNECTION_REQUIRED'});}});},
   analysisLoginProgress(user){check(user);return tools.withUser(user,()=>publisher.loginProgress());},
   analysisQrcode(user){check(user);return tools.withUser(user,()=>{if(!publisher?.configured())throw fail('请先配置小红书数据分析服务');return publisher.qrcode();});},
+  analysisLogout(user,input){check(user);if(input?.confirmed!==true)throw fail('请确认退出当前小红书分析账号');return tools.withUser(user,async()=>{if(!publisher?.configured())throw fail('请先配置小红书数据分析服务');await publisher.logout();return {loggedOut:true};});},
   uploadPage(user,id,index,buffer){check(user);if(publishing.has(id))throw fail('发布期间不能替换图片');const r=owned(user.id,id,'task');if(!r.confirmedPlan||r.status!=='done')throw fail('请先完成并确认全部图文内容');index=Number(index);if(!Number.isInteger(index)||index<0||index>=r.note.pages.length)throw fail('页面序号无效');if(!Buffer.isBuffer(buffer)||buffer.length<8||buffer.length>12*1024*1024||!buffer.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])))throw fail('请上传12MB以内的PNG页面');const old=r.publishPages?.[index];if(old&&require('node:fs').existsSync(tools.assetPath(old))&&require('node:fs').readFileSync(tools.assetPath(old)).equals(buffer))return r;if(r.review?.scope!=='发布文案与逐页文字')delete r.review;const image={name:`${r.id}_r${Date.now()}_a${index}.png`,mime:'image/png',ownerId:user.id};require('node:fs').writeFileSync(tools.assetPath(image),buffer);if(old){try{require('node:fs').rmSync(tools.assetPath(old),{force:true});}catch{}}r.publishPages={...(r.publishPages||{}),[index]:image};return save(r);},
   resolvePublish(user,id,input){
    check(user);const r=owned(user.id,id,'task');
@@ -489,6 +494,7 @@ function mountXhs(app,{service,route}){
  app.get('/api/xhs/analysis/status',route(req=>service.analysisStatus(req.authUser)));
  app.get('/api/xhs/analysis/login-progress',route(req=>service.analysisLoginProgress(req.authUser)));
  app.get('/api/xhs/analysis/qrcode',route(req=>service.analysisQrcode(req.authUser)));
+ app.post('/api/xhs/analysis/logout',route(req=>service.analysisLogout(req.authUser,req.body||{})));
  app.post('/api/xhs/tasks/:id/pages/:index',express.raw({type:'image/png',limit:'12mb'}),route(req=>service.uploadPage(req.authUser,req.params.id,req.params.index,req.body)));
  app.post('/api/xhs/tasks/:id/publish',route(req=>service.publish(req.authUser,req.params.id,req.body||{})));
  app.post('/api/xhs/tasks/:id/publish/resolve',route(req=>service.resolvePublish(req.authUser,req.params.id,req.body||{})));

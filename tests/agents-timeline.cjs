@@ -6,8 +6,10 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
   try {
     const page = await browser.newPage();
     await page.setContent('<div id="task-decisions"></div><div id="task-timeline" style="height:200px;overflow:auto"></div><button id="timeline-more" hidden>有新进展</button>');
+    await page.addScriptTag({path:path.resolve('public/js/agent-records.js')});
     await page.addScriptTag({path:path.resolve('public/js/agent-timeline.js')});
     const result = await page.evaluate(() => {
+      window.agentExpertLabels={badge:()=>''};
       const render = window.createAgentTimeline({experts:[{id:'chief',name:'总编'}],esc:s=>String(s??''),avatar:()=>'<span>O</span>',readable:JSON.stringify});
       const task = {id:'test',status:'running',steps:{write:{expert:'chief',label:'写作',tool:'文本模型',status:'running',cost:1,startedAt:'2026-09-10T01:00:00Z'}},events:[{id:'start',expert:'chief',message:'写作',stepKey:'write',at:'2026-09-10T01:00:00Z'}]};
       render(task);

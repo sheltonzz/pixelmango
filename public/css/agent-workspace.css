@@ -156,13 +156,8 @@
 
 .chat-artifact-actions{display:flex;align-items:center;flex-wrap:wrap;gap:12px 20px}.chat-artifact-actions a{padding:6px 0}
 
-/* Empty rooms stay compact; active rooms fill the bounded flex workspace. */
+/* Empty and active rooms share the same bounded workspace and composer position. */
 #chat-view .chat-room{height:auto;min-height:0;max-height:none}
-#chat-view .chat-layout.is-empty{flex:0 0 auto;height:auto;max-height:100%;align-items:stretch}
-#chat-view .is-empty .chat-room{grid-template-rows:auto auto auto}
-#chat-view .is-empty .chat-sessions{max-height:270px}
-#chat-view .is-empty .chat-messages{position:static;padding:14px 18px;overflow:visible}
 #chat-view .chat-empty-hint{margin:0;color:var(--muted);font-size:14px;line-height:1.6}
 #chat-view .is-empty .chat-user-rail{display:none}
 #chat-view #chat-send{flex-shrink:0;height:auto;min-height:112px}
-@media(max-width:900px){#chat-view .is-empty .chat-sessions{max-height:150px}}

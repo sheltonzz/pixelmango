@@ -58,6 +58,27 @@ test('selected skill reaches task and chat model input while tool permissions re
  const original=global.fetch;global.fetch=async(url,options)=>{const body=JSON.parse(options.body),input=JSON.parse(body.messages[1].content);requests.push(input);const out=input.catalog?{skillIds:[s.id]}:input.availableTools?{reply:'已按方法回答',invite:[],brief:''}:{title:'有效标题'};return new Response(JSON.stringify({choices:[{message:{content:JSON.stringify(out)}}]}));};
  try{await tools.withUser({id:'a'},()=>tools.withProgress(m=>events.push(m),async()=>{await tools.text('title_editor',{query:'修改标题'});await tools.text('chat_writer',{query:'写文案',availableTools:['knowledge']});}));assert.equal(requests.filter(r=>r.selectedSkills?.[0]?.id===s.id).length,2);assert.deepEqual(requests.at(-1).availableTools,['knowledge']);assert.ok(events.includes('使用技能：测试技能 · V1'));}finally{global.fetch=original;}
 });
+
+test('truncated skill selection reports its cause while actual model calls remain visible',async t=>{
+ const {root}=fixture(t),context=new AsyncLocalStorage(),events=[];
+ const skills={select:async(uid,expert,query,available,choose)=>{await choose([{id:'writer--plain',name:'方法',description:'写作',version:1}]);return [];}};
+ const tools=createTools({dataDir:root,requestContext:context,skills,currentConfig:()=>({}),getTextConfig:()=>({apiUrl:'https://model.invalid',apiKey:'private-key',model:'test'}),getImageConfig:()=>({}),getTavilyApiKey:()=>''});
+ const original=global.fetch;
+ global.fetch=async(url,options)=>{
+   const body=JSON.parse(options.body),input=JSON.parse(body.messages[1].content);
+   if(input.catalog){assert.ok(body.max_tokens>=1024);return Response.json({choices:[{finish_reason:'length',message:{content:''}}]});}
+   return Response.json({choices:[{finish_reason:'stop',message:{content:'{"title":"测试标题"}'}}]});
+ };
+ try{
+   const result=await tools.withUser({id:'a'},()=>tools.withProgress(message=>events.push(message),()=>tools.text('title_editor',{query:'修改标题'})));
+   assert.equal(result.title,'测试标题');
+   assert.ok(events.some(x=>x.includes('技能选择暂不可用（输出达到长度上限）')));
+   assert.ok(events.some(x=>x.includes('文本模型请求开始')));
+   assert.ok(events.some(x=>x.includes('文本模型响应已收到')));
+   assert.ok(events.includes('文本模型结果校验通过'));
+   assert.equal(events.join(' ').includes('private-key'),false);
+ }finally{global.fetch=original;}
+});
 test('research trending insight is visible, selectable in task and chat, and respects search readiness',async t=>{
  const {skills,root}=fixture(t),id='research--trending-insight';
  const skill=skills.describe('a',{search:true}).find(s=>s.id===id);
