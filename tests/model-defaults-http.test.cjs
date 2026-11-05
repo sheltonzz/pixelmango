@@ -34,14 +34,14 @@ test('model settings HTTP: default forms and platform credentials remain separat
     const settings=(await request('/api/settings',undefined,cookie)).payload.data;
     assert.equal(settings.text.provider,'volcengine');
     assert.equal(settings.text.billingMode,'token_plan');
-    assert.equal(settings.text.model,'doubao-seed-2.1-lite');
+    assert.equal(settings.text.model,'deepseek-v4.1-flash');
     assert.equal(settings.image.model,'doubao-seedream-5.0-pro');
     assert.equal(settings.text.apiKeyConfigured,false);
     assert.equal(settings.text.apiKey,undefined);
     assert.equal(settings.image.apiKey,undefined);
 
     const runtime=(await request('/api/config/text',undefined,cookie)).payload.data;
-    assert.equal(runtime.model,'doubao-seed-2.1-lite');
+    assert.equal(runtime.model,'deepseek-v4.1-flash');
     assert.equal(runtime.apiKeyConfigured,true);
     assert.equal(runtime.apiKey,undefined);
     await request('/api/settings',{text:{provider:'custom',billingMode:'custom',apiUrl:'https://fixture.invalid/text',model:'personal-model',apiKey:'personal-secret'}},cookie);

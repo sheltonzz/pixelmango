@@ -1,5 +1,5 @@
 const DEFAULTS = {
- text: {provider:'volcengine',billingMode:'token_plan',apiUrl:'https://ark.cn-beijing.volces.com/api/plan/v3/chat/completions',model:'doubao-seed-2.1-lite'},
+ text: {provider:'volcengine',billingMode:'token_plan',apiUrl:'https://ark.cn-beijing.volces.com/api/plan/v3/chat/completions',model:'deepseek-v4.1-flash'},
  image: {provider:'volcengine',billingMode:'token_plan',apiUrl:'https://ark.cn-beijing.volces.com/api/plan/v3/images/generations',model:'doubao-seedream-5.0-pro'}
 };
 

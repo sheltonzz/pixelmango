@@ -227,6 +227,7 @@ function restorePosterCanvas(record) {
  const canvas = document.getElementById('poster-canvas');
  currentPosterPlan = record?.output?.plan || null;
  if(currentPosterPlan){
+  syncPosterOptions(currentPosterPlan);
   const values={
    'poster-plan-title':currentPosterPlan.title||'',
    'poster-plan-subtitle':currentPosterPlan.subtitle||'',
@@ -3152,6 +3153,7 @@ let currentImageUrl = '';
 let selectedPromptText = '';
 let currentPosterPlan = null;
 let currentPosterExport = null;
+let posterGenerating = false;
 
 // 重新生成（清除所有内容）
 function resetImageGeneration() {
@@ -3286,6 +3288,7 @@ async function generatePosterPlan() {
  const result = await response.json();
  if (!result.success) throw new Error(result.error || '生成方案失败');
  currentPosterPlan = result.data.plan;
+ syncPosterOptions(currentPosterPlan);
  document.getElementById('poster-plan-title').value = currentPosterPlan.title || '';
  document.getElementById('poster-plan-subtitle').value = currentPosterPlan.subtitle || '';
  document.getElementById('poster-plan-selling-points').value = (currentPosterPlan.sellingPoints || []).join('\n');
@@ -3299,16 +3302,33 @@ async function generatePosterPlan() {
  }
 }
 
+function syncPosterOptions(plan){
+ for(const [id,role] of [['poster-title-font','title'],['poster-body-font','body']]){
+  const select=document.getElementById(id);if(!select)continue;
+  if(select.options.length===1)for(const [value,font] of Object.entries(window.PosterRenderer.fonts))select.add(new Option(font.label,value));
+  select.value=plan?.fontChoices?.[role]||'';
+ }
+ const component=document.getElementById('poster-component-style');if(component)component.value=plan?.componentStyle||'editorial';
+}
+const posterFontSheets=new Map();
+async function loadCreationPosterFonts(plan){
+ const fonts=window.PosterRenderer.fonts;
+ const files=new Set(Object.values(fonts).filter(f=>[plan.typography?.titleFamily,plan.typography?.bodyFamily].includes(f.family)).flatMap(f=>f.files));
+ await Promise.all([...files].map(file=>{if(!posterFontSheets.has(file)){const promise=new Promise((resolve,reject)=>{const link=document.createElement('link');link.rel='stylesheet';link.href='/assets/fonts/'+file;link.onload=resolve;link.onerror=()=>{link.remove();posterFontSheets.delete(file);reject(new Error('字体加载失败，请重试'));};document.head.append(link);});posterFontSheets.set(file,promise);}return posterFontSheets.get(file);}));
+ const bodyText=plan.subtitle+(plan.sellingPoints||[]).join('')+(plan.details||[]).join('');
+ await Promise.all([document.fonts.load((plan.typography?.title?.weight||900)+' 48px "'+(plan.typography?.titleFamily||'Noto Sans SC')+'"',plan.title),document.fonts.load((plan.typography?.subtitle?.weight||700)+' 32px "'+(plan.typography?.bodyFamily||'Noto Sans SC')+'"',bodyText),document.fonts.load((plan.typography?.detail?.weight||400)+' 28px "'+(plan.typography?.bodyFamily||'Noto Sans SC')+'"',bodyText)]);
+ await document.fonts.ready;
+}
 function readPosterPlanFromForm() {
  const base = currentPosterPlan || { design: { template: 'event', textZone: 'bottom', subjectPosition: 'top', overlay: 'bottom-gradient', textColor: '#FFFFFF', accentColor: '#D4A357' } };
- return {
+ return window.PosterRenderer.configure({
  ...base,
  title: document.getElementById('poster-plan-title').value.trim(),
  subtitle: document.getElementById('poster-plan-subtitle').value.trim(),
  sellingPoints: document.getElementById('poster-plan-selling-points').value.split(/\r?\n/).map(v => v.trim()).filter(Boolean).slice(0, 4),
  details: document.getElementById('poster-plan-details').value.split(/\r?\n/).map(v => v.trim()).filter(Boolean).slice(0, 5),
  backgroundPrompt: document.getElementById('poster-plan-background').value.trim()
- };
+ },{title:document.getElementById('poster-title-font')?.value||'',body:document.getElementById('poster-body-font')?.value||'',componentStyle:document.getElementById('poster-component-style')?.value||'editorial'});
 }
 
 async function loadPosterAsset(inputId) {
@@ -3332,25 +3352,32 @@ async function loadProductAsset() {
 }
 
 async function generateFinalPoster() {
+ if(posterGenerating)return;
  const plan = readPosterPlanFromForm();
  if (!plan.title || !plan.backgroundPrompt) { alert('请填写标题和背景描述'); return; }
- if (plan.details.length < 3) { alert('请在详情中保留至少 3 条用户提供的信息'); return; }
+ if (!plan.details.length) { alert('请至少保留 1 条真实信息'); return; }
  if (plan.category === '产品分享' && (plan.sellingPoints.length < 2 || plan.sellingPoints.length > 4)) { alert('产品分享需要保留 2-4 条产品卖点'); return; }
  const style = document.getElementById('poster-style').value;
  const ratio = document.getElementById('poster-ratio').value;
  const loading = document.getElementById('image-loading');
- if (loading) loading.style.display = 'block';
+ const resultBox=document.getElementById('poster-result'),generationStatus=document.getElementById('poster-generation-status');
+ posterGenerating=true;
+ let started=false;
  try {
- const titleFamily = plan.typography?.titleFamily || 'Noto Sans SC';
- const bodyFamily = plan.typography?.bodyFamily || 'Noto Sans SC';
- const titleText = `${plan.title || ''}${plan.visualKeyword || ''}` || '海报标题';
- const bodyText = `${plan.subtitle || ''}${(plan.sellingPoints || []).join('')}${(plan.details || []).join('')}` || '海报信息';
- await Promise.all([
-   document.fonts.load(`${plan.typography?.title?.weight || 900} 48px "${titleFamily}"`, titleText),
-   document.fonts.load(`${plan.typography?.subtitle?.weight || 700} 32px "${bodyFamily}"`, bodyText),
-   document.fonts.load(`${plan.typography?.detail?.weight || 400} 28px "${bodyFamily}"`, bodyText)
- ]);
- await document.fonts.ready;
+ await loadCreationPosterFonts(plan);
+ const [logo, qr, product] = await Promise.all([loadPosterAsset('poster-logo'), loadPosterAsset('poster-qr'), loadProductAsset()]);
+ if (plan.category === '产品分享' && !product) throw new Error('请上传产品 PNG 图片');
+ const dimensions = ratio === '1:1' ? [1200, 1200] : ratio === '9:16' ? [1080, 1920] : [1200, 1600];
+ const measuringCanvas=document.createElement('canvas');
+ window.PosterRenderer.measure(measuringCanvas.getContext('2d'),plan,...dimensions,{logo,qr,product});
+ const hasPrevious=Boolean(currentPosterExport)||Boolean(resultBox&&!resultBox.classList.contains('hidden'));
+ if(hasPrevious&&!confirm('将按当前方案重新生成海报，消耗 3 积分。下方将替换为新结果。仅修改文字或素材可使用“重新排版 · 免费”。是否继续？'))return;
+ started=true;
+ if(loading)loading.style.display='block';
+ resultBox?.classList.add('hidden');
+ if(generationStatus){generationStatus.textContent='正在按当前方案生成新海报，请稍候…';generationStatus.classList.remove('hidden');generationStatus.scrollIntoView?.({behavior:'smooth',block:'nearest'});}
+ const previousCanvas=document.getElementById('poster-canvas');previousCanvas?.getContext('2d').clearRect(0,0,previousCanvas.width,previousCanvas.height);
+ currentPosterExport=null;
  const response = await apiFetch(API_BASE + '/ai/poster/background', {
  method: 'POST', headers: { 'Content-Type': 'application/json' },
  body: JSON.stringify({ backgroundPrompt: plan.backgroundPrompt, style, ratio, design: plan.design, category: plan.category, useTextVisual: plan.useTextVisual })
@@ -3358,27 +3385,44 @@ async function generateFinalPoster() {
  const result = await response.json();
  if (!result.success) throw new Error(result.error || '背景生成失败');
  const canvas = document.getElementById('poster-canvas');
- const dimensions = ratio === '1:1' ? [1200, 1200] : ratio === '9:16' ? [1080, 1920] : [1200, 1600];
  canvas.width = dimensions[0]; canvas.height = dimensions[1];
  const ctx = canvas.getContext('2d');
  const image = new Image();
- const [logo, qr, product] = await Promise.all([loadPosterAsset('poster-logo'), loadPosterAsset('poster-qr'), loadProductAsset()]);
- if (plan.category === '产品分享' && !product) throw new Error('请上传产品 PNG 图片');
  await new Promise((resolve, reject) => { image.onload = resolve; image.onerror = reject; image.src = result.data.imageData; });
  const scale = Math.max(canvas.width / image.width, canvas.height / image.height);
  const dw = image.width * scale, dh = image.height * scale;
  ctx.drawImage(image, (canvas.width - dw) / 2, (canvas.height - dh) / 2, dw, dh);
  if (!window.PosterRenderer) throw new Error('海报渲染模块加载失败，请强制刷新页面');
- window.PosterRenderer.render(ctx, plan, canvas.width, canvas.height, { logo, qr, product });
+ const rendered=window.PosterRenderer.render(ctx, plan, canvas.width, canvas.height, { logo, qr, product });
  currentPosterPlan = plan;
- currentPosterExport = { background: result.data.imageData, logo: logo?.src || '', qr: qr?.src || '', product: product?.src || '', ratio, fontBaseUrl: `${location.origin}/assets/fonts` };
+ currentPosterExport = { layout:rendered.layout, background: result.data.imageData, logo: logo?.src || '', qr: qr?.src || '', product: product?.src || '', ratio, fontBaseUrl: `${location.origin}/assets/fonts` };
  document.getElementById('poster-result').classList.remove('hidden');
+ generationStatus?.classList.add('hidden');
  resetGeneratedUploadButtons('poster');
  await saveLatestCreation('poster', plan.title || 'AI海报', { topic:document.getElementById('poster-topic')?.value || '', copy:document.getElementById('poster-copy')?.value || '' }, { category:plan.category, style, ratio }, { imageData:canvas.toDataURL('image/png'), plan });
  } catch (err) {
+ if(started&&generationStatus){generationStatus.textContent='本次生成失败：'+err.message+'。请调整方案后重试。';generationStatus.classList.remove('hidden');}
  alert('生成最终海报失败：' + err.message);
- } finally { if (loading) loading.style.display = 'none'; }
+ } finally { posterGenerating=false;if (loading) loading.style.display = 'none'; }
 }
+
+async function reflowCurrentPoster(){
+ if(posterGenerating)return;
+ if(!currentPosterExport?.background){alert('请先生成一张海报');return;}
+ try{
+ const plan=readPosterPlanFromForm(),ratio=currentPosterExport.ratio,dims=ratio==='1:1'?[1200,1200]:ratio==='9:16'?[1080,1920]:[1200,1600];
+ const [logo,qr,product]=await Promise.all([loadPosterAsset('poster-logo'),loadPosterAsset('poster-qr'),loadProductAsset()]);
+ if(plan.category==='产品分享'&&!product)throw new Error('请上传产品 PNG 图片');
+ await loadCreationPosterFonts(plan);
+ const buffer=document.createElement('canvas');buffer.width=dims[0];buffer.height=dims[1];const ctx=buffer.getContext('2d');
+ const background=new Image();background.src=currentPosterExport.background;await background.decode();const scale=Math.max(buffer.width/background.width,buffer.height/background.height);ctx.drawImage(background,(buffer.width-background.width*scale)/2,(buffer.height-background.height*scale)/2,background.width*scale,background.height*scale);
+ const rendered=window.PosterRenderer.render(ctx,plan,...dims,{logo,qr,product});
+ const canvas=document.getElementById('poster-canvas');canvas.width=buffer.width;canvas.height=buffer.height;canvas.getContext('2d').drawImage(buffer,0,0);
+ currentPosterPlan=plan;currentPosterExport={...currentPosterExport,layout:rendered.layout,logo:logo?.src||'',qr:qr?.src||'',product:product?.src||''};
+ await saveLatestCreation('poster',plan.title||'AI海报',{topic:document.getElementById('poster-topic')?.value||'',copy:document.getElementById('poster-copy')?.value||''},{category:plan.category,style:plan.style,ratio},{imageData:canvas.toDataURL('image/png'),plan});
+ }catch(error){alert('重新排版失败：'+error.message);}
+}
+window.reflowCurrentPoster=reflowCurrentPoster;
 
 function downloadPoster() {
  const canvas = document.getElementById('poster-canvas');
@@ -3391,42 +3435,7 @@ function downloadPoster() {
 
 function downloadPosterHtml() {
  if (!currentPosterPlan || !currentPosterExport || !window.PosterRenderer?.buildHtml) { alert('请先生成最终海报'); return; }
- const fontRoot = currentPosterExport.fontBaseUrl;
- const fontCss = ['noto-sans-sc/400.css','noto-sans-sc/700.css','noto-sans-sc/900.css','noto-serif-sc/400.css','noto-serif-sc/700.css','noto-serif-sc/900.css','lxgw-wenkai/500.css','lxgw-wenkai/700.css','zcool-kuaile/400.css','zcool-qingke-huangyou/400.css','ma-shan-zheng/400.css']
-   .map(file => `@import url('${fontRoot}/${file}');`).join('');
- const titleFamily = currentPosterPlan.typography?.titleFamily || 'Noto Sans SC';
- const subtitleShape = currentPosterPlan.frames?.subtitle?.shape || 'cut';
- const detailShape = currentPosterPlan.frames?.details?.shape || 'cut-panel';
- const clips = {
-   cut:'polygon(5% 0,100% 0,100% 78%,95% 100%,0 100%,0 22%)',
-   tape:'polygon(3% 5%,97% 0,100% 86%,2% 100%)',
-   notch:'polygon(6% 0,94% 0,100% 25%,100% 80%,96% 100%,4% 100%,0 80%,0 25%)',
-   'label-ribbon':'polygon(8% 0,92% 0,100% 50%,92% 100%,8% 100%,0 50%)',
-   slash:'polygon(5% 0,100% 8%,95% 100%,0 90%)',
-   'speech-bubble':'polygon(6% 0,94% 0,100% 16%,100% 76%,94% 90%,34% 90%,24% 100%,22% 90%,6% 90%,0 76%,0 16%)',
-   'cut-panel':'polygon(3% 0,99% 0,100% 3%,100% 94%,97% 100%,1% 100%,0 97%,0 5%)',
-   'paper-torn':'polygon(0 3%,4% 0,8% 3%,12% 0,16% 3%,20% 0,24% 3%,28% 0,32% 3%,36% 0,40% 3%,44% 0,48% 3%,52% 0,56% 3%,60% 0,64% 3%,68% 0,72% 3%,76% 0,80% 3%,84% 0,88% 3%,92% 0,96% 3%,100% 0,100% 97%,96% 100%,92% 97%,88% 100%,84% 97%,80% 100%,76% 97%,72% 100%,68% 97%,64% 100%,60% 97%,56% 100%,52% 97%,48% 100%,44% 97%,40% 100%,36% 97%,32% 100%,28% 97%,24% 100%,20% 97%,16% 100%,12% 97%,8% 100%,4% 97%,0 100%)',
-   hud:'polygon(4% 0,96% 0,100% 8%,100% 95%,98% 100%,2% 100%,0 95%,0 8%)',
-   organic:'ellipse(54% 50% at 50% 50%)',
-   angled:'polygon(3% 0,100% 2%,97% 100%,0 97%)',
-   'comic-panel':'polygon(3% 0,98% 2%,100% 8%,98% 96%,94% 100%,2% 97%,0 92%,1% 5%)'
- };
- const subtitleRadius = subtitleShape === 'pill' ? '999px' : '0';
- const detailRadius = detailShape === 'soft' ? '24px' : '0';
- const isProduct = currentPosterPlan.category === '产品分享';
- const productTop = currentPosterPlan.style === '插画风' ? 'linear-gradient(rgba(239,229,202,.72),transparent)' : currentPosterPlan.style === '科技风' ? 'linear-gradient(rgba(2,16,32,.82),transparent)' : 'linear-gradient(rgba(20,62,43,.48),transparent)';
- const badge = currentPosterPlan.frames?.badge || {};
- const escapeHtml = value => String(value || '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
- const productCss = isProduct ? `.top{z-index:3}.info{z-index:3}.product-stage{position:absolute;inset:29% 0 23%;z-index:2}.product-halo{position:absolute;width:58%;aspect-ratio:1;left:21%;top:5%;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.25),rgba(255,255,255,.05));border:2px solid ${badge.stroke || 'rgba(255,255,255,.7)'};}.product-image{position:absolute;left:50%;top:48%;transform:translate(-50%,-50%);max-width:47%;max-height:88%;filter:drop-shadow(0 18px 22px rgba(0,0,0,.28))}.product-badge{position:absolute;width:18%;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;padding:2%;text-align:center;font-size:clamp(12px,1.8vw,28px);font-weight:700;line-height:1.25;background:${badge.fill || 'rgba(255,255,255,.18)'};border:2px solid ${badge.stroke || 'rgba(255,255,255,.75)'};color:${badge.text || '#fff'};}.product-badge:nth-child(3){left:7%;top:12%}.product-badge:nth-child(4){right:7%;top:12%}.product-badge:nth-child(5){left:5%;bottom:10%}.product-badge:nth-child(6){right:5%;bottom:10%}` : '';
- const productBadgeClip = currentPosterPlan.style === '插画风' ? 'polygon(10% 0,90% 0,100% 50%,90% 100%,10% 100%,0 50%)' : currentPosterPlan.style === '科技风' ? 'polygon(8% 0,92% 0,100% 28%,100% 78%,94% 100%,6% 100%,0 78%,0 28%)' : 'none';
- const productOverride = isProduct ? `.product-halo{display:none}.product-image{top:50%;max-width:62%;max-height:98%;filter:drop-shadow(0 20px 24px rgba(0,0,0,.3))}.product-badge{width:20.5%;height:14%;aspect-ratio:auto;border-radius:${currentPosterPlan.style==='自然风'?'999px':'0'};clip-path:${productBadgeClip};padding:1.2%;font-size:clamp(12px,1.65vw,26px)}.product-badge:nth-child(3){left:5.5%;top:16%}.product-badge:nth-child(4){right:5.5%;top:16%}.product-badge:nth-child(5){left:5.5%;bottom:14%}.product-badge:nth-child(6){right:5.5%;bottom:14%}` : '';
- const naturalBadgeCss = currentPosterPlan.style === '自然风' ? `.product-badge{width:23%;font-size:clamp(12px,1.5vw,24px)}.product-badge:nth-child(3),.product-badge:nth-child(5){left:4%}.product-badge:nth-child(4),.product-badge:nth-child(6){right:4%}` : '';
- const shapeCss = `${isProduct?'.logo{background:transparent;padding:0}':''}.top{padding-top:8%;${isProduct?`background:${productTop};`:''}}.subtitle{clip-path:${clips[subtitleShape] || 'none'};border-radius:${subtitleRadius};color:${currentPosterPlan.frames?.subtitle?.text || 'inherit'}}.info{clip-path:${clips[detailShape] || 'none'};border-radius:${detailRadius}}${productCss}${productOverride}${naturalBadgeCss}`;
- const productMarkup = isProduct ? `<section class="product-stage"><div class="product-halo"></div><img class="product-image" src="${currentPosterExport.product}">${(currentPosterPlan.sellingPoints || []).slice(0,4).map(point => `<div class="product-badge">${escapeHtml(point)}</div>`).join('')}</section>` : '';
- let html = window.PosterRenderer.buildHtml(currentPosterPlan, currentPosterExport)
-   .replace("@font-face{font-family:PosterHei;src:url('./assets/fonts/poster-hei.ttf')}@font-face{font-family:PosterKai;src:url('./assets/fonts/poster-kai.ttf')}", '')
-   .replace('<style>', `<style>${fontCss}.title,.visual{font-family:"${titleFamily}",sans-serif}${shapeCss}`);
- if (isProduct) html = html.replace('<section class="info">', `${productMarkup}<section class="info">`).replace('扫码查看', '扫码了解');
+ const html=window.PosterRenderer.buildHtml(currentPosterPlan,currentPosterExport);
  const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
  const link = document.createElement('a');
  link.download = `AI海报-${Date.now()}.html`;
@@ -3842,7 +3851,7 @@ async function importExpertPoster(){
   document.querySelector('[data-tab="image"]').click();document.getElementById('image-type').value='poster';toggleImageType();
   document.getElementById('poster-category').value=input.category;togglePosterCategory();
   for(const [id,value] of Object.entries({'poster-topic':input.topic,'poster-copy':input.copy,'poster-style':input.style,'poster-ratio':input.ratio,'poster-plan-title':plan.title,'poster-plan-subtitle':plan.subtitle,'poster-plan-selling-points':(plan.sellingPoints||[]).join('\n'),'poster-plan-details':(plan.details||[]).join('\n'),'poster-plan-background':plan.backgroundPrompt})){const el=document.getElementById(id);if(el){if(el.tagName==='SELECT'&&value&&!Array.from(el.options).some(o=>o.value===value))el.add(new Option(value,value));el.value=value||'';}}
-  currentPosterPlan=plan;document.getElementById('poster-plan').classList.remove('hidden');
+  currentPosterPlan=plan;syncPosterOptions(plan);document.getElementById('poster-plan').classList.remove('hidden');
   document.getElementById('poster-plan').scrollIntoView({block:'start'});history.replaceState(null,'','#image');
  }catch(error){alert(error.message);}
 }

@@ -2,13 +2,13 @@
 
 新用户的服务配置表单默认使用火山方舟 Token Plan：
 
-- 文本：`doubao-seed-2.1-lite`，`https://ark.cn-beijing.volces.com/api/plan/v3/chat/completions`
+- 文本：`deepseek-v4.1-flash`，`https://ark.cn-beijing.volces.com/api/plan/v3/chat/completions`
 - 生图：`doubao-seedream-5.0-pro`，`https://ark.cn-beijing.volces.com/api/plan/v3/images/generations`
 
 API Key 不写入前端、代码或 Git。服务器在 `/var/www/pixelmango/shared/production.env` 中配置以下变量（填写实际密钥，不要保留占位文字）：
 
 ```ini
-PLATFORM_TEXT_MODEL=doubao-seed-2.1-lite
+PLATFORM_TEXT_MODEL=deepseek-v4.1-flash
 PLATFORM_TEXT_API_KEY=填写文本服务密钥
 PLATFORM_IMAGE_MODEL=doubao-seedream-5.0-pro
 PLATFORM_IMAGE_API_KEY=填写生图服务密钥

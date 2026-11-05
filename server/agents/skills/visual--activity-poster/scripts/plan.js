@@ -21,10 +21,10 @@ async function planPoster(input,{config,callAIWithTimeout}){
  const match = content.match(/\{[\s\S]*\}/);
  if (!match) throw new Error('文本模型没有返回有效的海报方案');
  const plan = JSON.parse(match[0]);
- plan.title = String(plan.title || topic).slice(0, 40);
- plan.subtitle = String(plan.subtitle || '').slice(0, 80);
+ plan.title = String(plan.title || topic).trim();
+ plan.subtitle = String(plan.subtitle || '').trim();
  const inputLines = String(copy).split(/\r?\n/).map(v => v.trim()).filter(v => v && v !== plan.title && v !== plan.subtitle);
- const extracted = Array.isArray(plan.details) ? plan.details.map(v => String(v).slice(0, 100)) : [];
+ const extracted = Array.isArray(plan.details) ? plan.details.map(v => String(v).trim()) : [];
  let verifiedDetails = extracted.filter(item => {
    const value = item.includes('：') ? item.split('：').slice(1).join('：').trim() : item.trim();
    return value.length >= 2 && String(copy).includes(value);
@@ -34,15 +34,15 @@ async function planPoster(input,{config,callAIWithTimeout}){
    verifiedDetails = verifiedDetails.filter(item => factPattern.test(item));
    for (const line of inputLines.filter(item => factPattern.test(item))) {
      if (verifiedDetails.length >= 5) break;
-     if (!verifiedDetails.some(item => item.includes(line))) verifiedDetails.push(line.slice(0, 100));
+     if (!verifiedDetails.some(item => item.includes(line))) verifiedDetails.push(line);
    }
-   const proposedPoints = Array.isArray(plan.sellingPoints) ? plan.sellingPoints.map(v => String(v).slice(0, 40)) : [];
+   const proposedPoints = Array.isArray(plan.sellingPoints) ? plan.sellingPoints.map(v => String(v).trim()) : [];
    plan.sellingPoints = proposedPoints.filter(item => String(copy).includes(item) && !factPattern.test(item)).slice(0, 4);
    const pointCandidates = inputLines.filter(item => !factPattern.test(item) && item !== plan.subtitle);
    for (const line of pointCandidates) {
      if (plan.sellingPoints.length >= 4) break;
      const value = line.includes('：') ? line.split('：').slice(1).join('：').trim() : line;
-     if (value && !plan.sellingPoints.includes(value)) plan.sellingPoints.push(value.slice(0, 40));
+     if (value && !plan.sellingPoints.includes(value)) plan.sellingPoints.push(value);
    }
  } else {
    const activityFactPattern = /(时间|日期|地点|地址|亮点|费用|价格|对象|人群|内容|流程|主办|承办|活动)/;

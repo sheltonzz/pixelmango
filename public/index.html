@@ -244,7 +244,7 @@
  .trending-card-summary { font-size: 12px; color: var(--text-secondary); line-height: 1.5; }
  .trending-toolbar { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:10px; }
  .trending-card-list { display:flex;flex-direction:column;gap:0;border:1px solid var(--border);border-radius:12px;overflow:hidden;background:var(--bg-card); }
- .trending-card { display:grid;grid-template-columns:38px minmax(0,1fr) 88px 150px;align-items:center;gap:10px;padding:7px 14px;border:0;border-bottom:1px solid var(--border);border-radius:0;background:transparent;min-height:50px; }
+ .trending-card { display:grid;grid-template-columns:38px minmax(0,1fr) max-content max-content;align-items:center;gap:10px;padding:7px 14px;border:0;border-bottom:1px solid var(--border);border-radius:0;background:transparent;min-height:50px; }
  .trending-card:last-child { border-bottom:0; }
  .trending-card:hover { background:var(--bg-card-hover);border-color:var(--border); }
  .trending-card-rank { width:auto;height:auto;border-radius:0;background:none!important;font-size:15px;font-family:Consolas,monospace;color:var(--text-muted);justify-content:flex-start; }
@@ -273,7 +273,7 @@
  .trending-result-count { color:var(--text-muted);font-size:12px;font-weight:500;letter-spacing:.01em;white-space:nowrap; }
  .trending-card-summary { display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;margin-top:5px;font-size:13px;color:var(--text-secondary);line-height:1.5; }
  .trending-card-summary.expanded { display:block;-webkit-line-clamp:unset;overflow:visible; }
- .trending-card-list.selecting .trending-card { grid-template-columns:24px 38px minmax(0,1fr) 88px 150px; }
+ .trending-card-list.selecting .trending-card { grid-template-columns:24px 38px minmax(0,1fr) max-content max-content; }
  .trending-select-check { width:16px;height:16px;accent-color:var(--gold);cursor:pointer; }
  .trending-report { margin-top:18px;padding-top:18px;border-top:1px solid var(--border); }
  .trending-report-text { margin:0;word-break:break-word;color:var(--text-primary);font-family:inherit;font-size:14px;line-height:1.85; }
@@ -327,7 +327,7 @@
  .khazix-loader-dot:nth-child(2) { animation-delay:.15s; }
  .khazix-loader-dot:nth-child(3) { animation-delay:.3s; }
  @keyframes khazixDotPulse { 0%,100%{opacity:.25;transform:translateY(0)} 50%{opacity:1;transform:translateY(-3px)} }
- @media (max-width:768px) { .trending-filters{grid-template-columns:1fr}.trending-card { grid-template-columns:28px minmax(0,1fr) 58px;padding:7px 8px;gap:6px;min-height:42px}.trending-card-list.selecting .trending-card{grid-template-columns:22px 28px minmax(0,1fr) 58px}.trending-card-score{font-size:16px}.trending-card-title{font-size:15px}.trending-card-meta{font-size:12px}.trending-card-time{display:none}.trending-card-actions{grid-column:2/4;justify-content:flex-start}.trending-card-list.selecting .trending-card-actions{grid-column:3/5} }
+ @media (max-width:768px) { .trending-filters{grid-template-columns:1fr}.trending-card { grid-template-columns:28px minmax(0,1fr) 58px;padding:7px 8px;gap:6px;min-height:42px}.trending-card-list.selecting .trending-card{grid-template-columns:22px 28px minmax(0,1fr) 58px}.trending-card-score{font-size:16px}.trending-card-title{font-size:15px}.trending-card-meta{font-size:12px}.trending-card-time{display:none}.trending-card-actions{grid-column:2/4;justify-content:flex-start;flex-wrap:wrap}.trending-card-list.selecting .trending-card-actions{grid-column:3/5} }
  /* 素材库网格 */
  .material-toolbar { display:flex;align-items:center;justify-content:space-between;gap:12px;margin:10px 0 12px;padding:10px 12px;background:var(--bg-input);border:1px solid var(--border);border-radius:9px; }
  .material-toolbar-copy { display:flex;flex-direction:column;line-height:1.3; }
@@ -740,18 +740,22 @@
 
  <div id="poster-plan" class="result-box hidden">
  <div class="result-header"><h3>确认海报方案</h3><span style="font-size:12px;color:var(--text-muted)">可直接修改</span></div>
- <div class="form-group"><label>标题</label><input id="poster-plan-title" type="text"></div>
- <div class="form-group"><label>副标题</label><input id="poster-plan-subtitle" type="text"></div>
+ <div class="form-group"><label for="poster-plan-title">标题（Enter 换行，最多 3 行）</label><textarea id="poster-plan-title" rows="3" placeholder="可按 Enter 手动换行"></textarea></div>
+ <div class="form-group"><label for="poster-plan-subtitle">副标题（Enter 换行，最多 2 行）</label><textarea id="poster-plan-subtitle" rows="2" placeholder="可按 Enter 手动换行"></textarea></div>
+ <div class="form-group"><label for="poster-title-font">主标题字体</label><select id="poster-title-font"><option value="">跟随海报风格</option></select></div>
+ <div class="form-group"><label for="poster-body-font">信息字体（副标题与活动信息）</label><select id="poster-body-font"><option value="">跟随海报风格</option></select></div>
+ <div class="form-group"><label for="poster-component-style">组件样式（副标题与信息卡）</label><select id="poster-component-style"><option value="editorial">细线编辑</option><option value="ticket">轻量票券</option><option value="brand">品牌色块</option></select><small style="color:var(--text-muted)">生成后修改字体或组件，点击“重新排版 · 免费”即可更新。</small></div>
  <div id="poster-selling-points-group" class="form-group" style="display:none"><label>产品卖点（每行一条，2-4条）</label><textarea id="poster-plan-selling-points" rows="4"></textarea></div>
- <div class="form-group"><label>详情（每行一条，保留3-5条）</label><textarea id="poster-plan-details" rows="5"></textarea></div>
+ <div class="form-group"><label>详情（每行一条，保留1-5条）</label><textarea id="poster-plan-details" rows="5"></textarea></div>
  <div class="form-group"><label>背景描述</label><textarea id="poster-plan-background" rows="4"></textarea></div>
  <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn btn-ghost" onclick="generatePosterPlan()">重新生成方案 · 1 积分</button><button class="btn btn-primary" onclick="generateFinalPoster()">确认并生成海报 · 3 积分</button></div>
  </div>
 
+ <div id="poster-generation-status" class="result-box hidden" role="status" aria-live="polite"></div>
  <div id="poster-result" class="result-box hidden">
- <div class="result-header"><h3>海报预览</h3><div style="display:flex;gap:8px;align-items:center"><span style="font-size:12px;color:var(--text-muted)">可下载 PNG 或可编辑 HTML</span><button class="btn btn-sm btn-ghost" onclick="favoriteLatestCreation('poster')">收藏</button></div></div>
+ <div class="result-header"><h3>海报预览</h3><div style="display:flex;gap:8px;align-items:center"><span style="font-size:12px;color:var(--text-muted)">可下载 PNG</span><button class="btn btn-sm btn-ghost" onclick="favoriteLatestCreation('poster')">收藏</button></div></div>
  <canvas id="poster-canvas" style="display:block;width:min(100%,480px);height:auto;margin:0 auto;border-radius:10px;background:#111"></canvas>
- <div class="image-actions"><button class="btn btn-sm btn-primary" onclick="downloadPoster()">下载 PNG</button><button class="btn btn-sm btn-ghost" onclick="uploadGeneratedImageToMaterials('poster',this)">上传到素材库</button><button class="btn btn-sm btn-ghost" onclick="downloadPosterHtml()">下载可编辑 HTML</button><button class="btn btn-sm btn-ghost" onclick="generateFinalPoster()">重新生成背景 · 3 积分</button></div>
+ <div class="image-actions"><button class="btn btn-sm btn-primary" onclick="downloadPoster()">下载 PNG</button><button class="btn btn-sm btn-ghost" onclick="reflowCurrentPoster()">重新排版 · 免费</button><button class="btn btn-sm btn-ghost" onclick="uploadGeneratedImageToMaterials('poster',this)">上传到素材库</button><button class="btn btn-sm btn-ghost" onclick="generateFinalPoster()">重新生成背景 · 3 积分</button></div>
  </div>
  </div>
  <button class="btn btn-primary" id="direct-image-generate-btn" onclick="generateImage()">生成图片</button>
@@ -916,12 +920,12 @@ const navItems=document.querySelectorAll('.nav-item[data-tab]');
 const panels={trending:document.getElementById('trending-panel'),write:document.getElementById('write-panel'),revise:document.getElementById('revise-panel'),format:document.getElementById('format-panel'),image:document.getElementById('image-panel'),creations:document.getElementById('creations-panel'),publish:document.getElementById('publish-panel'),'xhs-publish':document.getElementById('xhs-publish-panel'),admin:document.getElementById('admin-panel'),settings:document.getElementById('settings-panel')};
 navItems.forEach(item=>{item.addEventListener('click',function(){const tab=this.dataset.tab;navItems.forEach(n=>n.classList.remove('active'));this.classList.add('active');Object.keys(panels).forEach(k=>panels[k].classList.toggle('active',k===tab));if(tab==='publish'&&window.loadMaterials)window.loadMaterials(true);if(tab==='xhs-publish'&&window.loadStudioXhsStatus)window.loadStudioXhsStatus();if(tab==='creations'&&window.loadCreationRecords)window.loadCreationRecords();if(tab==='admin'&&window.loadAdminDashboard)window.loadAdminDashboard();if(window.closeMobileSidebar)window.closeMobileSidebar();})});
 </script>
-<script src="js/poster-renderer.js?v=202608181430"></script>
+<script src="js/poster-renderer.js?v=20261105-warm-brand"></script>
 <link rel="stylesheet" href="css/admin-operations.css?v=20261026">
 <script src="js/admin-operations.js?v=20261026-profiles"></script>
 <link rel="stylesheet" href="/css/payments.css?v=20261030">
 <script src="/js/payments.js?v=20261030"></script>
-<script src="js/app.js?v=20261102-user-data"></script>
+<script src="js/app.js?v=20261105-poster-options"></script>
 <script>
 document.addEventListener('DOMContentLoaded', () => {
  if (location.hash === '#settings') document.querySelector('.nav-item[data-tab="settings"]')?.click();

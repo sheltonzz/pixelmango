@@ -109,7 +109,7 @@
         document.querySelector('.article-frame').srcdoc = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><style>body{margin:10px;color:#293b33;font:14px/1.9 system-ui,sans-serif;overflow-wrap:anywhere}h3{font-size:16px}a{color:#297358}</style>${window.articlePreviewHtml(a.html || fallback,task.id,task.assetVersion||0)}`;
       } else $('preview-body').innerHTML = empty('好内容，正在等待发生', '启动一个任务，团队会把你的想法<br>变成可预览、可修改的完整作品。');
     } else if (preview === 'cover') {
-      $('preview-body').innerHTML = a.cover ? `<img class="cover-image" src="${esc(a.cover.url)}" alt="本次任务生成的公众号封面"><p class="cover-description">${esc(a.visual?.concept)}</p><a class="secondary download-button" style="display:inline-block" href="${esc(a.cover.url)}" download="公众号封面.png">下载封面 ↗</a>` : empty('为好内容，找到好画面', a.visual ? esc(a.visual.concept) : '正文审核通过后，视觉设计师会为文章生成封面。');
+      $('preview-body').innerHTML = a.cover ? `<img class="cover-image" src="${esc(a.cover.url)}" alt="本次任务生成的公众号封面"><p class="cover-description">${esc(a.visual?.concept)}</p><button type="button" class="secondary download-button" data-action="download-cover" data-image-url="${esc(a.cover.url)}">下载封面 ↗</button>` : empty('为好内容，找到好画面', a.visual ? esc(a.visual.concept) : '正文审核通过后，视觉设计师会为文章生成封面。');
     } else {
       $('preview-body').innerHTML = a.sources?.length ? a.sources.map((s,i) => `<a class="source-card" href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${i+1}. ${esc(s.title)} ↗<small>${esc(s.date || '来源未提供发布日期')}</small><small>${esc(s.content.slice(0,180))}</small></a>`).join('') : empty('有来源，才有说服力', task && !task.useSearch ? '本任务关闭了联网研究，内容依据你提供的资料创作。' : '研究员检索到的参考资料将在这里汇总。');
     }
@@ -293,6 +293,9 @@
         case 'publish':
           if (!config?.services.wechat || user?.isGuest) { toast('请先登录正式账户，并在服务设置中配置公众号。'); break; }
           $('publish-summary').textContent = task.artifacts.article.title; $('publish-dialog').showModal(); break;
+        case 'download-cover': {
+          await window.agentImageDownload.downloadImage(button.dataset.imageUrl,'公众号封面');break;
+        }
         case 'download': {
           const html = `<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>${esc(task.artifacts.article.title)}</title><h1>${esc(task.artifacts.article.title)}</h1>${task.artifacts.html}</html>`;
           const url = URL.createObjectURL(new Blob([html],{type:'text/html;charset=utf-8'})), a = document.createElement('a');

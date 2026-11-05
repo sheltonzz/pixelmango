@@ -27,7 +27,8 @@
  function regionPlan(page={},layout='balanced',placement='auto'){
   const horizontal=['side','left'].includes(placement),gap=24;
   let art,area;
-  if(horizontal){const w=(960-gap)/2;art=[placement==='left'?60:60+w+gap,60,w,1280];area=[placement==='left'?60+w+gap:60,60,w,1280];}
+  if(placement==='overlay'){art=[0,0,1080,1440];area=[72,0,936,640];}
+  else if(horizontal){const w=(960-gap)/2;art=[placement==='left'?60:60+w+gap,60,w,1280];area=[placement==='left'?60+w+gap:60,60,w,1280];}
   else{const imageHeight=Math.round((1280-gap)*.5),textHeight=1280-gap-imageHeight;const imageFirst=placement==='bottom';art=[60,imageFirst?60:60+textHeight+gap,960,imageHeight];area=[60,imageFirst?60+imageHeight+gap:60,960,textHeight];}
   const [x,y,w,h]=area,titleHeight=horizontal?240:110;
   const title=[x,y,w,titleHeight];let body=[[x,y+titleHeight+16,w,h-titleHeight-16]];
@@ -44,7 +45,7 @@
   out+='\n【配色方案】'+(palettes[palette]?.name||'风格默认')+'：'+colors.join('，')+'（底色、文字、强调色、分区色）；保留风格笔触。';
   if(productionType==='mixed'&&mode==='ai'){
    const r=regionPlan(page,layout,placement),subject=base(prompt).replace(/干净白底|简约黑色细线稿|黑色细线稿|球衣轮廓黑色细线稿|简约风格|大量留白/g,'').replace(/搭配数字\s*\d+/g,'');
-   return '为图文笔记生成一张完整视觉素材。内容描述：'+subject+'\n本页主题：'+page.heading+'\n【视觉风格】'+(styles[style]||styles.notion).name+'：'+(styles[style]||styles.notion).prompt+'\n配色：'+colors.join('，')+'。表现形式由主题与所选风格决定，可以是摄影感场景、人物、产品特写、复古画面或绘画，不强制简约线稿或图标。\n画布宽高比 '+r.art[2]+':'+r.art[3]+'，画面铺满，背景延伸至四边，不留白边，不把主体缩成小图标。主体清楚、完整，关键人物面部和物体轮廓留在中央安全区域，避免截断。标题、正文、排名和数据由程序在图片外单独排版，本图不绘制文字、数字、页码、水印或整页卡片，不预留文字区。内容描述中的旧布局、白底和文字指令不作为画面要求，以本次风格与制作规则为准。';
+   return '为图文笔记生成一张完整视觉素材。内容描述：'+subject+'\n本页主题：'+page.heading+'\n【视觉风格】'+(styles[style]||styles.notion).name+'：'+(styles[style]||styles.notion).prompt+'\n配色：'+colors.join('，')+'。表现形式由主题与所选风格决定，可以是摄影感场景、人物、产品特写、复古画面或绘画，不强制简约线稿或图标。\n画布宽高比 '+r.art[2]+':'+r.art[3]+'，画面铺满，背景延伸至四边，不留白边，不把主体缩成小图标。主体清楚、完整，关键人物面部和物体轮廓留在中央安全区域，避免截断。'+(placement==='overlay'?'后续由程序在照片上叠加文字，保持背景层次简洁，不画任何文字、水印或文字底板。':'标题、正文、排名和数据由程序在图片外单独排版，本图不绘制文字、数字、页码、水印或整页卡片，不预留文字区。')+'内容描述中的旧布局、白底和文字指令不作为画面要求，以本次风格与制作规则为准。';
   }
   if(imageTextMode==='none'||layout==='full-bleed')return out+'\n【制作规则】无任何文字、数字、页码、水印、边框；不预留文字区。';
   if(mode==='ai-full')return out+'\n【制作规则】生成包含排版文字的完整成品。准确呈现下面 JSON 中的标题与正文，不增删，不把 JSON 键名或提示词画进图片；字体清晰，避免错字和截断。\n'+JSON.stringify({标题:page.heading,正文:page.body,页码:(index+1)+' / '+total});

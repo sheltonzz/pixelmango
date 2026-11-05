@@ -14,7 +14,7 @@ window.createXhsPresentation=({esc,avatar,experts})=>{
     return '本步骤已完成，请查看交付预览。';
   }
   function events(record){
-    return '<div class="timeline collaboration-feed xhs-events" role="region" aria-label="小红书团队协作记录" tabindex="0">'+(record.events||[]).map((event,index)=>({event,index})).reverse().map(({event,index})=>{
+    return '<div class="timeline collaboration-feed xhs-events" role="region" aria-label="小红书团队协作记录" tabindex="0">'+(record.events||[]).map((event,index)=>({event,index})).map(({event,index})=>{
       const expert=experts.find(e=>event.label.replace(/^(?:图文设计师|小红书视觉设计师)(?= · |$)/,'配图专家').replace(/^内容数据分析师(?= · |$)/,'数据分析师').startsWith(e.name))||experts[0];
       const running=event.status==='running',done=event.status==='done',failed=event.status==='failed';
       const elapsed=running?`${Math.max(0,Math.floor((Date.now()-Date.parse(event.at))/1000))} 秒`:Number.isFinite(event.durationMs)?`${Math.max(0,Math.round(event.durationMs/1000))} 秒`:'—';
@@ -26,7 +26,7 @@ window.createXhsPresentation=({esc,avatar,experts})=>{
       const detail=model||(/搜索近期热门/.test(action)?'小红书搜索 · 最近一周图文 · 最多点赞':isPublish?'调用小红书发布服务':/生图/.test(action)?'调用已配置的图片生成模型':'历史记录未保存模型名称');
       const knowledge=event.knowledgeSources?.length?`<details class="knowledge-sources" data-step="${index}:knowledge"><summary>知识库检索 · ${event.knowledgeSources.length} 段</summary>${event.knowledgeSources.map(source=>`<p>${esc(source.name)} · 第 ${source.chunk} 段</p>`).join('')}</details>`:'';
       return `<div class="timeline-event" data-event-index="${index}">${avatar(expert)}<div><div class="event-header"><b>${esc(expert.name)}</b>${window.agentExpertLabels.badge(expert)}<time title="开始时间">${esc(started)}</time></div><p>${esc(event.label.split(' · ').slice(1).join(' · ')||event.label)}</p><div class="tool-run ${esc(event.status)}"><span class="${running?'tool-spinner':'tool-state'}">${running?'':done?'✓':failed?'!':'·'}</span><div><b>${tool} · ${esc(expert.name)}</b><small>${esc(detail)}</small></div><span class="tool-duration" ${running?`data-start="${esc(event.at)}"`:''}>${elapsed}<small>${done?`${event.cost} 积分`:failed?'本步未计费':running?'执行中':'已停止'}</small></span></div>${window.agentRecordUI.activity(event.activity,esc,`${index}:tools`)}${knowledge}${event.error?`<p class="tool-error">${esc(event.error)}</p>`:''}${done?`<details class="step-output" data-step="${index}"><summary>查看执行结果</summary><pre>${esc(readable(event.result))}</pre></details>`:''}</div></div>`;
-    }).join('')+'</div>';
+    }).join('')+'</div><button type="button" class="secondary timeline-more" data-xhs-progress hidden>有新进展 ↓</button>';
   }
   return {message,events};
 };

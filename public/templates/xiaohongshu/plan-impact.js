@@ -6,7 +6,8 @@
   const pages=[];
   (task.note?.pages||[]).forEach((page,i)=>{
    const design=task.design?.pages[i]||{};
-   if(all||(input.placements?.[i]??design.placement??'auto')!==(design.placement||'auto')||(input.mode==='ai-full'&&(input.densities?.[i]??design.density??'standard')!==(design.density||'standard'))||(input.layouts?.[i]??design.layout)!==design.layout||(input.prompts&&base(input.prompts[i])!==base(design.prompt))||(input.mode==='ai-full'&&JSON.stringify(page)!==JSON.stringify(note.pages[i])))pages.push(i);
+   const reuseOverlay=input.mode==='ai'&&task.productionType==='mixed'&&input.placements?.[i]==='overlay';
+   if(all||!reuseOverlay&&(input.placements?.[i]??design.placement??'auto')!==(design.placement||'auto')||(input.mode==='ai-full'&&(input.densities?.[i]??design.density??'standard')!==(design.density||'standard'))||(input.layouts?.[i]??design.layout)!==design.layout||(input.prompts&&base(input.prompts[i])!==base(design.prompt))||(input.mode==='ai-full'&&JSON.stringify(page)!==JSON.stringify(note.pages[i])))pages.push(i);
   });
   const generated=pages.filter(i=>task.images?.[i]);
   return {pages,generated,cost:generated.length*3,all,copyChanged:JSON.stringify(note)!==JSON.stringify(task.note)};

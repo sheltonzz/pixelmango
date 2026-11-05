@@ -1,8 +1,2 @@
-/* lxgw-wenkai-latin-500-normal */
-@font-face {
-  font-family: 'LXGW WenKai';
-  font-style: normal;
-  font-display: swap;
-  font-weight: 500;
-  src: url(./files/lxgw-wenkai-latin-500-normal.woff2) format('woff2'), url(./files/lxgw-wenkai-latin-500-normal.woff) format('woff');
-}
+/* LXGW WenKai - full Chinese font, SIL OFL 1.1; see OFL.txt */
+@font-face {font-family:'LXGW WenKai';font-style:normal;font-display:swap;font-weight:500;src:url('./files/LXGWWenKai-Regular.ttf') format('truetype');}

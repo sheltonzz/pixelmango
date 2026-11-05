@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const {defaultModelConfig,personalModelForm}=require('../server/model-defaults');
 
 test('new model forms default to Volcengine Token Plan without exposing platform secrets',()=>{
- for(const [type,model] of [['text','doubao-seed-2.1-lite'],['image','doubao-seedream-5.0-pro']]) {
+ for(const [type,model] of [['text','deepseek-v4.1-flash'],['image','doubao-seedream-5.0-pro']]) {
   const env={[`PLATFORM_${type.toUpperCase()}_API_KEY`]:'server-only-secret'};
   const runtime=defaultModelConfig(type,env);
   assert.equal(runtime.provider,'volcengine');
