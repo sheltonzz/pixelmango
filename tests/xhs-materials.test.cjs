@@ -8,7 +8,7 @@ for(const source of ['none','copy','photos','both'])for(const productionType of 
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'xhs-materials-')),db=new DatabaseSync(':memory:');t.after(()=>{db.close();fs.rmSync(dir,{recursive:true,force:true});});
  const calls=[],charges=[];const note={title:'保存版本的方法',body:'1. 先保存当前版本。\n2. 验证修改结果。',tags:[],pages:[{heading:'保存版本',body:'先保存当前版本。'},{heading:'验证修改',body:'验证修改结果。'}]};
  const tools={assetPath:x=>path.join(dir,x.name),withUser:(u,f)=>f(),text:async(role,input)=>{calls.push({role,input});switch(role){
-  case 'xhs_intake':return {route:'direct',guidance:'操作方法',keyword:'保存',needsResearch:false};
+  case 'xhs_intake':return {route:'direct',creationType:'note',guidance:'操作方法',keyword:'保存',needsResearch:false};
   case 'xhs_writer_fact_plan':case 'xhs_fact_plan':return {needsSearch:false,reason:'用户提供事实',focus:[]};
   case 'xhs_brief':return {brief:'介绍保存与验证方法'};
   case 'xhs_text_pagination':return {pages:input.blocks.map((p,i)=>({end:i+1,heading:'方法'+(i+1)}))};

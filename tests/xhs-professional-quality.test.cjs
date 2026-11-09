@@ -7,7 +7,7 @@ function fixture(t,{searchFails=false,wrongBrief=false,verify=false}={}){
  const note={title:'Vibe Coding操作技巧',body:'说明定义、使用场景和限制',tags:[],pages:[1,2,3].map(i=>({heading:'方法'+i,body:'具体操作与例子'}))};
  const tools={withUser:(u,f)=>f(),skillEnabled:()=>true,search:async query=>{searches.push(query);if(searchFails)throw Error('搜索暂不可用');return [source];},text:async(role,input)=>{
   calls.push({role,input});switch(role){
-   case 'xhs_intake':return {route:'direct',guidance:'技术方法',keyword:'Vibe Coding',needsResearch:false};
+   case 'xhs_intake':return {route:'direct',creationType:'note',guidance:'技术方法',keyword:'Vibe Coding',needsResearch:false};
    case 'xhs_writer_fact_plan':case 'xhs_fact_plan':return {needsSearch:!input.feedback?.includes('语气'),query:'Vibe Coding 原始定义与实际流程',reason:'专业概念须核实',focus:['定义与适用条件']};
    case 'xhs_brief':return {brief:input.briefCorrection?'纠正后的简报：自然语言驱动AI编程':'简报：Vibe Coding定义与可执行技巧'};
    case 'xhs_note':return structuredClone(note);

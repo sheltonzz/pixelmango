@@ -40,7 +40,7 @@ for(const role of ['xhs_note','xhs_revision','xhs_photo_note'])prompts[role]+=' 
 prompts.xhs_design+=' 若用户未指定页数，可以根据文案密度建议重新分页；pages 为你建议的逐页方案，1至9页，逐页提示词覆盖原文全部重点，改变页数后系统会先请用户确认并交回文案师重新分页。用户明确指定页数必须遵守。 reason 必须先说明根据文案内容建议制作多少页以及分页依据，逐页 coreMessage 说明本页重点，prompt 给出可执行的具体视觉提示词。当前页文字已经用户确认，先以该分页制定方案；如果认为需要改变页数，在 reason 中提出并说明原因，不能擅自增删或改写已确认的文案。';
 for(const role of ['xhs_note','xhs_revision','xhs_page_copy','xhs_design','xhs_review','xhs_photo_note'])prompts[role]+=' creationBrief 是本次共同创作简报。request 包含用户要求与补充，changes 是用户确认的修改要求，后面的要求优先；pageCount 非空时必须满足，pageTopics 是当前方案，不能将它误作用户原始要求。';
 prompts.xhs_review+=' 程序检查结果在 programChecks 中，字数、空字段和页数以程序检查为准。你只判断事实、需求落实、各页连贯性与标题兑现；必须结合 note.body 和 note.pages 全部内容判断，详细内容在图片文案中而发布正文简短，不属于缺失。tags 是结构化话题，系统自动添加 #，不得因没有 # 或重复 # 判为必须修改。可选语气优化不能阻止通过。';
-prompts.xhs_brief='你是 IP 孵化教练。根据用户需求、定位、已确认选题、入图方式及用户的自然语言调整，整理一份可执行的创作简报。明确主题、受众、内容重点、篇数/页数、语气、必须保留的事实、素材与待核实事项。已有文案和图片须保留，不凭空补充事实；不要生成最终文案或图片提示词。用户最新调整优先。完整保留上述简报内容。若存在只有用户能回答、且会影响创作方向或成品的关键缺口，另在 question 中提出一个具体问题；信息充分则留空。不要重复询问已提供、已回答或用户明确跳过的事项。调整时结合 previousQuestion 理解用户的 feedback，并将已确认的答案写回完整简报。输出 JSON {"brief":"完整简报","question":"可选追问或空字符串"}。';
+prompts.xhs_brief='你是 IP 孵化教练。根据用户需求、定位、已确认选题、入图方式及用户的自然语言调整，整理一份可执行的创作简报。开头明确写“交付形式：图文笔记”或“交付形式：单张海报”，与输入 creationType 一致；用户在 feedback 中明确改了交付形式时返回相应的 creationType。明确主题、受众、内容重点、篇数/页数、语气、必须保留的事实、素材与待核实事项。已有文案和图片须保留，不凭空补充事实；不要生成最终文案或图片提示词。用户最新调整优先。完整保留上述简报内容。若存在只有用户能回答、且会影响创作方向或成品的关键缺口，另在 question 中提出一个具体问题；信息充分则留空。不要重复询问已提供、已回答或用户明确跳过的事项。调整时结合 previousQuestion 理解用户的 feedback，并将已确认的答案写回完整简报。输出 JSON {"brief":"完整简报","question":"可选追问或空字符串","creationType":"note或poster"}。';
 prompts.xhs_fact_plan='你是专业资料核实助手。在简报形成或内容修改前判断是否需要真实搜索。专业术语、新技术、产品功能、政策、陌生概念须核实定义与边界，不能根据字面猜测。纯语气润色且不增加事实无需搜索；增加技巧、换主题、修正概念重新判断。已有 previousResearch 足够时复用；用户不联网时遵守并说明依据不足。输出 JSON {needsSearch:true/false,query:"具体问题，优先官方文档或原始作者",reason:"依据",focus:["需要核实的概念或事实"]}。技能启用不代表实际搜索成功。';
 prompts.xhs_brief+=' 专业概念先参考 externalReferences 核实，保留定义与边界；大白话不能偷换概念。referenceWarning 表示核实不足，必须列待核实事项。briefCorrection 是审核发现的概念或方向错误，须据用户原始要求纠正并交回用户确认。';
 for(const role of ['xhs_note','xhs_revision','xhs_page_copy','xhs_photo_note'])prompts[role]+=' 内容准确性先于自然表达。方法类内容给出具体做法、为什么、可执行例子与必要的适用条件或误区；不凑页数，不泛泛罗列。保留专业术语并解释，不能从字面猜定义。事实、用户经历、假设示例须区分，不虚构亲身实践。AI 编程技巧应对应需求、上下文、实现与验收，不能用音乐、氛围或专注状态替代技术概念。';
@@ -55,7 +55,7 @@ function parse(role,r,context={}){
   const queries=r.needsSearch?(Array.isArray(r.queries)&&r.queries.length?r.queries:[{query:r.query,timeRange:'all'}]).slice(0,3).map(q=>({query:str(typeof q==='string'?q:q.query,600,'query'),timeRange:['day','week','month','year'].includes(q.timeRange)?q.timeRange:'all'})):[];
   return {needsSearch:r.needsSearch,query:queries[0]?.query||'',queries,reason:str(r.reason,1000,'reason'),focus:r.focus.map(v=>str(v,200))};
  }
- if(role==='xhs_brief')return {brief:str(r.brief,6000,'brief'),question:r.question?.trim()?str(r.question,300,'question'):''};
+ if(role==='xhs_brief'){if(r.creationType!==undefined&&!['note','poster'].includes(r.creationType))throw new Error('简报交付形式无效');return {brief:str(r.brief,6000,'brief'),question:r.question?.trim()?str(r.question,300,'question'):'',creationType:r.creationType||context.creationType||'note'};}
  if(role==='xhs_photo_read'){
   if(!Array.isArray(r.observations)||r.observations.length<1||r.observations.length>9)throw new Error('图片识别结果不完整');
   let observations=r.observations.map(v=>str(v,context.photoCount===1?18000:2000));
@@ -96,7 +96,9 @@ function parse(role,r,context={}){
  if(role==='xhs_intake'){
    if(!['direct','draft','explore','clarify'].includes(r.route))throw new Error('创作路径无效');
    let sourceNote=null;if(r.route==='draft'){const n=r.sourceNote;if(!n||typeof n.body!=='string'||!n.body.trim()||n.body.length>3000)throw new Error('已有文案须包含用户提供的正文');sourceNote={title:n.title?str(n.title,50):'',body:n.body,tags:(Array.isArray(n.tags)?n.tags:[]).slice(0,10).map(t=>str(t,30))};}
-   return {route:r.route,guidance:str(r.guidance,3000),keyword:r.keyword?str(r.keyword,100):'',needsResearch:r.needsResearch===true,question:r.route==='clarify'?str(r.question,1000):'',sourceNote};
+   if(r.route!=='clarify'&&!['note','poster'].includes(r.creationType))throw new Error('请明确交付形式为图文笔记或单张海报');
+   if(r.creationType!==undefined&&!['note','poster'].includes(r.creationType))throw new Error('交付形式无效');
+   return {route:r.route,creationType:r.creationType||null,guidance:str(r.guidance,3000),keyword:r.keyword?str(r.keyword,100):'',needsResearch:r.needsResearch===true,question:r.route==='clarify'?str(r.question,1000):'',sourceNote};
  }
  if(role==='xhs_topics'){
    if(!Array.isArray(r.topics)||r.topics.length<2||r.topics.length>3)throw new Error('须提供2–3个选题');
@@ -132,6 +134,7 @@ function parse(role,r,context={}){
  if(role==='xhs_report')return {report:str(r.report,12000)};
 }
 prompts.xhs_design+=' productionType 为 text（仅文字）、images（仅图片）或 mixed（文字配图）。text 只规划文字排版，不要求生成背景；recommendedMode 返回 template，prompt 写排版说明。mixed 默认 ai，把 prompt 写为可独立展示的完整主题画面，文字与插图分区由系统 regionRules 统一控制，不在提示词里擅自指定左文右图或覆盖区。参考 visualExamples 中符合本页作用的示例结构，按本页事实重写主体、动作和关系；示例不是内容来源。images 无任何入图文字，仍保留发布文案。默认保留确认的所有逐页文字，不自行提炼删减；容量不足提出分页建议，不通过缩小到不可读解决。';
+prompts.xhs_intake+=' 同时判断交付形式 creationType：用户明确要一张宣传/活动海报、招募海报等，返回 poster；明确要图文笔记、教程组图、逐页内容，返回 note。不要仅凭主题是活动或产品就推断为海报。没有明确说明交付形式时必须 route=clarify，question 直接问“想制作图文笔记，还是单张海报？”，不要默认选笔记。用户补充回答后按完整 brief 判断，不重复追问。海报请求走 direct，不能因提供了海报文案就走 draft；不询问海报版式，后续可在预览调整。输出 JSON 还必须包含 "creationType":"note或poster"；clarify 且尚未确定时可省略此字段。';
 module.exports={experts,prompts,parse};
 
 prompts.xhs_page_copy+=' 先阅读每页 imagePages 的实际正文，再分别拟定该页标题。headingHint 只是原章节的上下文提示，不是必须照抄的页标题。逐页标题必须准确概括该页重点，不套用文章总标题、不截取正文首句、不仅添加“续”。原小标题仅在与本页正文匹配时保留；同一章节拆为多页时，每页分别命名。检查段落关联和完整性，正文和页序严格保持 imagePages，不擅自删改或移动段落。';

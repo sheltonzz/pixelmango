@@ -43,6 +43,14 @@ function createXhs({db,tools,billing,publisher,browserPublisher,memoryAdvisor}){
   return owned(user.id,r.id);
  }
  const text=(role,input)=>tools.text(role,{...input,knowledgeIds:null});
+ function setCreationType(r,type){
+  if(type==='poster'){
+   r.creationMode='poster';r.posterLayout=r.posterLayout||'photo';r.posterFont=r.posterFont||'system';
+   r.productionType='mixed';r.imageTextMode='full';r.materialSource='none';r.useHot=false;
+  }else if(r.creationMode==='poster'){
+   r.creationMode='idea';delete r.posterLayout;r.productionType=null;r.imageTextMode=null;r.materialSource=null;
+  }
+ }
  const wantsExternal=(value)=>/(联网|网上|网络|外部|网页|搜索|查找|查一查|参考案例|参考资料|行业趋势)/.test(String(value||''));
  async function pageTitles(user,r,imagePages){
   return paid(user,r,1,'笔记文案师 · 按固定分页生成页标题',async()=>{
@@ -77,7 +85,7 @@ function createXhs({db,tools,billing,publisher,browserPublisher,memoryAdvisor}){
  async function writerReference(user,r){if(r.factResearch&&!r.revision&&!r.briefAdjustments?.length)return;await professionalResearch(user,r,{feedback:r.revision?.feedback||r.briefAdjustments?.at(-1)||''});}
  async function ensureBrief(user,r){
   if(r.briefConfirmed)return true;
-  if(!r.coachBrief){await professionalResearch(user,r,{expert:'xhs_coach',feedback:r.briefCorrection?.join('；')||''});r.coachBrief=await paid(user,r,1,'IP 孵化教练 · 整理创作简报',async()=>parse('xhs_brief',await text('xhs_brief',{brief:r.selectedBrief||r.brief,externalReferences:r.writerReferences||[],referenceWarning:r.writerReferencesWarning||'',briefCorrection:r.briefCorrection,profileMarkdown:r.profileMarkdown,intake:r.intake,imageTextMode:r.imageTextMode,sourceNote:r.sourceNote,photoCount:r.originalPhotos?.length,photoObservations:r.photoObservations})));save(r);}
+  if(!r.coachBrief){await professionalResearch(user,r,{expert:'xhs_coach',feedback:r.briefCorrection?.join('；')||''});r.coachBrief=await paid(user,r,1,'IP 孵化教练 · 整理创作简报',async()=>{const creationType=r.creationMode==='poster'?'poster':'note',result=parse('xhs_brief',await text('xhs_brief',{brief:r.selectedBrief||r.brief,creationType,externalReferences:r.writerReferences||[],referenceWarning:r.writerReferencesWarning||'',briefCorrection:r.briefCorrection,profileMarkdown:r.profileMarkdown,intake:r.intake,imageTextMode:r.imageTextMode,sourceNote:r.sourceNote,photoCount:r.originalPhotos?.length,photoObservations:r.photoObservations}),{creationType});if(result.creationType!==creationType)throw new Error('简报交付形式与已识别需求不一致，请重新整理');return result;});save(r);}
   r.status='awaiting_brief';save(r);return false;
  }
  async function correctBrief(user,r){
@@ -214,6 +222,7 @@ function createXhs({db,tools,billing,publisher,browserPublisher,memoryAdvisor}){
   }
   if(!r.intake){r.intake=await paid(user,r,1,'IP 孵化教练 · 理解创作需求',async()=>{const result=parse('xhs_intake',await text('xhs_intake',{brief:r.brief,profileMarkdown:r.profileMarkdown}));if(result.route==='draft'&&!r.brief.includes(result.sourceNote.body))throw new Error('识别的正文与用户原文不一致，请保留原文');return result;});save(r);}
   if(r.intake.route==='clarify'){r.status='awaiting_input';return;}
+  if(r.intake.creationType==='poster'){setCreationType(r,'poster');r.intake.route='direct';save(r);return plan(user,r);}
   if(r.intake.route==='draft'){r.creationMode='draft';r.sourceNote=r.intake.sourceNote;save(r);return planDraft(user,r);}
   if(r.creationMode==='auto')r.creationMode='idea';save(r);
   await reference(user,r,'xhs_coach','coachReferences',`${r.intake.keyword||r.brief} 行业 受众 定位 资料`,'IP 孵化教练 · Tavily 定位资料');
@@ -288,7 +297,7 @@ function createXhs({db,tools,billing,publisher,browserPublisher,memoryAdvisor}){
    save(r);return run(user,r,()=>r.creationMode==='draft'?planDraft(user,r):plan(user,r));
   },
   confirmBrief(user,id,input){check(user);const r=owned(user.id,id,'task');if(r.status!=='awaiting_brief'||input.confirmed!==true||!r.coachBrief)throw fail('请先确认创作简报');r.briefConfirmed=true;save(r);return run(user,r,()=>r.creationMode==='draft'?planDraft(user,r):plan(user,r));},
-  adjustBrief(user,id,input){check(user);const r=owned(user.id,id,'task');if(r.status!=='awaiting_brief')throw fail('当前不在简报确认阶段');const feedback=bounded(input.feedback,2000,'调整要求');return run(user,r,async()=>{await professionalResearch(user,r,{feedback,expert:'xhs_coach'});r.coachBrief=await paid(user,r,1,'IP 孵化教练 · 按你的要求调整简报',async()=>parse('xhs_brief',await text('xhs_brief',{brief:r.selectedBrief||r.brief,previousBrief:r.coachBrief.brief,previousQuestion:r.coachBrief.question||'',feedback,externalReferences:r.writerReferences||[],referenceWarning:r.writerReferencesWarning||'',sourceNote:r.sourceNote,profileMarkdown:r.profileMarkdown})));r.briefAdjustments=(r.briefAdjustments||[]).concat(feedback);r.briefConfirmed=false;r.status='awaiting_brief';save(r);});},
+  adjustBrief(user,id,input){check(user);const r=owned(user.id,id,'task');if(r.status!=='awaiting_brief')throw fail('当前不在简报确认阶段');const feedback=bounded(input.feedback,2000,'调整要求');return run(user,r,async()=>{await professionalResearch(user,r,{feedback,expert:'xhs_coach'});r.coachBrief=await paid(user,r,1,'IP 孵化教练 · 按你的要求调整简报',async()=>parse('xhs_brief',await text('xhs_brief',{brief:r.selectedBrief||r.brief,creationType:r.creationMode==='poster'?'poster':'note',previousBrief:r.coachBrief.brief,previousQuestion:r.coachBrief.question||'',feedback,externalReferences:r.writerReferences||[],referenceWarning:r.writerReferencesWarning||'',sourceNote:r.sourceNote,profileMarkdown:r.profileMarkdown}),{creationType:r.creationMode==='poster'?'poster':'note'}));setCreationType(r,r.coachBrief.creationType);r.briefAdjustments=(r.briefAdjustments||[]).concat(feedback);r.briefConfirmed=false;r.status='awaiting_brief';save(r);});},
   confirmVisualPages(user,id,input){check(user);const r=owned(user.id,id,'task');if(r.status!=='awaiting_visual_pages'||input.confirmed!==true||!r.visualProposal)throw fail('请先确认配图专家的分页建议');r.revision={feedback:'改为'+r.visualProposal.pages.length+'页，按配图专家建议重新分页，保留所有已确认的真实内容。',review:structuredClone(r.review)};delete r.visualProposal;save(r);return run(user,r,()=>revisePlan(user,r));},
   confirmCopy(user,id,input){check(user);const r=owned(user.id,id,'task');if(r.status!=='awaiting_copy'||input.confirmed!==true||!currentReview(r)||!r.review.approved)throw fail('请先检查并确认文案');r.copyConfirmed=JSON.stringify(r.note);save(r);return run(user,r,()=>plan(user,r));},
   adjustCopy(user,id,input){check(user);const r=owned(user.id,id,'task');if(!['awaiting_copy','awaiting_plan','awaiting_visual_pages'].includes(r.status)||!r.note)throw fail('当前不在文案确认阶段');const feedback=bounded(input.feedback,2000,'文案调整要求');r.revision={feedback,review:structuredClone(r.review)};save(r);return run(user,r,()=>revisePlan(user,r));},
