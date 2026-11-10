@@ -34,7 +34,7 @@ function fixture(overrides = {},intakeRequired=false) {
     preflight() {}, preflightPublish() {}, withUser(u, fn) { return fn(); },
     async text(role) {
       calls.push(role);
-      return {revision_planner:{articleScope:'full',sectionIndexes:[],changeLayout:false,changeCover:false,reason:'修改正文'},chief:{goal:'目标',query:'资料',outline:['要点'],tone:'自然'}, research:{summary:'资料摘要',topics:[0,1,2].map(i=>({title:`选题 ${i}`,angle:'角度',reason:'原因'}))},writer:article,reviewer:{approved:true,summary:'通过',issues:[]},publisher:{styleId:'general:business',reason:'结构清晰'},visual:{concept:'封面概念',prompt:'landscape',styleId:'clean-professional',reason:'内容专业'}}[role];
+      return {revision_planner:{articleScope:'full',sectionIndexes:[],changeLayout:false,changeCover:false,reason:'修改正文'},chief:{goal:'目标',query:'资料',outline:['要点'],tone:'自然'}, chief_topics:{summary:'资料摘要',topics:[0,1,2].map(i=>({title:`选题 ${i}`,angle:'角度',reason:'原因'}))},writer:article,reviewer:{approved:true,summary:'通过',issues:[]},publisher:{styleId:'general:business',reason:'结构清晰'},visual:{concept:'封面概念',prompt:'landscape',styleId:'clean-professional',reason:'内容专业'}}[role];
     },
     async search() { calls.push('search'); return [{title:'来源',url:'https://example.com',content:'内容'}]; },
     async image() { calls.push('image'); return { name:'cover.png', url:'/cover' }; },
@@ -65,7 +65,7 @@ test('experts hand off real outputs; publishing requires approval and is idempot
   }
   assert.equal(task.status,'awaiting_review'); assert.equal(task.spent,10); assert.equal(f.balance(),190);
   assert.ok(!task.artifacts.html.includes('https://example.com'));assert.ok(!task.artifacts.html.includes('参考资料'));
-  assert.deepEqual(f.calls.slice(0,5),['chief','search','research','writer','reviewer']);
+  assert.deepEqual(f.calls.slice(0,5),['chief','search','chief_topics','writer','reviewer']);
   await assert.rejects(f.engine.publish(user,task.id,false),/明确确认/);
   assert.equal(f.calls.includes('draft'),false);
   const published=await f.engine.publish(user,task.id,true);
@@ -358,4 +358,32 @@ test('image upload failures and concurrent article changes never overwrite previ
  rejectUpload=false;const pending=f.engine.editImage(user,task.id,{action:'insert',version:view.version,slot:0,source:'material'});
  await assert.rejects(f.engine.editImage(user,task.id,{action:'insert',version:view.version,slot:0}),/保存/);
  const current=f.store.get(task.id,user.id);current.artifacts.html+='<p>新修改</p>';f.store.save(current);release('https://mmbiz.qpic.cn/image');await assert.rejects(pending,/已更新/);assert.equal(f.store.get(task.id,user.id).artifacts.html,original+'<p>新修改</p>');
+});
+
+test('topic discovery waits for approval of a new writing brief before calling the writer',async()=>{
+ const f=fixture({},true),original=f.tools.text;
+ const request='给城市阅读空间推荐几个公众号选题方向';
+ const finalBrief='围绕读者选定的方向撰写阅读空间观察文章，保留事实边界。';
+ let writerInput;
+ f.tools.text=async(role,input)=>{
+   if(role==='intake')return {kind:'general',nextAction:'research',needsTopicChoice:true,confidence:'high',objective:'为城市阅读空间推荐方向',brief:request,questions:[],missing:[]};
+   if(role==='topic_brief'){assert.equal(input.topic.title,'选题 1');return {brief:finalBrief};}
+   if(role==='writer')writerInput=input;
+   return original(role,input);
+ };
+ const {id}=f.engine.create(user,{brief:request,budget:20});
+ await f.engine.idle(id);
+ f.engine.confirmBrief(user,id,{confirmed:true,briefText:request,useSearch:true});
+ await f.engine.idle(id);
+ assert.equal(f.store.get(id,user.id).status,'awaiting_topic');
+ f.engine.topic(user,id,1);
+ await f.engine.idle(id);
+ const draft=f.store.get(id,user.id);
+ assert.equal(draft.status,'awaiting_brief');assert.equal(draft.topicBrief,finalBrief);
+ assert.ok(!draft.confirmedBrief);assert.ok(!writerInput);
+ const edited=finalBrief+'重点讨论安静阅读。';
+ f.engine.confirmBrief(user,id,{confirmed:true,briefText:edited});
+ await f.engine.idle(id);
+ assert.equal(writerInput.brief,edited);assert.equal(writerInput.topic.title,'选题 1');
+ assert.ok(!writerInput.plan);assert.equal(f.store.get(id,user.id).status,'awaiting_cover');
 });

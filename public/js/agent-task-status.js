@@ -9,7 +9,7 @@
     if(xhs&&(t.status==='awaiting_capacity'||t.status==='failed'&&/超过9页|这一段内容较长/.test(t.error||'')))return state('待调整分页','配图专家','文字需要重新安排分页','保留全文重新整理，或选择精简文字、仅文字、自行修改后继续。','[data-xhs-capacity]','调整分页');
     if(t.status==='failed')return state('待处理',owner,'任务已暂停，需要处理',t.error||'查看失败原因后继续当前任务。',xhs?(t.errorCode==='XHS_CONNECTION_REQUIRED'?'.xhs-connection-required':'[data-xhs-resume]'):'#task-controls',xhs&&t.errorCode==='XHS_CONNECTION_REQUIRED'?'连接账号并重试':'处理并继续');
     if(!xhs){
-      const choices={awaiting_details:['待补充','总编','补充创作信息'],awaiting_brief:['待确认','总编','确认创作简报'],awaiting_topic:['待确认','选题研究员','选择创作方向'],awaiting_cover:['待确认','视觉设计师','选择封面来源'],awaiting_review:['待确认','排版发布专员','确认成稿并提交草稿'],needs_revision:['待修改','审稿编辑','补充修改意见'],publish_unknown:['待核实','排版发布专员','核实公众号草稿']};
+      const choices={awaiting_details:['待补充','总编','补充创作信息'],awaiting_brief:['待确认','总编',t.intake?.needsTopicChoice&&t.phase!=='topic_brief'?'确认选题研究需求':'确认创作简报'],awaiting_topic:['待确认','总编','选择创作方向'],awaiting_cover:['待确认','视觉设计师','选择封面来源'],awaiting_review:['待确认','排版发布专员','确认成稿并提交草稿'],needs_revision:['待修改','审稿编辑','补充修改意见'],publish_unknown:['待核实','排版发布专员','核实公众号草稿']};
       if(choices[t.status]){const [s,o,title]=choices[t.status];return state(s,o,title,'等待你的确认，完成后团队继续下一步。','[data-decision-card]','前往确认');}
       if(t.status==='published')return state('已完成','排版发布专员','公众号草稿已创建','可前往公众号后台查看草稿并安排正式发布。','[data-decision-card]','查看交付结果');
       return state(t.status==='paused'?'已暂停':'待开始','总编',t.status==='paused'?'任务已暂停':'准备开始创作','确认预算后，团队继续执行。','#task-controls','继续任务');

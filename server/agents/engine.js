@@ -115,7 +115,7 @@ function createEngine({ store, billing, tools, memoryAdvisor, intakeRequired=tru
       throw error;
     }
   }
-  const context = task => ({ brief: task.confirmedBrief||task.brief, audience: task.audience, brand: task.brand,
+  const context = task => ({ brief: task.confirmedBrief||task.researchRequest||task.brief, audience: task.audience, brand: task.brand,
     knowledgeIds:task.knowledgeIds,insight:task.artifacts.insight?.insight,plan: task.artifacts.plan, sources: task.artifacts.sources || [], topic: task.artifacts.topic });
   async function research(task) {
     task.artifacts.plan = await step(task, 'plan', 'chief', '制定本次内容任务方案', 1, () => tools.text('chief', context(task)));
@@ -127,7 +127,7 @@ function createEngine({ store, billing, tools, memoryAdvisor, intakeRequired=tru
       task.artifacts.sources=task.artifacts.insight.sources.map(s=>({...s,content:s.content||s.summary,date:s.date||s.published_date}));
     }else{
       task.artifacts.sources = task.useSearch
-        ? await step(task, 'search', 'research', '检索相关资料与来源', 1, () => tools.search(task.artifacts.plan.query || task.brief)) : [];
+        ? await step(task, 'search', 'research', '检索相关资料与来源', 1, () => tools.search(task.artifacts.plan.query || task.brief, task.routing?.needsTopicChoice ? {purpose:'professional',timeRange:'all'} : undefined)) : [];
     }
     store.save(task);
     if(task.routing?.needsTopicChoice===false){
@@ -136,20 +136,53 @@ function createEngine({ store, billing, tools, memoryAdvisor, intakeRequired=tru
       event(task,'chief',task.useSearch?'资料已准备好，目标已明确，直接交给作者写作。':'本任务未开启联网，将依据已确认简报与现有资料直接写作。');
       return produce(task);
     }
-    task.artifacts.research = await step(task, 'research', 'research', '整理资料并提出三个选题', 1, () => tools.text('research', context(task)));
+    task.artifacts.research = await step(task, 'research', 'chief', '根据研究资料推荐三个选题', 1, () => tools.text('chief_topics', context(task)));
     task.status = 'awaiting_topic';
     event(task, 'chief', '选题已准备好。请选择一个方向，团队将继续写作。');
+  }
+  async function draftTopicBrief(task) {
+    const topic = task.artifacts.topic;
+    const candidates = task.useSearch ? await step(task,'selected_topic_search','research','核实已选题目的具体资料',1,
+      () => tools.search(topic.searchQuery || topic.title,{purpose:'professional',timeRange:'all'})) : [];
+    const result = await step(task, 'topic_brief', 'chief', '根据已选方向拟定写作简报', 1,
+      () => tools.text('topic_brief', {
+        topic, researchRequest: task.researchRequest || task.confirmedBrief || task.brief,
+        audience: task.audience, brand: task.brand, sources: candidates
+      }));
+    const usable = new Set(result.sourceNumbers || []);
+    task.artifacts.sources = candidates.filter(source => usable.has(source.number));
+    task.topicBrief = result.brief;
+    task.status = 'awaiting_brief';
+    store.save(task);
+    event(task, 'chief', '请核对这个选题的写作简报，确认后交给内容作者。');
+  }
+  function writingContext(task) {
+    const input = context(task);
+    if (task.topicBrief && task.confirmedBrief) {
+      const {plan, insight, ...assignment} = input;
+      return assignment;
+    }
+    if (!task.artifacts.research?.topics?.length || !input.topic) return input;
+    // The earlier brief commissioned topic discovery. Keep its factual constraints,
+    // but hand the writer only the selected direction as the current assignment.
+    const { brief: planningBrief, plan, ...details } = input;
+    return {
+      ...details,
+      brief: `围绕用户已选定的选题《${input.topic.title}》写一篇给目标读者阅读的完整公众号文章。切入角度：${input.topic.angle}`,
+      planningBackground: planningBrief,
+      tone: plan?.tone
+    };
   }
   async function produce(task) {
     const suffix = `r${task.revision}`;
     let article = await step(task, `write_${suffix}`, 'writer', task.revision ? '根据修改意见更新文章' : '撰写文章初稿', 1,
-      () => tools.text('writer', { ...context(task), previous: task.artifacts.article, feedback: task.feedback || '' }));
+      () => tools.text('writer', { ...writingContext(task), previous: task.artifacts.article, feedback: task.feedback || '' }));
     article=cleanArticle(article);
     task.artifacts.article = article;
     store.save(task);
     let review;
     for (let round = 0; round <= 2; round++) {
-      review = await reviewWithEvidence(task, `review_${suffix}_${round}`, `审核文章${round ? ` · 第 ${round + 1} 轮` : ''}`,{...context(task),article},{step,tools,save:store.save});
+      review = await reviewWithEvidence(task, `review_${suffix}_${round}`, `审核文章${round ? ` · 第 ${round + 1} 轮` : ''}`,{...writingContext(task),article},{step,tools,save:store.save});
       task.artifacts.review = review;
       store.save(task);
       if (review.approved) break;
@@ -159,7 +192,7 @@ function createEngine({ store, billing, tools, memoryAdvisor, intakeRequired=tru
         return;
       }
       article = await step(task, `rewrite_${suffix}_${round}`, 'writer', '根据审稿意见修订文章', 1,
-        () => tools.text('writer', { ...context(task), previous: article, feedback: review.issues.join('\n') }));
+        () => tools.text('writer', { ...writingContext(task), previous: article, feedback: review.issues.join('\n') }));
       task.artifacts.article = article;
       store.save(task);
     }
@@ -216,7 +249,7 @@ function createEngine({ store, billing, tools, memoryAdvisor, intakeRequired=tru
     store.save(task);
     run.promise = (async () => {
       try {
-        await tools.withUser(user, () => task.pendingOp ? delivery(task,user) : task.revisionRequest ? reviseDelivery(task,{step,tools,context,event,save:store.save,checkStop}) : task.phase === 'intake' ? clarifyTask(task,{step,tools,save:store.save,event}) : task.phase === 'research' ? research(task) : produce(task));
+        await tools.withUser(user, () => task.pendingOp ? delivery(task,user) : task.revisionRequest ? reviseDelivery(task,{step,tools,context,event,save:store.save,checkStop}) : task.phase === 'intake' ? clarifyTask(task,{step,tools,save:store.save,event}) : task.phase === 'topic_brief' ? draftTopicBrief(task) : task.phase === 'research' ? research(task) : produce(task));
         if (run.stop && ['running','stopping'].includes(task.status)) task.status = 'paused';
       } catch (error) {
         task.status = run.stop ? 'paused' : 'failed';
@@ -314,7 +347,14 @@ function createEngine({ store, billing, tools, memoryAdvisor, intakeRequired=tru
     confirmBrief(user,id,input) {
       const task=editable(id,user.id);if(task.status!=='awaiting_brief'||input.confirmed!==true)throw fail('请先检查并确认创作简报');
       const brief=String(input.briefText||'').trim();if(brief.length<10||brief.length>10000)throw fail('创作简报须为 10–10000 字',400);
-      if(task.intake.missing.length&&input.usePlaceholders!==true)throw fail('请确认缺失内容保留占位，或返回补充信息');
+      if(task.phase==='topic_brief' && task.topicBrief){
+        task.confirmedBrief=brief;
+        task.phase='produce';
+        event(task,'chief','已确认写作简报，交给内容作者。');
+        return launch(task,user);
+      }
+      const exploring=task.intake.nextAction==='research' && task.intake.needsTopicChoice;
+      if(!exploring&&task.intake.missing.length&&input.usePlaceholders!==true)throw fail('请确认缺失内容保留占位，或返回补充信息');
       const kind=input.kind||task.intake.kind;if(!['event','product','story','knowledge','general'].includes(kind))throw fail('请选择有效的内容类型',400);
       const objective=String(input.objective||task.intake.objective).trim();if(objective.length<3||objective.length>500)throw fail('请填写 3–500 字的交付目标',400);
       if(kind!==task.intake.kind||objective!==task.intake.objective||brief!==task.intake.brief){
@@ -325,7 +365,7 @@ function createEngine({ store, billing, tools, memoryAdvisor, intakeRequired=tru
       }
       const useSearch=input.useSearch===true;tools.preflight(user,useSearch);
       task.intake.kind=kind;task.intake.objective=objective;
-      task.confirmedBrief=brief;task.useSearch=useSearch;task.allowPlaceholders=input.usePlaceholders===true;
+      if(exploring)task.researchRequest=brief;else task.confirmedBrief=brief;task.useSearch=useSearch;task.allowPlaceholders=input.usePlaceholders===true;
       const action=task.intake.nextAction||(task.intake.kind==='knowledge'||task.intake.kind==='general'?'research':'write');
       task.routing={nextAction:action,needsTopicChoice:task.intake.needsTopicChoice??(action==='research'),reason:task.intake.reason||'沿用已确认简报'};
       // Clarification can only be bypassed by the user's explicit placeholder confirmation.
@@ -336,7 +376,7 @@ function createEngine({ store, billing, tools, memoryAdvisor, intakeRequired=tru
         task.artifacts.topic={title:task.intake.objective,angle:brief,reason:'用户已确认的创作任务，无需泛化选题'};
         task.artifacts.sources=[];
       }
-      event(task,'chief','创作简报已确认。'+(task.phase==='produce'?'直接进入实际文案创作。':(task.routing.needsTopicChoice?'研究后提供选题。':'补充研究后直接写作。')));
+      event(task,'chief',(exploring?'研究需求已确认。':'创作简报已确认。')+(task.phase==='produce'?'直接进入实际文案创作。':(task.routing.needsTopicChoice?'研究后提供选题。':'补充研究后直接写作。')));
       return launch(task,user);
     },
     topic(user, id, index) {
@@ -344,7 +384,7 @@ function createEngine({ store, billing, tools, memoryAdvisor, intakeRequired=tru
       if (task.status !== 'awaiting_topic') throw fail('当前任务不在选题确认阶段');
       const topic = Number.isInteger(index) && task.artifacts.research?.topics?.[index];
       if (!topic) throw fail('请选择有效选题', 400);
-      task.artifacts.topic = topic; task.phase = 'produce';
+      task.artifacts.topic = topic; task.phase = task.intake ? 'topic_brief' : 'produce';
       event(task, 'chief', `已确认选题：${topic.title}`);
       return launch(task, user);
     },

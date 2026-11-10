@@ -1,11 +1,9 @@
 (() => {
   'use strict';
   const $ = id => document.getElementById(id);
-  const workColumn=document.querySelector('.work-column'),composerSection=$('composer-section'),teamCanvas=workColumn?.querySelector('.team-canvas');
-  if(workColumn&&composerSection&&teamCanvas)workColumn.insertBefore(composerSection,teamCanvas);
   const experts = [
     { id:'chief', name:'总编', en:'统筹与决策', mark:'O', color:'mint', description:'自主识别目标与信息缺口，选择追问、研究或写作，统筹专家交接。', output:'内容方案 · 团队调度' },
-    { id:'research', name:'选题研究员', en:'资料与选题', mark:'R', color:'blue', description:'检索相关资料，标注来源，为内容找到值得展开的角度。', output:'参考资料 · 三个选题' },
+    { id:'research', name:'选题研究员', en:'资料研究', mark:'R', color:'blue', description:'检索相关资料，标注来源，为内容找到值得展开的角度。', output:'参考资料 · 三个选题' },
     { id:'writer', name:'内容作者', en:'写作与修改', mark:'W', color:'violet', description:'围绕确认的选题组织叙事，结合品牌语气完成初稿与修改。', output:'文章标题 · 摘要 · 正文' },
     { id:'reviewer', name:'审稿编辑', en:'审核与校对', mark:'E', color:'amber', description:'审查事实、逻辑与表达，必要时联网补查依据，再向作者提出具体修改意见。', output:'审核结论 · 修改建议' },
     { id:'visual', name:'视觉设计师', en:'封面与视觉', mark:'V', color:'pink', description:'从文章提炼视觉概念，调用生图工具制作适合公众号的封面。', output:'视觉方案 · 文章封面' },
@@ -18,7 +16,7 @@
   const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[ch]));
   const icon = name => `<svg aria-hidden="true"><use href="#i-${name}"/></svg>`;
   const authGate = (title,description) => `<div class="auth-gate"><span class="auth-gate-mark">✦</span><h2>${esc(title)}</h2><p>${esc(description)}</p><button type="button" class="primary" data-action="login">登录工作台 ↗</button><a href="/studio?auth=register">注册账户</a></div>`;
-  const avatar = expert => `<span class="expert-avatar ${expert.color} expert-${expert.id}"><span class="avatar-fallback">${expert.mark}</span></span>`;
+  const avatar = (expert, extraClass = '') => `<span class="expert-avatar ${extraClass} ${expert.color} expert-${expert.id}"><img class="team-portrait" alt="" src="/assets/experts/${expert.id==='chief'?'greeting-editor':expert.id==='xhs_coach'?'greeting-coach':'portrait-'+expert.id}.svg"></span>`;
   function toast(message) { $('toast').textContent = message; $('toast').hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').hidden = true, 6500); }
   async function api(endpoint, body) {
     const response = await fetch(`/api${endpoint}`, { credentials:'same-origin', cache:'no-store', ...(body === undefined ? {} : { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(body) }) });
@@ -42,7 +40,7 @@
     }
   });
   window.matchMedia('(max-width:700px)').addEventListener('change', () => setSidebarOpen(false));
-  function setView(next) {
+  function setView(next, openConversation=false) {
     if(next==='toolkit')next='team';
     if(next!==view&&!canLeaveView())return false;
     const requested=next;if(next==='ips'){next='memory';memoryTab='ip';}else if(next==='memory'&&view!=='memory')memoryTab='long';
@@ -54,7 +52,7 @@
     document.querySelectorAll('.nav[data-view]').forEach(button => { button.classList.toggle('active', (button.dataset.view === next || (next==='xhs'&&button.dataset.view==='work'))); button.setAttribute('aria-current', button.dataset.view === next ? 'page' : 'false'); });
     $('view-name').textContent = { work:'公众号创作', team:'专家团队', history:'任务记录', settings:'服务设置',toolkit:'专家配置',knowledge:'知识库',chat:'工作群聊',memory:'记忆',xhs:'小红书创作',about:'关于' }[next];
     setSidebarOpen(false);
-    if(['settings','toolkit','memory'].includes(next)) {(next==='settings'?settingsUI:toolkitUI).open();if(next==='memory'){selectMemoryTab(memoryTab);if(memoryTab==='ip')xhsUI?.open('ips');}history.replaceState(null,'','#'+(requested==='ips'?'memory':next));}
+    if(['settings','toolkit','memory'].includes(next)) {(next==='settings'?settingsUI:toolkitUI).open();if(next==='memory'){selectMemoryTab(memoryTab);if(memoryTab==='ip')xhsUI?.open('ips',false,openConversation);}history.replaceState(null,'','#'+(requested==='ips'?'memory':next));}
     else if(['#ips','#xhs','#settings','#toolkit','#knowledge','#chat','#memory','#about'].includes(location.hash))history.replaceState(null,'',location.pathname);
     if(next==='about'){history.replaceState(null,'','#about');renderAboutSkills();}
     if (next === 'history') {refreshList().catch(error => toast(error.message));if(user)xhsUI?.open('history',historyTrash);}
@@ -76,6 +74,13 @@
     if (user) localStorage.removeItem(`pm-task-${user.id}`);
     setView('work'); render(); $('brief').focus();
   }
+  document.addEventListener('click', event=>{
+    const fold=event.target.closest('.network-fold');
+    if(fold){
+      const collapsed=fold.closest('.team-canvas').classList.toggle('network-folded');
+      fold.setAttribute('aria-expanded',String(!collapsed));
+    }
+  });
   let networkExpanded=false;
   $('network-toggle').addEventListener('click',()=>{networkExpanded=!networkExpanded;renderNetwork();});
   function renderNetwork() {
@@ -146,11 +151,15 @@
     if(task.status==='awaiting_details') {
       const intake=task.intake;
       $('task-decisions').innerHTML=`<div class="decision-card"><h2>先确认你真正要发布的内容。</h2><p>我理解的目标：${esc(intake.objective)}</p><ol class="intake-questions">${intake.questions.map(q=>`<li>${esc(q)}</li>`).join('')}</ol><form id="intake-form" class="revision-form"><label for="intake-answer">补充信息</label><textarea id="intake-answer" required minlength="2" maxlength="8000" placeholder="按问题补充即可；尚未确定的信息可以直接说明，不需要编造。"></textarea><p class="service-help">每轮总编整理 1 积分，计入任务预算；确认简报前不会启动研究、写作或生图。</p><button type="submit" class="primary">交给总编整理</button></form><button class="secondary" data-action="brief-preview">先看简报，缺失内容可留占位 ↗</button></div>`;
+    } else if(task.status==='awaiting_brief' && task.phase==='topic_brief'){
+      $('task-decisions').innerHTML=`<div class="decision-card"><h2>确认写作简报</h2><p>已选方向：${esc(a.topic.title)}</p><form id="topic-brief-confirm" class="revision-form"><label>写作简报（可修改）<textarea name="brief" required minlength="10" maxlength="10000">${esc(task.topicBrief)}</textarea></label><button class="primary">确认简报，开始写作</button></form></div>`;
+    } else if(task.status==='awaiting_brief' && task.intake?.needsTopicChoice){
+      $('task-decisions').innerHTML=`<div class="decision-card"><h2>确认选题研究需求</h2><p class="chat-text">${esc(task.intake.brief)}</p><form id="research-confirm" class="revision-form"><label><input type="checkbox" name="search" ${task.useSearch?'checked':''}>允许联网搜索资料</label><button class="primary">确认需求，推荐选题</button><button type="button" class="secondary" data-action="brief-back">补充需求</button></form></div>`;
     } else if(task.status==='awaiting_brief') {
       const intake=task.intake;
       $('task-decisions').innerHTML=`<div class="decision-card"><h2>我理解你要的是：${esc(intake.objective)}</h2><p>下一步：${{write:'直接写作',research:intake.needsTopicChoice?'研究后提供选题':'研究后直接写作',clarify:'仍有待确认信息，可补充或明确选择留占位'}[intake.nextAction]||'按已确认简报执行'}</p>${intake.reason?`<p>${esc(intake.reason)}</p>`:''}<form id="brief-confirm-form" class="revision-form"><details class="intent-correction"><summary>纠正识别结果 / 编辑简报（可选）</summary><p class="service-help">修改后，总编会重新判断执行路径并请你复核，每轮 1 积分。</p><label for="brief-kind">内容类型<select id="brief-kind">${[['event','实际活动宣传 / 招募'],['product','产品推广'],['story','品牌故事'],['knowledge','知识 / 方法文章'],['general','其他选题文章']].map(([id,name])=>`<option value="${id}" ${intake.kind===id?'selected':''}>${name}</option>`).join('')}</select></label><label for="brief-objective">要交付什么<input id="brief-objective" value="${esc(intake.objective)}" required minlength="3" maxlength="500"></label><label for="confirmed-brief">创作简报（可直接修改）</label><textarea id="confirmed-brief" required minlength="10" maxlength="10000">${esc(intake.brief)}</textarea></details>${intake.missing.length||intake.nextAction==='clarify'?`<p>待补充：${intake.missing.length?intake.missing.map(esc).join('、'):'创作方向仍待确认'}</p><label class="intake-check"><input id="brief-placeholders" type="checkbox" required>我已补齐信息，或确认剩余缺失内容留占位，不由模型编造</label>`:''}<label class="intake-check"><input id="brief-search" type="checkbox" ${task.useSearch&&(intake.recommendedSearch??['knowledge','general'].includes(intake.kind))?'checked':''}>允许联网研究或审稿补查（不代替本次活动的真实信息）</label><button type="submit" class="primary">确认，开始创作 ↗</button><button type="button" class="secondary" data-action="brief-back" ${task.intakeRound>=6?'disabled':''}>不是这个意思，重新说明</button></form></div>`;
     } else if (task.status === 'awaiting_topic') {
-      $('task-decisions').innerHTML = `<div class="decision-card"><h2>选一个方向，交给团队继续。</h2><p>${esc(a.research.summary)}</p></div><div class="topic-options">${a.research.topics.map((t,i)=>`<button class="topic-option" data-topic="${i}"><b><span class="mono">0${i+1} / </span>${esc(t.title)} ↗</b><p>${esc(t.angle)}</p><small>${esc(t.reason)}</small></button>`).join('')}</div>`;
+      $('task-decisions').innerHTML = `<div class="decision-card"><h2>总编推荐的选题</h2><p>${esc(a.research.summary)}</p></div><div class="topic-options">${a.research.topics.map((t,i)=>`<button class="topic-option" data-topic="${i}"><b><span class="mono">0${i+1} / </span>${esc(t.title)} ↗</b><p>${esc(t.angle)}</p><small>${esc(t.reason)}</small></button>`).join('')}</div>`;
     } else if (task.status==='awaiting_cover') {
       $('task-decisions').innerHTML='<div class="decision-card"><h2>视觉设计师：这次封面用哪一种？</h2><p>选择已有公众号图片，或让我根据文章自主选择原有风格并生成封面。</p><div class="decision-actions"><button class="secondary" data-cover-ask="material">从微信素材库选择 · 不扣积分</button><button class="primary" data-cover-ask="ai">AI 生成 · 4 积分</button></div></div>';
     } else if (['awaiting_review','needs_revision'].includes(task.status)) {
@@ -258,7 +267,7 @@
     if(button.dataset.xhsTaskTrash){if(!confirm('将这条小红书任务移入回收站？30 天内可以恢复。'))return;try{await api(`/xhs/tasks/${button.dataset.xhsTaskTrash}/trash`,{});xhsUI.forget(button.dataset.xhsTaskTrash);await refreshHistory();}catch(error){toast(error.message);}return;}
     if(button.dataset.taskRestore||button.dataset.xhsTaskRestore){const id=button.dataset.taskRestore||button.dataset.xhsTaskRestore,base=button.dataset.taskRestore?'/agents/tasks/':'/xhs/tasks/';try{await api(base+id+'/restore',{});await refreshHistory();}catch(error){toast(error.message);}return;}
     if(button.dataset.taskDelete||button.dataset.xhsTaskDelete){if(!confirm('永久删除后无法恢复，确认继续？'))return;const id=button.dataset.taskDelete||button.dataset.xhsTaskDelete,base=button.dataset.taskDelete?'/agents/tasks/':'/xhs/tasks/';try{await api(base+id+'/delete',{confirmed:true});await refreshHistory();}catch(error){toast(error.message);}return;}
-    if (button.dataset.view) {event.preventDefault();return setView(button.classList.contains('nav')&&button.dataset.view==='work'?activePlatform:button.dataset.view);}
+    if (button.dataset.view) {event.preventDefault();return setView(button.classList.contains('nav')&&button.dataset.view==='work'?activePlatform:button.dataset.view,button.matches('#xhs-create [data-view="ips"]'));}
     if (button.dataset.close) return $(button.dataset.close).close();
     if (button.dataset.task) { try { await loadTask(button.dataset.task); } catch(error){toast(error.message);} return; }
     if (button.dataset.preview) { preview = button.dataset.preview; renderPreview(); return; }
@@ -277,6 +286,10 @@
         case 'close-menu': setSidebarOpen(false); break;
         case 'login': $('auth-dialog').showModal(); break;
         case 'xhs-new-task': setView('xhs');document.querySelector('[data-xhs-new]').click();break;
+        case 'recharge':
+          if(user) await accountUI.open({recharge:true});
+          else $('auth-dialog').showModal();
+          break;
         case 'auth':
           if (user) { await accountUI.open(); }
           else $('auth-dialog').showModal();
@@ -321,6 +334,12 @@
   });
   document.addEventListener('submit', event => {
     if(event.target.id==='intake-form'){event.preventDefault();taskAction('intake',{answer:$('intake-answer').value});}
+    if(event.target.id==='research-confirm'){
+      event.preventDefault();taskAction('confirm-brief',{confirmed:true,briefText:task.intake.brief,useSearch:event.target.elements.search.checked});return;
+    }
+    if(event.target.id==='topic-brief-confirm'){
+      event.preventDefault();taskAction('confirm-brief',{confirmed:true,briefText:event.target.elements.brief.value});return;
+    }
     if(event.target.id==='brief-confirm-form'){event.preventDefault();taskAction('confirm-brief',{confirmed:true,kind:$('brief-kind').value,objective:$('brief-objective').value,briefText:$('confirmed-brief').value,useSearch:$('brief-search').checked,usePlaceholders:Boolean($('brief-placeholders')?.checked)});}
     if(event.target.id==='revision-form'){event.preventDefault();taskAction('revise',{feedback:$('feedback').value});}
   });
@@ -336,7 +355,7 @@
     if(task?.id===id){task={...task,status:'publishing'};render();schedulePoll();}
     await pending;
   });
-  const renderTeam=team=>{$('expert-cards').innerHTML=(team==='xiaohongshu'?window.xhsExperts:experts).map(e=>`<article class="expert-card ${e.color}"><div class="expert-card-copy"><span class="mono">${e.en}</span><h2>${e.name}${window.agentExpertLabels.badge(e)}</h2><p>${e.description}</p><small>${e.output}</small><button class="text-button expert-detail-entry" data-expert-detail="${e.id}">查看专家与技能 ↗</button></div></article>`).join('');const intro=document.querySelector('.team-explanation');intro.hidden=false;intro.querySelector('h2').textContent=team==='xiaohongshu'?'理解需求，审核文案，设计组图，你来确认发布。':'总编统筹，专家接力，你来定稿。';intro.querySelector('p').textContent=team==='xiaohongshu'?'从想法开始时，IP 孵化教练梳理需求，必要时由数据分析师研究热点，笔记文案师完成正文。已有文案直接交给配图专家拆页。审核发布专员审核文字，通过后配图专家推荐风格；你确认每页标题、文字和视觉提示词，再制作图片，最终确认发布。':'研究员交付选题，作者完成初稿，审稿编辑提出修改意见。正文审核通过后，发布专员选择排版；视觉设计师询问封面来源，再执行选图或生成。每一步的成果与积分都保存在任务中，失败后可以继续。';intro.querySelector('button').dataset.action=team==='xiaohongshu'?'xhs-new-task':'new';};
+  const renderTeam=team=>{$('expert-cards').innerHTML=(team==='xiaohongshu'?window.xhsExperts:experts).map(e=>`<article class="expert-card ${e.color}"><div class="expert-card-copy"><span class="mono">${e.en}</span><h2 class="team-expert-name">${avatar(e)}${e.name}${window.agentExpertLabels.badge(e)}</h2><p>${e.description}</p><small>${e.output}</small><button class="text-button expert-detail-entry" data-expert-detail="${e.id}">查看专家与技能 ↗</button></div></article>`).join('');const intro=document.querySelector('.team-explanation');intro.hidden=false;intro.querySelector('h2').textContent=team==='xiaohongshu'?'理解需求，审核文案，设计组图，你来确认发布。':'总编统筹，专家接力，你来定稿。';intro.querySelector('p').textContent=team==='xiaohongshu'?'从想法开始时，IP 孵化教练梳理需求，必要时由数据分析师研究热点，笔记文案师完成正文。已有文案直接交给配图专家拆页。审核发布专员审核文字，通过后配图专家推荐风格；你确认每页标题、文字和视觉提示词，再制作图片，最终确认发布。':'研究员交付选题，作者完成初稿，审稿编辑提出修改意见。正文审核通过后，发布专员选择排版；视觉设计师询问封面来源，再执行选图或生成。每一步的成果与积分都保存在任务中，失败后可以继续。';intro.querySelector('button').dataset.action=team==='xiaohongshu'?'xhs-new-task':'new';};
   renderTeam('wechat');
   document.querySelectorAll('[data-team]').forEach(b=>b.onclick=()=>{renderTeam(b.dataset.team);document.querySelectorAll('[data-team]').forEach(x=>x.setAttribute('aria-selected',String(x===b)));});
   deliveryUI=window.createDeliveryUI({api,getTask:()=>task,getConfig:()=>config,runAction:taskAction,esc,toast});
@@ -356,8 +375,72 @@
   toolkitUI=window.createAgentToolkit({api,esc,onSaved:refreshConfig,isAuthenticated:()=>Boolean(user&&!user.isGuest)});
   window.createAgentSkills({api,esc,navigate:name=>{if(name==='new-xhs'){setView('xhs');document.querySelector('[data-xhs-new]').click();document.querySelector('#xhs-create textarea').focus();}else if(name==='new-wechat'){newTask();$('brief').focus();}else setView(name);}});
   accountUI=window.createAgentAccount({api,esc,onBalance:balance=>{$('credits').textContent=balance;if(config)config.credits=balance;},onRegistered:initialize,canLogout:canLeaveView});
-  workspaceUI=window.createKnowledgeChat({api,esc,experts:[...experts,...window.xhsExperts],onTask:loadTask,onBalance:balance=>{$('credits').textContent=balance;if(config)config.credits=balance;},isAuthenticated:()=>Boolean(user&&!user.isGuest)});
+  workspaceUI=window.createKnowledgeChat({api,esc,avatar,experts:[...experts,...window.xhsExperts],onTask:loadTask,onBalance:balance=>{$('credits').textContent=balance;if(config)config.credits=balance;},isAuthenticated:()=>Boolean(user&&!user.isGuest)});
   xhsUI=window.createXhsUI({api,esc,avatar,setView,toast,onBalance:async()=>{if(user)await refreshConfig();}});
+
+  function mountConversation(heading, examples, input, expert, questions) {
+    const greeting = document.createElement('div');
+    greeting.className = 'work-greeting';
+    const portrait = new Image(54, 54);
+    portrait.alt = '';
+    portrait.src = expert.id === 'chief'
+      ? '/assets/experts/greeting-editor.svg'
+      : '/assets/experts/greeting-coach.svg';
+    const title = document.createElement('h2');
+    const question = '今天想要创作什么？';
+    title.setAttribute('aria-label', question);
+    for (const character of question) {
+      const letter = document.createElement('span');
+      letter.setAttribute('aria-hidden', 'true');
+      letter.textContent = character;
+      title.append(letter);
+    }
+    const byline = document.createElement('small');
+    byline.textContent = expert.name;
+    const text = document.createElement('div');
+    text.append(byline, title);
+    greeting.append(portrait, text);
+    heading.replaceWith(greeting);
+    const observer = new IntersectionObserver(entries => {
+      if (!entries.some(entry => entry.isIntersecting)) return;
+      observer.disconnect();
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      Array.from(title.children).forEach((letter, index) => letter.animate(
+        [{opacity: 0, transform: 'translateY(3px)'}, {opacity: 1, transform: 'translateY(0)'}],
+        {duration: 220, delay: index * 60, fill: 'backwards'}
+      ));
+    });
+    observer.observe(greeting);
+    examples.className = 'work-question-list';
+    const label = document.createElement('span');
+    label.textContent = '试试这些问题';
+    examples.replaceChildren(label);
+    for (const question of questions) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = question;
+      button.addEventListener('click', () => {
+        input.value = question;
+        input.dispatchEvent(new Event('input', {bubbles: true}));
+        input.focus();
+      });
+      examples.append(button);
+    }
+  }
+  mountConversation(document.querySelector('#composer-section .section-title'),
+    document.querySelector('#composer-section .suggestions'), $('brief'), experts[0], [
+      '城市里的周末露营，哪些角度值得写成公众号文章？',
+      '我有一段主理人采访，能帮我整理成品牌故事吗？',
+      '想给普通职场读者写一篇 AI 指南，怎么开头更吸引人？'
+    ]);
+  const xhsQuestions = document.createElement('div');
+  document.querySelector('#xhs-create .xhs-composer-help').after(xhsQuestions);
+  mountConversation(document.querySelector('#xhs-create .xhs-create-intro h2'),
+    xhsQuestions, $('xhs-create').elements.brief, window.xhsExperts[0], [
+      '刚开始做手冲咖啡账号，第一篇笔记可以写什么？',
+      '周六有场新品试饮，做一张招募海报需要哪些信息？',
+      '三天的旅行攻略，怎么拆成五页小红书笔记？'
+    ]);
   document.addEventListener('click',e=>{const b=e.target.closest('[data-xhs-task]');if(b)xhsUI.load(b.dataset.xhsTask).catch(error=>toast(error.message));});
   const initialSettings=['#ips','#xhs','#settings','#toolkit','#knowledge','#chat','#memory','#about'].includes(location.hash)?location.hash.slice(1):'';
   render(); initialize().then(()=>{setView(initialSettings||activePlatform);

@@ -136,7 +136,7 @@
 #xhs-create.xhs-composer{padding:0;background:transparent;border:0}
 #xhs-create .xhs-create-intro{margin:0 0 16px}
 #xhs-create .xhs-brief-field{display:block;margin:0;font-size:0}
-#xhs-create .xhs-brief-field textarea{display:block;min-height:210px;width:100%;margin:0;padding:22px;border:1px solid var(--line);border-bottom:0;border-radius:12px 12px 0 0;background:var(--bg);font-size:14px;line-height:1.9;resize:vertical}
+#xhs-create .xhs-brief-field textarea{display:block;min-height:210px;width:100%;margin:0;padding:22px;border:1px solid var(--line);border-bottom:0;border-radius:12px 12px 0 0;background:var(--panel);font-size:14px;line-height:1.9;resize:vertical}
 #xhs-create .xhs-composer-footer{display:flex;align-items:center;flex-wrap:wrap;gap:12px;padding:12px 14px;border:1px solid var(--line);border-radius:0 0 12px 12px;background:var(--panel)}
 #xhs-create .xhs-composer-footer label{display:flex;align-items:center;gap:6px;margin:0;white-space:nowrap;font-size:11px}
 #xhs-create .xhs-ip-choice select{width:auto;max-width:170px;min-width:100px;margin:0;padding:6px;border:0;background:var(--bg);font-size:11px}
