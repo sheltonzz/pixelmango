@@ -498,6 +498,21 @@
  #format-image-manager-list select{padding:4px 8px;border:1px solid var(--border);border-radius:6px}
  .component-text-fields{display:grid;gap:6px;max-height:20vh;overflow:auto;padding:4px}
  .component-text-fields textarea{width:100%;box-sizing:border-box;padding:6px;font:inherit}
+ .format-material-dialog:has(#format-image-manager-view:not(.hidden)){display:flex;flex-direction:column;height:min(840px,92dvh);max-height:92dvh;overflow:hidden}
+ #format-image-manager-view:not(.hidden){display:flex;flex:1;min-height:0;flex-direction:column}
+ #format-edit-preview{min-height:0;flex:1;margin-inline:auto}
+ #format-edit-preview.mobile-width{max-width:390px}
+ .format-edit-tools{display:flex;align-items:center;gap:6px;padding-bottom:8px}
+ .format-edit-tools label{margin-inline-start:auto;cursor:pointer}
+ .format-edit-tools button:disabled{opacity:.5}
+ #format-image-manager-list{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;padding:8px 0;border-top:1px solid var(--border);max-height:28dvh;overflow:auto}
+ #format-image-manager-list strong,#format-image-manager-list .component-text-fields{flex-basis:100%}
+ #format-image-manager-list strong{display:flex;align-items:center;justify-content:space-between}
+ #format-image-manager-list label{margin:0}
+ #format-image-manager-list details{margin-inline-start:auto}
+ #format-image-manager-list summary{cursor:pointer;padding:6px;font-size:14px}
+ #format-image-manager-list details button{margin:3px}
+ #format-image-manager-view > div:last-child{border-top:1px solid var(--border);padding-top:8px;margin-top:0!important}
  </style>
 <link rel="stylesheet" href="/css/ui-modern.css?v=20261022-workbench-link" id="ui-modern-styles">
 <link rel="stylesheet" href="css/studio-format-picker.css?v=20261111-filters">
@@ -810,7 +825,12 @@
  <div id="image-result" class="image-result" style="display:none;"><img id="generated-image" src="" alt="AI生成的图片" /><div class="image-actions"><button class="btn btn-sm btn-primary" onclick="uploadGeneratedImageToMaterials('image',this)">上传到素材库</button><button class="btn btn-sm btn-ghost" onclick="favoriteLatestCreation('image')">收藏</button><button class="btn btn-sm btn-ghost" onclick="copyImageUrl()">复制链接</button><button class="btn btn-sm btn-ghost" onclick="downloadImage()">下载</button></div></div>
 </section>
 
-<div id="format-material-modal" class="format-material-modal" onclick="if(event.target===this)closeFormatMaterialPicker()"><div class="format-material-dialog"><div class="format-material-dialog-head"><div><h3 id="format-material-title">编辑图文</h3><small style="color:var(--text-muted)">点文字直接修改，点图片更换或删除。段落后可插图，完成后点击「更新排版」。</small></div><button type="button" class="btn btn-sm btn-ghost" onclick="closeFormatMaterialPicker()">关闭</button></div><div id="format-image-manager-view"><iframe id="format-edit-preview" title="在文章预览中编辑文字与图片" sandbox="allow-same-origin" style="display:block;width:100%;height:min(60vh,660px);border:1px solid var(--border);background:white;border-radius:8px"></iframe><div id="format-image-manager-list" aria-live="polite" style="margin-top:10px"></div><div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px"><button type="button" class="btn btn-sm btn-ghost" onclick="closeFormatMaterialPicker()">取消</button><button type="button" class="btn btn-sm btn-primary" onclick="applyFormatImageManagement()">更新排版</button></div></div><div id="format-material-library-view" class="hidden"><button type="button" class="btn btn-sm btn-ghost" onclick="backToFormatImageManager()" style="margin-bottom:12px">← 返回编辑图文</button><div id="format-material-list" class="material-grid"></div><div id="format-material-load-more-wrap" style="display:none;text-align:center;margin-top:12px"><button id="format-material-load-more-btn" type="button" class="btn btn-sm btn-ghost" onclick="loadMoreFormatMaterials()">加载更多</button><div id="format-material-page-info" style="margin-top:6px;color:var(--text-muted);font-size:12px"></div></div></div></div></div>
+<div id="format-material-modal" class="format-material-modal" onclick="if(event.target===this)closeFormatMaterialPicker()"><div class="format-material-dialog"><div class="format-material-dialog-head"><div><h3 id="format-material-title">编辑图文</h3><small style="color:var(--text-muted)">点文字编辑段落，点图片换图。用段末的「＋」插入图片或组件。</small></div><button type="button" class="btn btn-sm btn-ghost" onclick="closeFormatMaterialPicker()">关闭</button></div><div id="format-image-manager-view">
+ <div class="format-edit-tools" aria-label="预览工具">
+  <button type="button" class="btn btn-sm btn-ghost" id="format-undo" onclick="stepEditorHistory(false)">撤销</button>
+  <button type="button" class="btn btn-sm btn-ghost" id="format-redo" onclick="stepEditorHistory(true)">重做</button>
+  <label><input type="checkbox" onchange="document.getElementById('format-edit-preview').classList.toggle('mobile-width',this.checked)"> 手机宽度</label>
+ </div><iframe id="format-edit-preview" title="在文章预览中编辑文字与图片" sandbox="allow-same-origin" style="display:block;width:100%;height:min(60vh,660px);border:1px solid var(--border);background:white;border-radius:8px"></iframe><div id="format-image-manager-list" aria-live="polite" style="margin-top:10px"></div><div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px"><button type="button" class="btn btn-sm btn-ghost" onclick="closeFormatMaterialPicker()">取消</button><button type="button" class="btn btn-sm btn-primary" onclick="applyFormatImageManagement()">更新排版</button></div></div><div id="format-material-library-view" class="hidden"><button type="button" class="btn btn-sm btn-ghost" onclick="backToFormatImageManager()" style="margin-bottom:12px">← 返回编辑图文</button><div id="format-material-list" class="material-grid"></div><div id="format-material-load-more-wrap" style="display:none;text-align:center;margin-top:12px"><button id="format-material-load-more-btn" type="button" class="btn btn-sm btn-ghost" onclick="loadMoreFormatMaterials()">加载更多</button><div id="format-material-page-info" style="margin-top:6px;color:var(--text-muted);font-size:12px"></div></div></div></div></div>
 
 <section id="creations-panel" class="panel">
  <div class="panel-header"><div class="title-group"><h2>创作记录</h2><span class="en-sub">Saved · Works</span></div><p>这里只显示你主动收藏的结果</p></div>
@@ -949,7 +969,7 @@ navItems.forEach(item=>{item.addEventListener('click',function(){const tab=this.
 <script src="/js/payments.js?v=20261110-orders"></script>
 <script src="js/studio-html-templates.js?v=20261112-empty-text"></script>
 <script src="js/studio-format-picker.js?v=20261112-roles"></script>
-<script src="js/app.js?v=20261112-image-overlay"></script>
+<script src="js/app.js?v=20261112-editor-parts"></script>
 <script>
 document.addEventListener('DOMContentLoaded', () => {
  if (location.hash === '#settings') document.querySelector('.nav-item[data-tab="settings"]')?.click();

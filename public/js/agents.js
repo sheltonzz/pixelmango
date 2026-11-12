@@ -378,7 +378,7 @@
   window.createAgentSkills({api,esc,navigate:name=>{if(name==='new-xhs'){setView('xhs');document.querySelector('[data-xhs-new]').click();document.querySelector('#xhs-create textarea').focus();}else if(name==='new-wechat'){newTask();$('brief').focus();}else setView(name);}});
   accountUI=window.createAgentAccount({api,esc,onBalance:balance=>{$('credits').textContent=balance;if(config)config.credits=balance;},onRegistered:initialize,canLogout:canLeaveView});
   workspaceUI=window.createKnowledgeChat({api,esc,avatar,experts:[...experts,...window.xhsExperts],onTask:loadTask,onBalance:balance=>{$('credits').textContent=balance;if(config)config.credits=balance;},isAuthenticated:()=>Boolean(user&&!user.isGuest)});
-  xhsUI=window.createXhsUI({api,esc,avatar,setView,toast,onBalance:async()=>{if(user)await refreshConfig();}});
+  xhsUI=window.createXhsUI({isSignedIn:()=>Boolean(user),api,esc,avatar,setView,toast,onBalance:async()=>{if(user)await refreshConfig();}});
 
   function mountConversation(heading, examples, input, expert, questions) {
     const greeting = document.createElement('div');

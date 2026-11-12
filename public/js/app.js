@@ -2601,31 +2601,63 @@ function formatParagraphAnchors(root) {
  );
 }
 let formatImageLabel = '';
-let formatRemovalHistory=[];
+let formatPast=[],formatFuture=[],formatSnapshot={},typingGroup='';
+function recordEditorChange(group=''){
+ const draft=pendingFormatArticleImages;
+ if(Object.keys(draft).length===Object.keys(formatSnapshot).length && Object.keys(draft).every(k=>draft[k]===formatSnapshot[k]))return;
+ if(!group || typingGroup!==group){formatPast.push(formatSnapshot);if(formatPast.length>60)formatPast.shift();}
+ typingGroup=group;formatFuture=[];formatSnapshot={...draft};updateEditorHistory();
+}
+function updateEditorHistory(){
+ document.getElementById('format-undo').disabled=!formatPast.length;
+ document.getElementById('format-redo').disabled=!formatFuture.length;
+}
+function stepEditorHistory(redo){
+ const from=redo?formatFuture:formatPast,to=redo?formatPast:formatFuture;
+ if(!from.length)return;
+ to.push(formatSnapshot);formatSnapshot=from.pop();pendingFormatArticleImages={...formatSnapshot};
+ typingGroup='';formatMaterialTarget='';updateEditorHistory();renderFormatImageManager();
+}
 function removeFormatPart(position,mode){
- formatRemovalHistory.push({...pendingFormatArticleImages});
  pendingFormatArticleImages[position]={removed:mode};
  formatMaterialTarget='';
  renderFormatImageManager();
 }
-function undoFormatRemoval(){
- const previous=formatRemovalHistory.pop();
- if(previous){
-  const keys=Object.keys(pendingFormatArticleImages).filter(key=>pendingFormatArticleImages[key]?.removed && pendingFormatArticleImages[key]!==previous[key]);
-  for(const key of keys){
-   if(previous[key])pendingFormatArticleImages[key]=previous[key];
-   else delete pendingFormatArticleImages[key];
-  }
-  formatMaterialTarget='';
-  renderFormatImageManager();
- }
-}
 function renderFormatImageActions() {
  const bar=document.getElementById('format-image-manager-list');
  bar.replaceChildren();
- if(formatRemovalHistory.length)action('撤销删除',undoFormatRemoval);
  const component=formatMaterialTarget.startsWith('component:')?formatMaterialTarget.slice(10):'';
  const paddingKey=component?'inset:'+component:'inset:article';
+ const position=formatMaterialTarget;
+ const paragraph=position.startsWith('block:');
+ function alignment(scope){
+  const label=document.createElement('label'),select=document.createElement('select');
+  label.textContent='文字对齐 ';
+  for(const [value,name] of [['','跟随版式'],['left','左对齐'],['center','居中'],['right','右对齐']])select.add(new Option(name,value));
+  select.value=pendingFormatArticleImages['align:'+scope]||'';
+  select.onchange=()=>{
+   if(select.value)pendingFormatArticleImages['align:'+scope]=select.value;
+   else delete pendingFormatArticleImages['align:'+scope];
+   renderFormatImageManager();
+  };
+  label.append(select);bar.append(label);
+ }
+ function insertMenu(after){
+  const label=document.createElement('label'),select=document.createElement('select');
+  label.textContent=after==='end'?'文末插入':'段后插入';
+  select.add(new Option('选择组件',''));
+  select.dataset.insertMenu='';
+  for(const [type,name] of Object.entries(formatInsertTypes))select.add(new Option(name,type));
+  select.onchange=()=>{
+   const id='insert-'+Array.from(crypto.getRandomValues(new Uint32Array(2)),n=>n.toString(36)).join('-');
+   pendingFormatArticleImages['insertions']=[...(pendingFormatArticleImages.insertions||[]),{id,type:select.value,after}];
+   formatMaterialTarget='component:'+id;formatImageLabel=formatInsertTypes[select.value];
+   renderFormatImageManager();
+   const frame=document.getElementById('format-edit-preview');
+   frame.addEventListener('load',()=>frame.contentDocument.querySelector('[data-format-component="'+id+'"]')?.scrollIntoView({block:'center'}),{once:true});
+  };
+  label.append(select);bar.append(label);
+ }
  function spacing(){
   const label=document.createElement('label'),select=document.createElement('select');
   label.textContent=component?'组件文字左右留白 ':'全文文字左右留白 ';
@@ -2640,17 +2672,40 @@ function renderFormatImageActions() {
   };
   label.append(select);bar.append(label);
  }
- if(!formatMaterialTarget)spacing();
- if(!formatMaterialTarget)return;
+ if(!position){spacing();alignment('article');insertMenu('end');return;}
  const title=document.createElement('strong');
  title.textContent=formatImageLabel;
  bar.append(title);
- function action(label, handler) {
+ const reset=document.createElement('button');
+ reset.type='button';reset.className='btn btn-sm btn-ghost';reset.textContent='全文设置';
+ reset.onclick=()=>{formatMaterialTarget='';document.getElementById('format-edit-preview').contentDocument?.querySelector('[data-active]')?.removeAttribute('data-active');renderFormatImageActions();};
+ title.append(reset);
+ function action(label, handler, parent=bar) {
   const button=document.createElement('button');
   button.type='button';button.className='btn btn-sm btn-ghost';button.textContent=label;
-  button.style.margin='3px';button.onclick=handler;bar.append(button);
+  button.onclick=handler;parent.append(button);
  }
- const position=formatMaterialTarget;
+ if(paragraph || position.startsWith('part:')){
+  const doc=document.getElementById('format-edit-preview').contentDocument;
+  const block=paragraph?doc.querySelector('[data-block-id="'+CSS.escape(position)+'"]'):doc.querySelector('[data-format-part="'+CSS.escape(position)+'"]');
+  const card=block?.closest('[data-format-component]');
+  if(paragraph){
+   alignment(position);insertMenu(position);
+   action('删除当前段落',()=>removeFormatPart(block?.dataset.formatPart||position,'all'));
+  }else action('删除选中元素',()=>removeFormatPart(position,'all'));
+  const parent=block?.parentElement?.closest('[data-format-part]');
+  if(parent && (!card || card.contains(parent))){
+   action(paragraph?'选择局部组件':'扩大选区',()=>{
+    formatMaterialTarget=parent.dataset.formatPart;formatImageLabel='局部组件';
+    markFormatSelection(doc);renderFormatImageActions();
+   });
+  }
+  if(card)action('选择整个卡片',()=>{
+   formatMaterialTarget='component:'+card.dataset.formatComponent;formatImageLabel=card.dataset.componentLabel;
+   markFormatSelection(doc);renderFormatImageActions();
+  });
+  return;
+ }
  if(position.startsWith('component:')){
   const frame=document.getElementById('format-edit-preview');
   action('编辑文字',()=>{
@@ -2667,6 +2722,7 @@ function renderFormatImageActions() {
     field.value=span.textContent;
     field.oninput=()=>{
      pendingFormatArticleImages[span.dataset.editText]={text:field.value};
+     recordEditorChange(span.dataset.editText);
      span.textContent=field.value;
      span.style.whiteSpace='pre-line';
     };
@@ -2675,8 +2731,21 @@ function renderFormatImageActions() {
    bar.append(fields);fields.querySelector('textarea')?.focus();
   });
   spacing();
-  action('移除组件，保留文字',()=>removeFormatPart(position,'plain'));
-  action('删除整个组件',()=>removeFormatPart(position,'all'));
+  alignment(position);
+  const more=document.createElement('details'),summary=document.createElement('summary');
+  summary.textContent='更多操作';more.append(summary);bar.append(more);
+  action('复制到下方',()=>{
+   const clean=document.createElement('div');
+   clean.innerHTML=applyFormatArticleImages(currentFormatBaseHtml||currentFormatHtml,pendingFormatArticleImages);
+   const parts=[...clean.querySelectorAll('[data-format-component]')].filter(el=>el.dataset.formatComponent===component && el.parentElement.closest('[data-format-component]')?.dataset.formatComponent!==component);
+   if(!parts.length)return;
+   const id='copy-'+crypto.getRandomValues(new Uint32Array(2)).join('-');
+   pendingFormatArticleImages.copies=[...(pendingFormatArticleImages.copies||[]),{id,source:component,html:parts.map(el=>el.outerHTML).join('')}];
+   formatMaterialTarget='component:'+id;renderFormatImageManager();
+   frame.addEventListener('load',()=>frame.contentDocument.querySelector('[data-format-component="'+id+'"]')?.scrollIntoView({block:'nearest'}),{once:true});
+  },more);
+  action('移除样式，保留文字',()=>removeFormatPart(position,'plain'),more);
+  action('删除整个组件',()=>removeFormatPart(position,'all'),more);
   return;
  }
  const preview=document.getElementById('format-edit-preview')?.contentDocument;
@@ -2689,9 +2758,10 @@ function renderFormatImageActions() {
   field.oninput=()=>{
    if(field.value.trim())pendingFormatArticleImages[key]={text:field.value};
    else delete pendingFormatArticleImages[key];
-   setFormatImageOverlay(asset,field.value);
+   recordEditorChange(key);
+   setFormatImageOverlay(asset,field.value,pendingFormatArticleImages['align:overlay:'+position]);
   };
-  bar.append(field);field.focus();
+  bar.append(field);alignment('overlay:'+position);field.focus();
  });
  if(/^template-(image|bg)-/.test(position))action('删除图片',()=>removeFormatPart(position,'all'));
  action('从素材库选择',()=>openFormatMaterialPicker(position));
@@ -2704,7 +2774,14 @@ function renderFormatImageActions() {
   }
  }
 }
+function markFormatSelection(doc){
+ doc.querySelectorAll('[data-active]').forEach(el=>el.removeAttribute('data-active'));
+ for(const el of doc.querySelectorAll('[data-edit-position],[data-block-id],[data-format-part]')){
+  if([el.dataset.editPosition,el.dataset.blockId,el.dataset.formatPart].includes(formatMaterialTarget))el.setAttribute('data-active','');
+ }
+}
 function renderFormatImageManager() {
+ recordEditorChange();
  const frame=document.getElementById('format-edit-preview');
  const scroll=frame.contentDocument?.scrollingElement?.scrollTop||0;
  const html=applyFormatArticleImages(currentFormatBaseHtml||currentFormatHtml,pendingFormatArticleImages,true);
@@ -2712,32 +2789,65 @@ function renderFormatImageManager() {
  frame.onload=()=>{
   const doc=frame.contentDocument;
   if(!doc)return;
+  renderFormatImageActions();
   doc.scrollingElement.scrollTop=scroll;
+  markFormatSelection(doc);
+  doc.addEventListener('focusout',()=>{typingGroup='';});
+  const plus=doc.createElement('button');
+  plus.type='button';plus.textContent='＋';plus.hidden=true;
+  plus.style.cssText='position:fixed;z-index:10;width:28px;height:28px;border:1px solid #ad790e;border-radius:50%;color:#654500;background:#fff8df;cursor:pointer';
+  plus.setAttribute('aria-label','在此段后插入');doc.body.append(plus);
+  let hovered;
+  function place(block){
+   hovered=block;
+   if(!block){plus.hidden=true;return;}
+   const rect=block.getBoundingClientRect();
+   plus.hidden=rect.bottom<0 || rect.bottom>doc.documentElement.clientHeight+12;
+   plus.style.top=Math.max(0,rect.bottom-14)+'px';
+   plus.style.left=Math.max(0,Math.min(doc.documentElement.clientWidth-30,rect.right-24))+'px';
+  }
+  doc.addEventListener('pointerover',e=>{if(e.target!==plus)place(e.target.closest('[data-block-id]'));});
+  doc.addEventListener('scroll',()=>place(hovered),{passive:true});
+  plus.onclick=()=>{
+   if(!hovered)return;
+   formatMaterialTarget=hovered.dataset.blockId;formatImageLabel='当前段落';
+   markFormatSelection(doc);renderFormatImageActions();
+   const menu=document.querySelector('#format-image-manager-list [data-insert-menu]');
+   menu?.focus();try{menu?.showPicker();}catch{}
+  };
   function select(target) {
    if(!target)return;
    formatMaterialTarget=target.dataset.editPosition;
    formatImageLabel=target.getAttribute('aria-label');
    doc.querySelector('[data-active]')?.removeAttribute('data-active');
-   target.setAttribute('data-active','');
+   markFormatSelection(doc);
    renderFormatImageActions();
    document.querySelector('#format-image-manager-list button')?.focus({preventScroll:true});
   }
   doc.addEventListener('focusin',event=>{
    if(!event.target.matches('[data-edit-text]'))return;
-   formatMaterialTarget='';
-   doc.querySelector('[data-active]')?.removeAttribute('data-active');
+   formatMaterialTarget=event.target.dataset.editBlock||'';
+   formatImageLabel='当前段落';
+   place(event.target.closest('[data-block-id]'));markFormatSelection(doc);
    renderFormatImageActions();
   });
   doc.addEventListener('input',event=>{
    const span=event.target.closest('[data-edit-text]');
    if(span)pendingFormatArticleImages[span.dataset.editText]={text:span.innerText.replace(/\r\n/g,'\n')};
+   if(span)recordEditorChange(span.dataset.editText);
   });
   doc.addEventListener('click',event=>{
-   if(event.target.closest('[data-edit-text]'))return;
-   event.preventDefault();select(event.target.closest('[data-edit-position]'));
+   if(event.target===plus || event.target.closest('[data-edit-text]'))return;
+   event.preventDefault();
+   const target=event.target.closest('[data-edit-position]');
+   const part=event.target.closest('[data-format-part]');
+   if(part && (!target || target.dataset.editPosition.startsWith('component:'))){
+    formatMaterialTarget=part.dataset.formatPart;formatImageLabel='局部组件';
+    markFormatSelection(doc);renderFormatImageActions();
+   }else select(target);
   });
   doc.addEventListener('keydown',event=>{
-   if(['Enter',' '].includes(event.key)&&event.target.matches('img[data-edit-position]')){
+   if(['Enter',' '].includes(event.key)&&event.target.matches('img[data-edit-position],[data-format-component][data-edit-position]')){
     event.preventDefault();select(event.target);
    }
   });
@@ -2746,7 +2856,8 @@ function renderFormatImageManager() {
 }
 function openFormatImageManager() {
  if(!currentFormatHtml){alert('请先完成排版');return;}
- formatRemovalHistory=[];formatMaterialTarget='';formatImageLabel='';pendingFormatArticleImages={...formatArticleImages};
+ formatPast=[];formatFuture=[];formatSnapshot={...formatArticleImages};typingGroup='';updateEditorHistory();
+ formatMaterialTarget='';formatImageLabel='';pendingFormatArticleImages={...formatArticleImages};
  document.getElementById('format-material-title').textContent='编辑图文';
  document.getElementById('format-image-manager-view').classList.remove('hidden');
  document.getElementById('format-material-library-view').classList.add('hidden');
@@ -2838,7 +2949,7 @@ function selectFormatMaterial(element) {
  pendingFormatArticleImages[formatMaterialTarget]={id:element.dataset.id,url:element.dataset.url,sourceUrl:element.dataset.sourceUrl||'',name:element.dataset.name||'未命名素材'};
  backToFormatImageManager();
 }
-function setFormatImageOverlay(asset,text){
+function setFormatImageOverlay(asset,text,alignment='center'){
  const photo=asset.tagName==='IMG';
  let host=photo?asset.parentElement:asset;
  if(photo && !host.hasAttribute('data-overlay-wrap')){
@@ -2863,10 +2974,31 @@ function setFormatImageOverlay(asset,text){
   host.append(layer);
  }
  layer.textContent=text;
+ layer.style.textAlign=alignment;
+ layer.style.justifyContent=({left:'flex-start',right:'flex-end'})[alignment]||'center';
 }
+const formatInsertTypes={image:'图片',heading:'小标题',body:'正文',quote:'引用',divider:'分隔线'};
 function applyFormatArticleImages(html, images=formatArticleImages, editing=false) {
  const imageSection=(position,item)=>item?`<section data-article-image="${position}" style="margin:20px 0;text-align:center;"><img src="${escapeHtml(item.sourceUrl||item.url)}" data-preview-src="${escapeHtml(item.url)}" data-media-id="${escapeHtml(item.id)}" alt="${escapeHtml(item.name||'文章配图')}" style="display:block;width:100%;max-width:100%;height:auto;margin:0 auto;" /></section>`:'';
  const root=document.createElement('div');root.innerHTML=html;
+ // Index copies after original content; moving them later preserves saved edit keys.
+ const copies=[];
+ for(const copy of images.copies||[]){
+  const fragment=document.createElement('template');fragment.innerHTML=copy.html;
+  const parts=[...fragment.content.children];
+  for(const part of parts){
+   for(const el of [part,...part.querySelectorAll('[data-format-component]')])el.dataset.formatComponent=copy.id;
+   for(const el of [part,...part.querySelectorAll('[data-image-slot],[data-article-image]')]){
+    el.removeAttribute('data-image-slot');el.removeAttribute('data-article-image');
+   }
+   root.append(part);
+  }
+  copies.push({source:copy.source,parts});
+ }
+ // Index before inserting editor controls or applying deletions; saved targets
+ // remain the same in preview, export, and when several siblings are removed.
+ const parts=[...root.querySelectorAll('section,div,p,h1,h2,h3,h4,h5,h6,blockquote,figure,figcaption,li,hr')];
+ if(editing)parts.forEach((el,index)=>{el.dataset.formatPart='part:'+index;});
  const anchors=formatParagraphAnchors(root);
  // Older imported layouts may contain an empty title span beside an illustration.
  const emptyFields=[...root.querySelectorAll('[data-format-component] p:empty,[data-format-component] p span:empty,[data-format-empty]')];
@@ -2876,8 +3008,15 @@ function applyFormatArticleImages(html, images=formatArticleImages, editing=fals
   const node=textWalker.currentNode;
   if(node.textContent.trim() && !node.parentElement.closest('svg,style,script,button,textarea,[data-image-slot]:not(img)'))runs.push(node);
  }
+ const blockIds=new Map(),blocksById=new Map();
  function prepareText(node,key){
   const component=node.parentElement.closest('[data-format-component]')?.dataset.formatComponent;
+  const block=node.parentElement.closest('p,h1,h2,h3,h4,h5,h6,li,blockquote,figcaption,td,th,section,div');
+  const blockId=blockIds.get(block)||'block:'+key;
+  if(editing && block && block!==root)block.dataset.blockId=blockId;
+  blockIds.set(block,blockId);blocksById.set(blockId,block);
+  const align=images['align:'+blockId]||images['align:component:'+component]||images['align:article'];
+  if(block && block!==root && ['left','center','right'].includes(align))block.style.textAlign=align;
   const inset=images['inset:'+component]??images['inset:article'];
   if(Number.isInteger(inset)&&inset>=0&&inset<=32){
    const paragraph=node.parentElement.closest('p,h1,h2,h3,h4,h5,h6,li,blockquote,figcaption,td,th,section,div');
@@ -2893,6 +3032,7 @@ function applyFormatArticleImages(html, images=formatArticleImages, editing=fals
   if(changed)span.style.whiteSpace='pre-line';
   if(editing){
    span.dataset.editText=key;
+   span.dataset.editBlock=blockId;
    span.contentEditable='plaintext-only';
    span.tabIndex=0;span.setAttribute('role','textbox');
    span.setAttribute('aria-label','编辑文章文字');
@@ -2944,7 +3084,7 @@ function applyFormatArticleImages(html, images=formatArticleImages, editing=fals
    button.style.cssText='position:absolute;right:0;top:0;margin:0;';
    element.prepend(button);
   }
-  if(images['overlay:'+key]?.text)setFormatImageOverlay(element,images['overlay:'+key].text);
+  if(images['overlay:'+key]?.text)setFormatImageOverlay(element,images['overlay:'+key].text,images['align:overlay:'+key]);
  });
  const nativeImages=[...root.querySelectorAll('img')];
  nativeImages.forEach((img,index)=>{
@@ -2956,7 +3096,7 @@ function applyFormatArticleImages(html, images=formatArticleImages, editing=fals
    img.alt=item.name||'文章配图';img.removeAttribute('srcset');img.removeAttribute('data-src');
   }
   if(editing){img.dataset.overlayTarget=key;editableImage(img,key,img.dataset.imageLabel||'更换图片 '+(index+1));}
-  if(images['overlay:'+key]?.text)setFormatImageOverlay(img,images['overlay:'+key].text);
+  if(images['overlay:'+key]?.text)setFormatImageOverlay(img,images['overlay:'+key].text,images['align:overlay:'+key]);
  });
  root.querySelectorAll('[data-image-slot]:not(img)').forEach(element=>{
   const key=element.dataset.imageSlot;
@@ -2966,10 +3106,38 @@ function applyFormatArticleImages(html, images=formatArticleImages, editing=fals
  anchors.forEach((element,index)=>{
   const key='paragraph-'+(index+1);
   if(images[key])element.insertAdjacentHTML('afterend',imageSection(key,images[key]));
-  else if(editing && (element.textContent.trim().length>1 || !element.closest('[style*="grid-column-start"]')))element.after(control(key,'＋ 插图'));
  });
+ const insertionTails=new Map();
+ for(const {id,type,after} of images.insertions||[]){
+  if(!Object.hasOwn(formatInsertTypes,type))continue;
+  const section=document.createElement('section');
+  section.dataset.formatComponent=id;section.dataset.componentLabel=formatInsertTypes[type];
+  const content=document.createElement({image:'section',heading:'h3',body:'p',quote:'blockquote',divider:'hr'}[type]);
+  section.append(content);
+  section.style.margin='16px 0';
+  if(type==='quote')content.style.cssText='margin:0;padding:8px 16px;border-left:3px solid currentColor';
+  const anchor=insertionTails.get(after)||blocksById.get(after);
+  if(anchor && anchor!==root && root.contains(anchor))anchor.after(section);
+  else root.append(section);
+  insertionTails.set(after,section);
+  if(type==='image'){
+   if(images[id])content.innerHTML=imageSection(id,images[id]);
+   else if(editing)content.append(control(id,'选择图片'));
+   else section.remove();
+  }else if(type!=='divider'){
+   const node=document.createTextNode(formatInsertTypes[type]);
+   content.append(node);prepareText(node,'insert-text:'+id);
+  }
+ }
  // Apply structural edits last so image and paragraph indices remain stable.
- const componentControls=new Set();
+ for(const {source,parts} of copies){
+  const originals=[...root.querySelectorAll('[data-format-component]')].filter(el=>el.dataset.formatComponent===source && el.parentElement.closest('[data-format-component]')?.dataset.formatComponent!==source);
+  if(originals.length)originals.at(-1).after(...parts);
+ }
+ parts.forEach((el,index)=>{if(images['part:'+index]?.removed)el.remove();});
+ for(const [key,block] of blocksById){
+  if(block!==root && images[key]?.removed)block?.remove();
+ }
  root.querySelectorAll('[data-format-component]').forEach(element=>{
   const key='component:'+element.dataset.formatComponent;
   const mode=images[key]?.removed;
@@ -2995,11 +3163,9 @@ function applyFormatArticleImages(html, images=formatArticleImages, editing=fals
    flush();element.replaceWith(block);return;
   }
   if(editing){
-   element.dataset.editPosition=key;
-   element.setAttribute('aria-label',element.dataset.componentLabel);
-   if(!componentControls.has(key)){
-    element.before(control(key,'编辑组件 · '+element.dataset.componentLabel));
-    componentControls.add(key);
+   if(!element.dataset.editPosition){
+    element.dataset.editPosition=key; element.tabIndex=0;
+    element.setAttribute('aria-label',element.dataset.componentLabel);
    }
   }
  });
@@ -3008,7 +3174,7 @@ function applyFormatArticleImages(html, images=formatArticleImages, editing=fals
  root.querySelectorAll('[data-article-image] img').forEach(img=>{
   const key=img.closest('[data-article-image]').dataset.articleImage;
   if(editing)img.dataset.overlayTarget=key;
-  if(images['overlay:'+key]?.text)setFormatImageOverlay(img,images['overlay:'+key].text);
+  if(images['overlay:'+key]?.text)setFormatImageOverlay(img,images['overlay:'+key].text,images['align:overlay:'+key]);
  });
  if(editing){
   if(!images.opening)root.prepend(control('opening','＋ 开头图片'));

@@ -5,7 +5,7 @@ window.xhsExperts=[
 {id:'xhs_publisher',name:'审核发布专员',mark:'P',en:'审核与发布',description:'检查定位、事实依据与图文结构，确认交付完整后协助发布。',output:'审核意见 · 发布结果'},
 {id:'xhs_analyst',name:'数据分析师',mark:'A',en:'复盘与验证',description:'根据用户提供的真实数据复盘，区分事实、分析与待验证假设。',output:'数据报告 · 下一轮建议'}
 ].map(e=>({...e,color:'mint',team:'xiaohongshu'}));
-window.createXhsUI=({api:requestApi,esc,avatar,setView,toast,onBalance})=>{
+window.createXhsUI=({api:requestApi,esc,avatar,setView,toast,onBalance,isSignedIn})=>{
  const $=id=>document.getElementById(id);let profiles=[],profile=null,task=null,timer,busy=false,current='',dirty=false,planBaseline='',selectedPage=0,deliveryTab='text',publishState=null,networkExpanded=false;let restoreLatest=true;const exportUrls=[];const profileDrafts=new Map();
  let taskEpoch=0,displayedTaskId=null;
  const staleTask=()=>Object.assign(new Error('任务已切换'),{staleTask:true});
@@ -433,7 +433,7 @@ window.createXhsUI=({api:requestApi,esc,avatar,setView,toast,onBalance})=>{
  document.addEventListener('change',e=>{if(e.target.id==='xhs-data-file')guard(async()=>{const f=e.target.files[0];if(!f)return;if(f.size>200000)throw new Error('请使用200KB以内的CSV或TXT');const data=await f.text();if(data.length>40000)throw new Error('数据超过4万字，请精简后上传');$('xhs-report').elements.data.value=data;});});
  document.addEventListener('click',e=>{if(e.target.closest('[data-ip-create]')){resetTaskState();task=null;setView('xhs');$('xhs-profile-select').value=profile.id;}});
  document.addEventListener('click',e=>{const b=e.target.closest('[data-ip-doc-tab]');if(!b)return;const f=b.closest('#xhs-card');if(!f)return;const preview=f.querySelector('[data-ip-doc-preview]'),source=f.querySelector('[data-ip-doc-source]');const show=b.dataset.ipDocTab==='source';preview.hidden=show;source.hidden=!show;f.querySelectorAll('[data-ip-doc-tab]').forEach(x=>x.classList.toggle('active',x===b));});
- $('xhs-create').onsubmit=e=>{e.preventDefault();guard(async()=>{const f=e.target;task=await api('/xhs/tasks',{creationMode:'auto',profileId:$('xhs-profile-select').value||undefined,brief:f.elements.brief.value,photos:attachedPhotos.length?attachedPhotos.map(p=>({data:p.data})):undefined,budget:Number(f.elements.budget.value),confirmed:true,useHot:f.elements.useHot.checked});attachedPhotos=[];showAttachedPhotos();renderTask();poll();});};
+ $('xhs-create').onsubmit=e=>{e.preventDefault();if(!isSignedIn()){$('auth-dialog').showModal();return;}guard(async()=>{const f=e.target;task=await api('/xhs/tasks',{creationMode:'auto',profileId:$('xhs-profile-select').value||undefined,brief:f.elements.brief.value,photos:attachedPhotos.length?attachedPhotos.map(p=>({data:p.data})):undefined,budget:Number(f.elements.budget.value),confirmed:true,useHot:f.elements.useHot.checked});attachedPhotos=[];showAttachedPhotos();renderTask();poll();});};
  $('xhs-delivery').addEventListener('submit',e=>{if(e.target.id!=='xhs-plan')return;e.preventDefault();guard(async()=>{await savePlan();await renderTask();});});
  xhs.addEventListener('click',e=>{const b=e.target.closest('[data-xhs-reflow],[data-xhs-generate-all],[data-xhs-image],[data-xhs-resume],[data-xhs-copy],[data-xhs-all],[data-xhs-publish]');if(!b)return;guard(async()=>{
   if(b.dataset.xhsReflow!==undefined){if(dirty)await savePlan();await autoReflow(Number(b.dataset.xhsReflow));return;}
@@ -459,7 +459,13 @@ window.createXhsUI=({api:requestApi,esc,avatar,setView,toast,onBalance})=>{
  catch(error){if(ticket!==historyTicket)return;list.innerHTML='<div class="empty-history" role="status">'+esc(error.status===401?'登录后查看小红书任务记录':error.message||'小红书任务加载失败')+' <button type="button" class="text-button" data-xhs-history-retry>重新加载</button></div>';}
  }
  document.addEventListener('click',event=>{if(event.target.closest('[data-xhs-history-retry]'))void refreshHistory(historyTrash);});
- return {canLeave(){if(!dirty)return true;if(!confirm('有未保存的图文修改，确定离开？'))return false;dirty=false;return true;},invalidate(){restoreLatest=true;resetTaskState();task=null;profile=null;profiles=[];dirty=false;setupComposer();},newTask(){restoreLatest=false;resetTaskState();task=null;dirty=false;attachedPhotos=[];showAttachedPhotos();setupComposer();},async open(view,trash=false,openConversation=false){current=view;if(view==='history'){await refreshHistory(trash);return;}if(view==='xhs'){void refreshConnection();if(!task&&restoreLatest){const epoch=taskEpoch;await restoreRecentTask();if(epoch!==taskEpoch||current!==view)return;}}await guard(async()=>{await refresh();if(view==='ips'){
+ return {canLeave(){if(!dirty)return true;if(!confirm('有未保存的图文修改，确定离开？'))return false;dirty=false;return true;},invalidate(){restoreLatest=true;resetTaskState();task=null;profile=null;profiles=[];dirty=false;setupComposer();},newTask(){restoreLatest=false;resetTaskState();task=null;dirty=false;attachedPhotos=[];showAttachedPhotos();setupComposer();},async open(view,trash=false,openConversation=false){current=view;if(view==='history'){await refreshHistory(trash);return;}if(view==='xhs'&&!isSignedIn()){
+   setRestoring(false);
+   $('xhs-profile-select').innerHTML='<option value="">暂无</option>';
+   connectionState('登录后可连接小红书账号');
+   setupComposer();
+   return;
+ }if(view==='xhs'){void refreshConnection();if(!task&&restoreLatest){const epoch=taskEpoch;await restoreRecentTask();if(epoch!==taskEpoch||current!==view)return;}}await guard(async()=>{await refresh();if(view==='ips'){
     if(openConversation){
       const selectedId=$('xhs-profile-select').value;
       const target=profiles.find(p=>p.id===selectedId)||profiles.find(p=>p.id===profile?.id)||profiles.find(p=>!p.card)||profiles[0];

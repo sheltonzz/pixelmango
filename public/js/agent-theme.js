@@ -28,7 +28,15 @@
     control.setAttribute('role','radiogroup');
     control.setAttribute('aria-label','外观主题');
     control.innerHTML = '<button type="button" role="radio" data-theme-choice="light">浅色</button><button type="button" role="radio" data-theme-choice="dark">深色</button><button type="button" role="radio" data-theme-choice="system">自动</button>';
-    document.querySelector('.topbar-right').prepend(control);
+    const narrow = window.matchMedia('(max-width:700px)');
+    const settings = document.getElementById('mobile-theme-settings');
+    function placeControl() {
+      settings.hidden = !narrow.matches;
+      if (narrow.matches) settings.append(control);
+      else document.querySelector('.topbar-right').prepend(control);
+    }
+    placeControl();
+    narrow.addEventListener('change', placeControl);
     control.addEventListener('click', event => {
       const button = event.target.closest('[data-theme-choice]');
       if (!button) return;

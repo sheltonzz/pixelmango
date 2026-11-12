@@ -77,3 +77,11 @@ body:has(.main-wrapper){background:var(--bg);color:var(--text)}.sidebar:has(.sid
 .sidebar .account+.filing-links{margin-top:12px}
 .workspace-nav-backdrop{display:none}
 @media(max-width:700px){.workspace-nav-backdrop:not([hidden]){display:block;position:fixed;inset:0;z-index:19;border:0;border-radius:0;padding:0;background:rgba(4,8,15,.48);cursor:pointer}.sidebar{max-width:82vw}.sidebar .account{min-height:80px}}
+
+@media (max-width:700px){
+  .topbar{flex-wrap:nowrap;justify-content:space-between;gap:6px;min-height:54px;padding:6px 10px}
+  .topbar .breadcrumb,.topbar .topbar-right{width:auto;min-width:0;flex-wrap:nowrap;gap:4px}
+  .topbar .breadcrumb>span,.topbar .breadcrumb:has(#workspace-platform:not([hidden])) #view-name,.topbar .system-status{display:none}
+  .topbar .topbar-login{max-width:22vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #mobile-theme-settings:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:8px;padding:14px;margin-bottom:12px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+}
