@@ -14,7 +14,7 @@
       if(t.status==='published')return state('已完成','排版发布专员','公众号草稿已创建','可前往公众号后台查看草稿并安排正式发布。','[data-decision-card]','查看交付结果');
       return state(t.status==='paused'?'已暂停':'待开始','总编',t.status==='paused'?'任务已暂停':'准备开始创作','确认预算后，团队继续执行。','#task-controls','继续任务');
     }
-    const choices={awaiting_materials:['待选择','IP 孵化教练','选择已有文案和图片','#xhs-materials'],awaiting_visual_pages:['待确认','配图专家','确认视觉分页建议','#xhs-visual-pages-confirmation'],awaiting_brief:['待确认','IP 孵化教练','确认创作简报','#xhs-brief-confirmation'],awaiting_copy:['待确认','笔记文案师','确认笔记与逐页文案','#xhs-copy-confirmation'],awaiting_input:['待补充','IP 孵化教练','补充创作信息','#xhs-brief-answer'],awaiting_topic:['待确认','笔记文案师','选择创作方向','.xhs-topic-decision'],awaiting_image_text:['待确认','配图专家','选择仅文字、仅图片或文字配图','#xhs-image-text-choice'],awaiting_pagination:['待确认','笔记文案师','确认分页调整','#xhs-pagination'],awaiting_revision:['待修改','审核发布专员','处理审核建议','[data-xhs-review]']};
+    const choices={awaiting_materials:['待选择','IP 孵化教练','选择已有文案和图片','#xhs-materials'],awaiting_visual_pages:['待确认','配图专家','确认视觉分页建议','#xhs-visual-pages-confirmation'],awaiting_brief:['待确认','IP 孵化教练','确认创作简报','#xhs-brief-confirmation'],awaiting_copy:['待确认','笔记文案师','确认笔记与逐页文案','#xhs-copy-confirmation'],awaiting_input:['待补充','IP 孵化教练','补充创作信息','#xhs-brief-answer'],awaiting_topic:['待确认','IP 孵化教练','选择创作方向','.xhs-topic-decision'],awaiting_image_text:['待确认','配图专家','选择仅文字、仅图片或文字配图','#xhs-image-text-choice'],awaiting_pagination:['待确认','笔记文案师','确认分页调整','#xhs-pagination'],awaiting_revision:['待修改','审核发布专员','处理审核建议','[data-xhs-review]']};
     if(choices[t.status]){const [s,o,title,target]=choices[t.status];return state(s,t.creationMode==='photos'&&t.status==='awaiting_input'?'笔记文案师':o,title,'等待你的选择，确认后团队继续下一步。',target,'前往确认');}
     if(t.publishAttempt?.status==='unknown')return state('待核实','审核发布专员','核实小红书发布结果','请先检查是否已发布，避免重复提交。','[data-xhs-review]','查看发布结果');
     if(t.published)return state('已完成','审核发布专员','笔记已发布到小红书','本次创作已完成，可以查看和下载交付内容。','#xhs-delivery','查看成品');
@@ -40,5 +40,14 @@
     const field=target.matches('button,input,textarea,a,select')?target:[...target.querySelectorAll('button:not([disabled]),textarea,input,select,a')].find(el=>el.getClientRects().length);
     if(field)field.focus({preventScroll:true});else{target.tabIndex=-1;target.focus({preventScroll:true});}
   });
-  window.agentTaskStatus={describe,render};
+  function expertState(task, events, name, next){
+    if(!task)return '就绪';
+    if(events.some(e=>e.status==='running'))return '执行中';
+    if(next?.owner===name && ['待确认','待补充','待选题'].includes(next.status))return '等待你的确认';
+    if(next?.owner===name && ['待审核','待修改','待制作','可发布','待核实','发布中'].includes(next.status))return next.status;
+    const last=events.at(-1);
+    if(last?.status==='failed')return '执行失败';
+    return last?.status==='done'?'已交付':'等待中';
+  }
+  window.agentTaskStatus={describe,render,expertState};
 })();

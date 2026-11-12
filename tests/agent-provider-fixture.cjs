@@ -21,6 +21,7 @@ global.fetch = async (url, options={}) => {
     const prompt=body.messages[0].content;
     let result;
     if(prompt==='Reply with OK.')result='OK';
+    else if(prompt.includes('识别文章结构。只返回 JSON 对象'))result={title:1,lead:2,headings:[3,5]};
     else if(prompt.includes('你是技能选择器')){const input=JSON.parse(body.messages[1].content);result={skillIds:input.catalog.slice(0,1).map(s=>s.id)};}
     else if(prompt.includes('自动判断创作路径'))result={route:'direct',guidance:'围绕真实素材，保持IP风格',keyword:'咖啡',needsResearch:false,question:'',sourceNote:null};
     else if(prompt.includes('你正在与用户对话梳理 IP'))result={reply:'我已根据你的经历整理定位卡，请确认。',ready:true,card:Object.fromEntries(['name','persona','evidence','audience','value','tone','directions','format','frequency','goal','differentiation','bio','resources','hypotheses'].map(k=>[k,k==='name'?'测试咖啡 IP':'真实测试资料']))};

@@ -45,8 +45,14 @@ window.createXhsUI=({api:requestApi,esc,avatar,setView,toast,onBalance})=>{
  const footer=document.createElement('div');footer.className='composer-footer xhs-composer-footer';
  ipLabel.className='xhs-ip-choice';budgetLabel.className='budget-label';
  ipLabel.firstChild.textContent='IP（可选） ';budgetLabel.firstChild.textContent='预算 ';budgetLabel.append(document.createTextNode(' 积分'));
- submit.textContent='↑';submit.title='发送给 IP 孵化教练';submit.setAttribute('aria-label',submit.title);footer.append(ipLabel,budgetLabel,submit);composer.append(footer);
- const help=document.createElement('div');help.className='xhs-composer-help';help.append(ipLink);composer.append(help);const hotOption=document.createElement('label');hotOption.className='xhs-hot-option';hotOption.innerHTML='<input type="checkbox" name="useHot" checked>选题策划时参考近期热门';help.prepend(hotOption);
+ submit.innerHTML='<svg class="composer-send-icon" width="22" height="22" aria-hidden="true"><use href="#i-send-up"/></svg>';submit.title='发送给 IP 孵化教练';submit.setAttribute('aria-label',submit.title);footer.append(ipLabel,budgetLabel,submit);composer.append(footer);
+ const hotOption=document.createElement('label');
+ hotOption.className='xhs-hot-option';
+ hotOption.title='选题策划时参考近期热门';
+ hotOption.innerHTML='<input type="checkbox" name="useHot" checked>参考热门';
+ ipLink.textContent='建档 / 编辑 ↗';
+ ipLink.title='建立或完善 IP 档案';
+ budgetLabel.before(ipLink,hotOption);
 
  let attachedPhotos=[];
  const photoUpload=document.createElement('div');photoUpload.className='xhs-photo-attachments';photoUpload.hidden=true;photoUpload.innerHTML='<div data-xhs-photo-files></div><p class="service-help" role="status">笔记文案师将根据图片生成文案，原图用于发布。看图、写作、审核各1积分。</p>';footer.before(photoUpload);
@@ -71,7 +77,8 @@ window.createXhsUI=({api:requestApi,esc,avatar,setView,toast,onBalance})=>{
  $('xhs-connect').onclick=()=>guard(async()=>{const button=$('xhs-connect');button.disabled=true;try{const browser=await browserState();if(browser.connected){connectionState(`浏览器助手已连接 · ${browser.device?.name||'Chrome'}`,true);return;}await openBrowserPairing();}finally{button.disabled=false;}});
   function renderNetwork(){
    const normalize=label=>String(label||'').replace(/^(?:图文设计师|小红书视觉设计师)(?= · |$)/,'配图专家').replace(/^内容数据分析师(?= · |$)/,'数据分析师');
-   const cards=window.xhsExperts.map(expert=>{const own=(task?.events||[]).filter(e=>normalize(e.label).startsWith(expert.name)),latest=own.at(-1),running=own.some(e=>e.status==='running'),state=running?'执行中':latest?.status==='failed'?'执行失败':latest?.status==='done'?'已交付':task?'等待中':'就绪';return '<div class="expert-node '+(running?'is-running':latest?.status==='done'?'is-done':'')+'">'+avatar(expert)+'<span><b>'+esc(expert.name)+'</b>'+window.agentExpertLabels.badge(expert)+'<small>'+state+'</small></span></div>';}).join('');
+   const next=task&&window.agentTaskStatus.describe('xhs',task,{dirty,publishState});
+   const cards=window.xhsExperts.map(expert=>{const own=(task?.events||[]).filter(e=>normalize(e.label).startsWith(expert.name));const state=window.agentTaskStatus.expertState(task,own,expert.name,next);return '<div class="expert-node '+(state==='执行中'?'is-running':state==='已交付'?'is-done':'')+'">'+avatar(expert)+'<span><b>'+esc(expert.name)+'</b>'+window.agentExpertLabels.badge(expert)+'<small class="network-expert-status">'+state+'</small></span></div>';}).join('');
    network.innerHTML='<div class="canvas-top"><button type="button" class="network-fold" aria-expanded="'+!network.classList.contains('network-folded')+'">专家协作网络</button><button type="button" class="text-button" data-xhs-network-toggle aria-expanded="'+networkExpanded+'" aria-controls="xhs-flow-diagram">'+(networkExpanded?'收起流程 ↑':'展开流程 ↗')+'</button></div>'+(networkExpanded?window.renderXhsFlow({task,esc}):'<div class="network-stage"><div class="xhs-network-grid expert-network-grid">'+cards+'</div></div>')+'<div class="canvas-bottom"><span>'+(networkExpanded?'虚线：按需参与 · 高亮：当前步骤 · 确认节点由用户操作':task?(task.events||[]).filter(e=>e.status==='done').length+' 个步骤已完成 · 每一步都有迹可循':'五位专家各司其职，完成从定位、审核到发布与复盘。')+'</span></div>';
   }
  xhs.addEventListener('click',e=>{if(!e.target.closest('[data-xhs-network-toggle]'))return;networkExpanded=!networkExpanded;renderNetwork();});
@@ -370,6 +377,11 @@ window.createXhsUI=({api:requestApi,esc,avatar,setView,toast,onBalance})=>{
   const rendered=window.xhsTemplateRenderer.render(c,{layout:snapshot.design.pages[i].layout||'balanced',page:p,index:i,total:snapshot.note.pages.length,style:form?.elements.templateStyle?.value||snapshot.templateStyle||'notion',productionType:snapshot.productionType,density:form?.elements['density_'+i]?.value||snapshot.design.pages[i].density,placement:form?.elements['placement_'+i]?.value||snapshot.design.pages[i].placement,overlayPosition:form?.elements['overlayPosition_'+i]?.value||snapshot.design.pages[i].textPosition,textColor:form?.elements['textColor_'+i]?.dataset.custom??snapshot.design.pages[i].customTextColor,mode:mode,version:2,preview:true,palette:form?.elements.palette?.value||snapshot.palette||'default',imageTextMode:snapshot.imageTextMode,fontFamily:chosenFamily});if(!rendered.ok){canvas.getContext('2d').drawImage(buffer,0,0);const thumb=document.querySelector('[data-xhs-thumb="'+i+'"]');if(thumb)thumb.getContext('2d').drawImage(canvas,0,0,108,144);if(repair)repair.hidden=snapshot.productionType==='text';canvas.dataset.ready='false';const link=document.querySelector(`[data-xhs-download="${i}"]`);if(link){link.removeAttribute('href');link.setAttribute('aria-disabled','true');}const hint=canvas.closest('.xhs-page').querySelector('[data-xhs-layout-status]');if(hint)hint.textContent='当前设置放不下全部文字，下面是缩小后的预览，暂不能导出。点击“按当前设置重新生成”自动分页，或选择更密集的排版。';else toast('第'+(i+1)+'页内容较多，请自动整理后导出。');continue;}canvas.getContext('2d').drawImage(buffer,0,0);canvas.dataset.ready='true';const hint=canvas.closest('.xhs-page').querySelector('[data-xhs-layout-status]');if(hint)hint.textContent='当前设置可完整显示文字；重新排版免费，不调用生图模型。';const thumb=document.querySelector('[data-xhs-thumb="'+i+'"]');if(thumb)thumb.getContext('2d').drawImage(canvas,0,0,108,144);const link=document.querySelector(`[data-xhs-download="${i}"]`);if(link&&(!['ai','ai-full'].includes(mode)||snapshot.images[i])){canvas.toBlob(blob=>{if(!blob||revision!==paintRevision||!link.isConnected)return;const url=URL.createObjectURL(blob);exportUrls.push(url);link.href=url;link.setAttribute('aria-disabled','false');},'image/png');}}}
 
  function updateRunningActivity(latest){
+  if(Object.keys(latest.images||{}).some(i=>latest.images[i]?.name!==task.images?.[i]?.name)){
+   task.images=latest.images;
+   task.generationPrompts=latest.generationPrompts;
+   void paintAll();
+  }
   const feed=$('xhs-activity').querySelector('.xhs-events');
   if(!feed)return;
   const scrollTop=feed.scrollTop,scrollLeft=feed.scrollLeft,pageTop=window.scrollY,pageLeft=window.scrollX;
@@ -384,6 +396,7 @@ window.createXhsUI=({api:requestApi,esc,avatar,setView,toast,onBalance})=>{
    if(feed.children[position]!==row)feed.insertBefore(row,feed.children[position]||null);
   });
   task.events=latest.events;task.spent=latest.spent;
+  renderNetwork();
   const budget=$('xhs-activity').querySelector('[data-xhs-budget-info]');if(budget)budget.textContent='已使用 '+task.spent+' / '+task.budget+' 积分';
   feed.scrollTop=scrollTop;feed.scrollLeft=scrollLeft;
   if(window.scrollY!==pageTop||window.scrollX!==pageLeft)window.scrollTo({top:pageTop,left:pageLeft,behavior:'instant'});

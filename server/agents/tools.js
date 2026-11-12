@@ -13,11 +13,7 @@ const net = require('net');
 const { catalog, validateStyle, renderLayout, coverPrompt, imageFrame } = require('./styles');
 
 function structuredTextOptions(config, role) {
-  if (!role.startsWith('xhs_')) return {};
-  let hostname;
-  try { hostname = new URL(config.apiUrl).hostname; } catch { return {}; }
-  if (hostname !== 'ark.cn-beijing.volces.com' || !/^deepseek-v4(?:\.1|-1)-flash(?:-|$)/i.test(config.model || '')) return {};
-  return { thinking: { type: 'disabled' } };
+  return role.startsWith('xhs_') ? require('../adapters/text').directOutputOptions(config) : {};
 }
 
 const SYSTEM = {

@@ -8,7 +8,7 @@ const crypto = require('crypto');
 const nodemailer = require('nodemailer');
 const { AsyncLocalStorage } = require('async_hooks');
 const { detectImageProvider, detectImageBillingMode, generateWithImageAdapter } = require('./adapters/image');
-const { detectTextProvider, detectTextBillingMode, requestTextModel } = require('./adapters/text');
+const { detectTextProvider, detectTextBillingMode, requestTextModel, directOutputOptions } = require('./adapters/text');
 const billing = require('./billing');
 const {defaultModelConfig,personalModelForm}=require('./model-defaults');
 
@@ -1126,24 +1126,36 @@ function removeFormatCompletionMarker(value){
  return String(value||'').replace(/<span\b[^>]*data-format-complete\s*=\s*["']?true["']?[^>]*>\s*<\/span>/gi,'');
 }
 
-async function requestFormatCompletion(cfg, messages) {
- const response = await requestTextModel(cfg, { messages, max_tokens: 8192 });
+async function requestFormatCompletion(cfg, messages, retryEmpty = true) {
+ const response = await requestTextModel(cfg, { messages, max_tokens: 8192, ...directOutputOptions(cfg) });
  const responseText = await response.text();
  if (!response.ok) throw new Error(`API错误 (${response.status}): ${responseText.slice(0, 300)}`);
  let result;
  try { result = JSON.parse(responseText); }
  catch { throw new Error('API返回格式错误: ' + responseText.slice(0, 100)); }
  if (result.error) throw new Error(result.error.message || 'API错误');
- const choice = result.choices?.[0];
- if (!choice?.message?.content) throw new Error('API 返回为空');
- return { content: cleanFormatModelHtml(choice.message.content), finishReason: choice.finish_reason || '' };
+ const choice = result?.choices?.[0];
+ const finishReason = choice?.finish_reason || '';
+ const raw = choice?.message?.content;
+ const content = Array.isArray(raw) ? raw.filter(part => part?.type === 'text' && typeof part.text === 'string').map(part => part.text).join('') : raw;
+ if (typeof content === 'string' && content.trim()) return { content: cleanFormatModelHtml(content), finishReason };
+ console.warn('排版模型未返回正文', {model:cfg.model, finishReason, completionTokens:result?.usage?.completion_tokens,
+  reasoningTokens:result?.usage?.completion_tokens_details?.reasoning_tokens, retried:!retryEmpty});
+ if (choice?.message?.refusal || finishReason === 'content_filter') throw new Error('模型拒绝输出排版内容');
+ if (retryEmpty && choice && ['', 'length', 'stop'].includes(finishReason)) return requestFormatCompletion(cfg, messages, false);
+ throw new Error('排版模型未返回正文（结束原因 '+(finishReason || '未提供')+'）');
 }
 
-async function formatContent({text,style,template,theme},options={}) {
+async function formatContent(input,options={}) {
+ const {text,style,template,theme}=input;
  if(!text)throw new Error('请输入需要排版的文本内容');
  const cfg = getTextConfig();
+ if(template==='imported')return require('./format-imported-plan').planImportedFormat(input, messages=>requestFormatCompletion(cfg,messages));
 
  // 从外部文件读取排版样式配置
+ if (template === 'outdoor' && theme === 'xiumiBusinessBlue') {
+  return require('./format-business-blue').formatBusinessBlue(text, messages => requestFormatCompletion(cfg, messages));
+ }
  const stylesFile = path.join(__dirname, '../templates/styles.json');
  let styles = {};
  try {
@@ -1242,6 +1254,30 @@ async function formatContent({text,style,template,theme},options={}) {
 app.post('/api/format', async (req,res)=>{
  try {res.json({success:true,data:await formatContent(req.body)});}
  catch(error){console.error('排版失败:',error);res.json({success:false,error:error.message});}
+});
+
+const formatSamples = new Map();
+app.get('/api/format/sample/:theme', async (req,res)=>{
+ const theme = req.params.theme;
+ try {
+  if (!formatSamples.has(theme)) {
+   const article = {title:'周末，去山里走走',digest:'清晨出发，沿着竹林走到山顶。给周末留出半天，看看山的另一面。',
+    sections:[{heading:'从山脚出发',paragraphs:['沿着石阶向上，过了小桥就能看见第一片茶园。']},
+     {heading:'在山顶停一会儿',paragraphs:['带上一杯热茶','找一块背风的石头坐下，看云从山谷里慢慢升起来。']}]};
+   let html;
+   if (theme === 'xiumiBusinessBlue') {
+    const lines=[article.title,article.digest,...article.sections.flatMap(s=>[s.heading,...s.paragraphs])];
+    html=require('./format-business-blue').renderBusinessBlue(lines,{title:1,lead:2,headings:[3,5],subheadings:[6]}).html;
+   } else {
+    const styles=require('./agents/styles');
+    const style=styles.catalog().layouts.find(item=>item.id.split(':')[1]===theme);
+    if(!style)return res.status(404).json({success:false,error:'模板不存在'});
+    html=styles.renderLayout(article,[],style.id,renderGeneralFormat);
+   }
+   formatSamples.set(theme,html);
+  }
+  res.json({success:true,html:formatSamples.get(theme)});
+ }catch(error){res.status(500).json({success:false,error:'样张加载失败'});}
 });
 
 function loadTrendingSourceConfig() {

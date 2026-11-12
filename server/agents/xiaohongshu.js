@@ -431,7 +431,26 @@ function createXhs({db,tools,billing,publisher,browserPublisher,memoryAdvisor}){
   generateAll(user,id,input){if(publishing.has(id))throw fail('发布期间不能修改图片');const r=owned(user.id,id,'task');if(reviewIssues(r.note,r.creationBrief).length||!r.confirmedPlan||!['ai','ai-full'].includes(r.mode)||!['awaiting_images','done','failed'].includes(r.status))throw fail('请先审核并确认 AI 图文方案');
    const indices=r.note.pages.map((_,i)=>i).filter(i=>!r.images[i]),cost=indices.length*3;
    if(!cost)throw fail('所有页面已生成，可逐页重新生成');if(input.confirmedCost!==cost)throw fail('请确认缺失页面的总积分');if(r.spent+cost>r.budget)throw fail('任务预算不足，请增加预算后再批量生成');
-   return run(user,r,async()=>{for(const index of indices){const prompt=visualStyle.apply(r.design.pages[index].prompt,r.templateStyle||'notion');const image=await paid(user,r,3,`配图专家 · 第${index+1}页生图`,()=>generatePage(user,r,index,prompt));r.images[index]=image;r.design.pages[index].prompt=prompt;r.publishPages={};delete r.review;save(r);}r.status='done';});
+   return run(user,r,async()=>{
+    async function generateMissing(index){
+     const page=r.design.pages[index];
+     const prompt=visualStyle.apply(page.prompt,r.templateStyle||'notion');
+     const image=await paid(user,r,3,`配图专家 · 第${index+1}页生图`,()=>generatePage(user,r,index,prompt));
+     r.images[index]=image;
+     page.prompt=prompt;
+     r.publishPages={};
+     delete r.review;
+     save(r);
+    }
+    // Later pages may use page zero as a visual reference.
+    if(indices[0]===0)await generateMissing(indices.shift());
+    for(let i=0;i<indices.length;i+=2){
+     const results=await Promise.allSettled(indices.slice(i,i+2).map(generateMissing));
+     const failed=results.find(result=>result.status==='rejected');
+     if(failed)throw failed.reason;
+    }
+    r.status='done';
+   });
   },
   review(user,id,input){const r=owned(user.id,id,'profile');if(!r.card||r.status!=='confirmed')throw fail('请先确认当前 IP 定位');const data=bounded(input.data,40000,'复盘数据');if(input.confirmedCost!==1)throw fail('请确认复盘1积分');
    return run(user,r,async()=>{const result=await paid(user,r,1,'数据分析师 · 数据复盘',()=>text('xhs_report',{profileMarkdown:r.profileMarkdown||toMarkdown(r.card,{version:r.versions.length}),profile:r.card,data}));r.reports=[...(r.reports||[]),{at:new Date().toISOString(),data,report:result.report}].slice(-30);r.status='confirmed';});

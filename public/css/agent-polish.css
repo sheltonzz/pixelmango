@@ -48,8 +48,8 @@
 .xhs-topic-decision h2,#xhs-brief-answer h2{font-size:16px;margin-bottom:12px}
 .xhs-topic-card h3{font-size:14px;margin-bottom:8px}
 .xhs-topic-card p,.xhs-topic-decision>p{font-size:12px;line-height:1.8;color:var(--muted);margin:8px 0}
-#xhs-create .xhs-hot-option{display:inline-flex;align-items:center;gap:6px;margin:0;font-size:11px}
-#xhs-create .xhs-hot-option input{width:auto;min-height:0;margin:0;accent-color:var(--accent)}
+#mission-form .research-option,#xhs-create .xhs-hot-option{display:inline-flex;align-items:center;gap:6px;margin:0;font-size:11px}
+#mission-form .research-option input,#xhs-create .xhs-hot-option input{width:auto;min-height:0;margin:0;accent-color:var(--accent)}
 #xhs-create .xhs-ip-choice{min-width:0;max-width:100%;color:var(--text)}
 #xhs-create .xhs-ip-choice select{appearance:auto;display:block;flex:1 1 auto;width:220px;max-width:100%;min-width:140px;min-height:36px;padding:6px 28px 6px 10px;border:1px solid var(--line);background:var(--panel);color:var(--text);color-scheme:dark;cursor:pointer}
 #xhs-profile-select option{background:var(--panel);color:var(--text)}
@@ -136,11 +136,6 @@
 .work-question-list button:is(:hover,:focus-visible){border-color:var(--accent)}
 :is(#work-view #network-experts,#xhs-view .xhs-network-grid) .expert-node{min-height:44px;padding:4px 7px}
 :is(#work-view #network-experts,#xhs-view .xhs-network-grid) .expert-platform-badge{display:none}
-.search-toggle .research-state b,.search-toggle input:checked~.research-state i{display:none}
-.search-toggle input:checked~.research-state b{display:inline}
-.research-state{color:var(--muted);font-size:12px}
-.research-state i{font-style:normal}
-.search-toggle input:checked~.research-state{color:var(--accent)}
 #mission-form #start-button,#xhs-create .xhs-composer-footer>.primary{display:inline-grid;place-items:center;flex:0 0 44px;width:44px;height:44px;min-width:44px;min-height:44px;border-radius:50%;padding:0;margin-left:auto;font:600 24px/1 system-ui}
 .expert-avatar img.team-portrait{width:100%;height:100%;object-fit:cover;transform:none;image-rendering:pixelated}
 .team-canvas .network-fold{display:inline-flex;align-items:center;gap:7px;min-height:32px;border:0;background:none;color:var(--text);font:inherit;cursor:pointer;padding:0}
@@ -171,3 +166,8 @@
 .credit-shop footer{padding:0 28px 18px}.credit-shop button:focus-visible,.credit-shop label:focus-within{outline:2px solid var(--accent);outline-offset:2px}
 @media(max-width:650px){.credit-shop-body:not([hidden]){grid-template-columns:1fr;padding:16px;gap:12px}.credit-shop header{padding:16px;gap:8px}.credit-shop h2{font-size:22px}}
 .credit-box .credit-amount{margin-right:auto;white-space:nowrap;color:var(--text)}.credit-amount b{font:600 18px/1.3 system-ui;font-variant-numeric:tabular-nums}
+#xhs-create .xhs-composer-footer .xhs-ip-choice select{width:clamp(100px,12vw,170px)}
+#xhs-create .xhs-composer-footer [data-view="ips"]{white-space:nowrap}
+#mission-form #start-button .composer-send-icon,#xhs-create .xhs-composer-footer .composer-send-icon{display:block;width:22px;height:22px;margin:0}
+
+.expert-node .network-expert-status::before{background:currentColor}

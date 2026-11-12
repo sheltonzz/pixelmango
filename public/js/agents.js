@@ -89,10 +89,11 @@
     let flow=$('wechat-process-host');if(!flow){flow=document.createElement('div');flow.id='wechat-process-host';canvas.insertBefore(flow,canvas.querySelector('.canvas-bottom'));}
     canvas.querySelector('.network-stage').hidden=networkExpanded;
     const steps=Object.values(task?.steps||{});
+    const next=task&&window.agentTaskStatus.describe('wechat',task);
     $('network-experts').innerHTML=experts.map(expert=>{
-      const own=steps.filter(s=>s.expert===expert.id),latest=own.at(-1),running=own.some(s=>s.status==='running');
-      const state=running?'执行中':['awaiting_details','awaiting_brief'].includes(task?.status)&&expert.id==='chief'?'等待你的确认':task?.status==='awaiting_cover'&&expert.id==='visual'?'等待你的选择':latest?.status==='failed'?'执行失败':latest?.status==='done'?'已交付':task?'等待中':'就绪';
-      return `<button type="button" class="expert-node ${expert.color} ${running?'is-running':latest?.status==='done'?'is-done':''}" data-view="team">${avatar(expert)}<span><b>${esc(expert.name)}</b>${window.agentExpertLabels.badge(expert)}<small>${state}</small></span></button>`;
+      const own=steps.filter(s=>s.expert===expert.id);
+      const state=window.agentTaskStatus.expertState(task,own,expert.name,next);
+      return `<button type="button" class="expert-node ${expert.color} ${state==='执行中'?'is-running':state==='已交付'?'is-done':''}" data-view="team">${avatar(expert)}<span><b>${esc(expert.name)}</b>${window.agentExpertLabels.badge(expert)}<small class="network-expert-status">${state}</small></span></button>`;
     }).join('');
     flow.hidden=!networkExpanded;flow.innerHTML=networkExpanded?window.renderWechatFlow({task,esc}):'';
     $('team-caption').textContent=networkExpanded?'虚线：按需参与 · 高亮：当前步骤 · 确认后创建公众号草稿':task?`${steps.filter(s=>s.status==='done').length} 个步骤已完成 · 每一步都有迹可循`:'六位专家各司其职，协作完成公众号内容。';
@@ -104,12 +105,13 @@
     $('preview-expand').hidden=preview==='cover'?!a.cover:preview==='sources'?!a.sources?.length:!a.article;
     document.querySelectorAll('[data-preview]').forEach(button => { button.classList.toggle('active', button.dataset.preview === preview); button.setAttribute('aria-selected', String(button.dataset.preview === preview)); });
     const empty = (heading, description) => `<div class="empty-preview"><div class="paper-ghost" aria-hidden="true"><div class="ghost-heading"></div><div class="ghost-image"></div><div class="ghost-line"></div><div class="ghost-line"></div><div class="ghost-line"></div></div><h3>${heading}</h3><p>${description}</p></div>`;
-    const contentKey=JSON.stringify([task?.id,preview,preview==='article'?[a.article,a.html]:preview==='cover'?[a.cover?.url,a.visual?.concept]:[a.sources,task?.useSearch]]);
+    const draftStatus=a.review?.approved?'审稿通过，正在准备排版':task?.status==='running'?'初稿可阅读 · 审稿中':'初稿可阅读 · 待审定';
+    const contentKey=JSON.stringify([task?.id,preview,preview==='article'?[a.article,a.html,a.html?null:draftStatus]:preview==='cover'?[a.cover?.url,a.visual?.concept]:[a.sources,task?.useSearch]]);
     if(contentKey!==previewContentKey){
     previewContentKey=contentKey;
     if (preview === 'article') {
       if (a.article) {
-        $('preview-body').innerHTML = `<h3 class="article-heading">${esc(a.article.title)}</h3><iframe class="article-frame" sandbox="allow-same-origin" title="公众号文章预览"></iframe>${a.html ? '<button class="secondary download-button" data-action="download">下载排版 HTML ↗</button>' : '<p class="cover-description">文章初稿 · 审核通过后生成最终排版</p>'}`;
+        $('preview-body').innerHTML = `${a.html?'':'<p class="cover-description" role="status">'+draftStatus+'</p>'}<h3 class="article-heading">${esc(a.article.title)}</h3><iframe class="article-frame" sandbox="allow-same-origin" title="公众号文章预览"></iframe>${a.html ? '<button class="secondary download-button" data-action="download">下载排版 HTML ↗</button>' : ''}`;
         const fallback = `<h3>${esc(a.article.digest)}</h3>${a.article.sections.map(s => `<h3>${esc(s.heading)}</h3>${s.paragraphs.map(p => `<p>${esc(p).replace(/\r\n|\r|\n/g,'<br>')}</p>`).join('')}`).join('')}`;
         document.querySelector('.article-frame').srcdoc = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><style>body{margin:10px;color:#293b33;font:14px/1.9 system-ui,sans-serif;overflow-wrap:anywhere}h3{font-size:16px}a{color:#297358}</style>${window.articlePreviewHtml(a.html || fallback,task.id,task.assetVersion||0)}`;
       } else $('preview-body').innerHTML = empty('好内容，正在等待发生', '启动一个任务，团队会把你的想法<br>变成可预览、可修改的完整作品。');
@@ -434,7 +436,7 @@
       '想给普通职场读者写一篇 AI 指南，怎么开头更吸引人？'
     ]);
   const xhsQuestions = document.createElement('div');
-  document.querySelector('#xhs-create .xhs-composer-help').after(xhsQuestions);
+  document.querySelector('#xhs-create .xhs-composer-footer').after(xhsQuestions);
   mountConversation(document.querySelector('#xhs-create .xhs-create-intro h2'),
     xhsQuestions, $('xhs-create').elements.brief, window.xhsExperts[0], [
       '刚开始做手冲咖啡账号，第一篇笔记可以写什么？',

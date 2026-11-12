@@ -134,7 +134,15 @@ test('inferred poster reaches the generated image after all confirmations',async
 
 test('inferred note continues through materials, copy and visual plan',async t=>{
  const db=new DatabaseSync(':memory:');t.after(()=>db.close());
- const tools={withUser:(user,work)=>work(),image:async(prompt,id,userId,suffix)=>({name:`${id}_${suffix}.png`,mime:'image/png',ownerId:userId}),text:async role=>{
+ let running=0,peak=0,attempts=0;
+ const tools={withUser:(user,work)=>work(),image:async(prompt,id,userId,suffix)=>{
+  const attempt=++attempts;
+  peak=Math.max(peak,++running);
+  await new Promise(resolve=>setTimeout(resolve,5));
+  running--;
+  if(attempt===2)throw Error('测试单页失败');
+  return {name:id+'_'+suffix+'.png',mime:'image/png',ownerId:userId};
+ },text:async role=>{
   if(role==='xhs_intake')return {route:'direct',creationType:'note',guidance:'英语学习方法',keyword:'英语学习',needsResearch:false};
   if(role==='xhs_fact_plan'||role==='xhs_writer_fact_plan')return {needsSearch:false,query:'',reason:'无须检索',focus:[]};
   if(role==='xhs_brief')return {brief:'交付形式：图文笔记。三页英语学习方法。',creationType:'note',question:''};
@@ -156,7 +164,11 @@ test('inferred note continues through materials, copy and visual plan',async t=>
  service.confirmImageText(user,row.id,{confirmed:true,productionType:'mixed'});row=await settled(row.id);
  assert.equal(row.status,'awaiting_plan');assert.equal(row.design.pages.length,3);
  row=service.confirmPlan(user,row.id,{confirmed:true,mode:'ai'});assert.equal(row.status,'awaiting_images');
- for(let index=0;index<3;index++){service.generate(user,row.id,{index,confirmedCost:3});row=await settled(row.id);}
+ const before=row.spent;
+ service.generateAll(user,row.id,{confirmedCost:9});row=await settled(row.id);
+ assert.equal(row.status,'failed');assert.equal(peak,2);assert.deepEqual(Object.keys(row.images),['0','2']);assert.equal(row.spent,before+6);
+ service.generateAll(user,row.id,{confirmedCost:3});row=await settled(row.id);
+ assert.equal(attempts,4);assert.equal(row.spent,before+9);
  assert.equal(row.status,'done');assert.equal(Object.keys(row.images).length,3);
 });
 

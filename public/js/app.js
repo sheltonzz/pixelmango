@@ -317,12 +317,14 @@ function restoreCurrentReviseResult() {
  result?.classList.remove('hidden');
 }
 function restoreCurrentFormatResult() {
- const template=document.querySelector('input[name="format-template"]:checked')?.value||'general';
- const record=getLatestCreation('format',{template});
+ const record=['general','outdoor'].map(template=>getLatestCreation('format',{template})).filter(Boolean)
+  .sort((a,b)=>Date.parse(b.updatedAt||0)-Date.parse(a.updatedAt||0))[0];
  const result=document.getElementById('format-result');
  if(!record){result?.classList.add('hidden');currentFormatHtml='';currentFormatBaseHtml='';formatArticleImages={opening:null,ending:null};return;}
  const input=document.getElementById('format-input');
- if(input)input.value=record.input?.text||'';
+ if(input && !input.value)input.value=record.input?.text||'';
+ currentFormatSelection={template:record.options?.template||'general',theme:record.options?.theme||record.options?.style||'business'};
+ studioFormatPicker.restore(currentFormatSelection.theme);
  formatArticleImages={opening:record.options?.articleImages?.opening||null,ending:record.options?.articleImages?.ending||null};
  Object.assign(formatArticleImages,record.options?.articleImages||{});
  currentFormatBaseHtml=record.output?.baseHtml||record.output?.html||'';
@@ -366,7 +368,7 @@ async function favoriteLatestCreation(type) {
  let options={};
  if(type==='writing')options.articleType=document.getElementById('article-type')?.value||'opinion';
  if(type==='revise')options.style=document.getElementById('revise-style')?.value||'humanize';
- if(type==='format')options.template=document.querySelector('input[name="format-template"]:checked')?.value||'general';
+ if(type==='format')options.template=currentFormatSelection.template;
  if(type==='image')options.imageType=document.getElementById('image-type')?.value||'prompt';
  if(type==='poster')options.category=document.getElementById('poster-category')?.value||'活动宣传';
  const response = await apiFetch(API_BASE + '/creations/favorite', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ type,slot:latestCreationSlot(type,options) }) });
@@ -452,7 +454,12 @@ function restoreCreationRecord(id) {
  } else if (record.type === 'revise') {
  openPanel('revise'); document.getElementById('revise-input').value = record.input?.content || ''; document.getElementById('revise-style').value = record.options?.style || 'humanize'; toggleReviseStyle(); document.getElementById('revise-output').innerHTML = record.output?.content || ''; document.getElementById('revise-result').classList.remove('hidden');
  } else if (record.type === 'format') {
- openPanel('format'); document.getElementById('format-input').value = record.input?.text || ''; currentFormatHtml = record.output?.html || ''; document.getElementById('format-output').textContent = currentFormatHtml; document.getElementById('format-result').classList.remove('hidden'); renderFormatPreview(currentFormatHtml);
+ openPanel('format');
+ currentFormatSelection={template:record.options?.template||'general',theme:record.options?.theme||record.options?.style||'business'};
+ studioFormatPicker.restore(currentFormatSelection.theme);
+ currentFormatBaseHtml=record.output?.baseHtml||record.output?.html||'';
+ formatArticleImages=record.output?.baseHtml?{...record.options?.articleImages}:{};
+ document.getElementById('format-input').value = record.input?.text || ''; currentFormatHtml = record.output?.html || ''; document.getElementById('format-output').textContent = currentFormatHtml; document.getElementById('format-result').classList.remove('hidden'); renderFormatPreview(currentFormatHtml);
  } else if (record.type === 'image' || record.type === 'poster') {
  openPanel('image'); currentImageUrl = record.output?.imageUrl || ''; const img=document.getElementById('generated-image'); if(img) img.src=currentImageUrl; document.getElementById('image-result').style.display='block';
  }
@@ -2483,6 +2490,7 @@ console.log('像素芒果 Pixel Mango 已加载');
 
 let currentFormatHtml = '';
 let currentFormatBaseHtml = '';
+let currentFormatSelection = {template:'general',theme:'business'};
 let isFormatting = false;
 let formatArticleImages = { opening:null, ending:null };
 let pendingFormatArticleImages = {};
@@ -2583,25 +2591,163 @@ function normalizeFormatImageSlots(html) {
  });
  return root.innerHTML;
 }
-function getFormatImageSlots() {
- const root=document.createElement('div');root.innerHTML=currentFormatBaseHtml||currentFormatHtml;
- const body=[...root.querySelectorAll('[data-image-slot]')].map((element,index)=>({id:element.getAttribute('data-image-slot')||`body-${index+1}`,label:element.getAttribute('data-image-label')||`正文图片 ${index+1}`}));
- return [{id:'opening',label:'开头图片'},...body,{id:'ending',label:'结尾图片'}];
+function formatParagraphAnchors(root) {
+ const blocks='p,li,blockquote,div,section';
+ return [...root.querySelectorAll(blocks)].filter(element=>
+  element.textContent.trim() &&
+  !element.closest('header,footer,h1,h2,h3,h4,h5,h6,figure,svg,[data-image-slot],[data-article-image]') &&
+  !element.querySelector(blocks+',h1,h2,h3,h4,h5,h6,header,footer,figure,table,ul,ol') &&
+  !/^(前言|-\s*END\s*-)$/i.test(element.textContent.trim())
+ );
+}
+let formatImageLabel = '';
+let formatRemovalHistory=[];
+function removeFormatPart(position,mode){
+ formatRemovalHistory.push({...pendingFormatArticleImages});
+ pendingFormatArticleImages[position]={removed:mode};
+ formatMaterialTarget='';
+ renderFormatImageManager();
+}
+function undoFormatRemoval(){
+ const previous=formatRemovalHistory.pop();
+ if(previous){
+  const keys=Object.keys(pendingFormatArticleImages).filter(key=>pendingFormatArticleImages[key]?.removed && pendingFormatArticleImages[key]!==previous[key]);
+  for(const key of keys){
+   if(previous[key])pendingFormatArticleImages[key]=previous[key];
+   else delete pendingFormatArticleImages[key];
+  }
+  formatMaterialTarget='';
+  renderFormatImageManager();
+ }
+}
+function renderFormatImageActions() {
+ const bar=document.getElementById('format-image-manager-list');
+ bar.replaceChildren();
+ if(formatRemovalHistory.length)action('撤销删除',undoFormatRemoval);
+ const component=formatMaterialTarget.startsWith('component:')?formatMaterialTarget.slice(10):'';
+ const paddingKey=component?'inset:'+component:'inset:article';
+ function spacing(){
+  const label=document.createElement('label'),select=document.createElement('select');
+  label.textContent=component?'组件文字左右留白 ':'全文文字左右留白 ';
+  for(const value of ['',0,8,12,16,20,24,32]){
+   select.add(new Option(value===''?(component?'跟随全文':'模板默认'):value+' px',String(value)));
+  }
+  select.value=String(pendingFormatArticleImages[paddingKey]??'');
+  select.onchange=()=>{
+   if(select.value==='')delete pendingFormatArticleImages[paddingKey];
+   else pendingFormatArticleImages[paddingKey]=Number(select.value);
+   renderFormatImageManager();
+  };
+  label.append(select);bar.append(label);
+ }
+ if(!formatMaterialTarget)spacing();
+ if(!formatMaterialTarget)return;
+ const title=document.createElement('strong');
+ title.textContent=formatImageLabel;
+ bar.append(title);
+ function action(label, handler) {
+  const button=document.createElement('button');
+  button.type='button';button.className='btn btn-sm btn-ghost';button.textContent=label;
+  button.style.margin='3px';button.onclick=handler;bar.append(button);
+ }
+ const position=formatMaterialTarget;
+ if(position.startsWith('component:')){
+  const frame=document.getElementById('format-edit-preview');
+  action('编辑文字',()=>{
+   bar.querySelector('.component-text-fields')?.remove();
+   const fields=document.createElement('div');
+   fields.className='component-text-fields';
+   const roots=[...frame.contentDocument.querySelectorAll('[data-format-component]')].filter(el=>el.dataset.formatComponent===component);
+   const spans=roots.flatMap(el=>[...el.querySelectorAll('[data-edit-text]')]);
+   for(const [i,span] of spans.entries()){
+    const field=document.createElement('textarea');
+    field.rows=span.textContent.length>45?3:1;
+    field.setAttribute('aria-label','组件文字 '+(i+1));
+    field.placeholder='输入组件文字';
+    field.value=span.textContent;
+    field.oninput=()=>{
+     pendingFormatArticleImages[span.dataset.editText]={text:field.value};
+     span.textContent=field.value;
+     span.style.whiteSpace='pre-line';
+    };
+    fields.append(field);
+   }
+   bar.append(fields);fields.querySelector('textarea')?.focus();
+  });
+  spacing();
+  action('移除组件，保留文字',()=>removeFormatPart(position,'plain'));
+  action('删除整个组件',()=>removeFormatPart(position,'all'));
+  return;
+ }
+ const preview=document.getElementById('format-edit-preview')?.contentDocument;
+ const asset=[...(preview?.querySelectorAll('[data-overlay-target]')||[])].find(el=>el.dataset.overlayTarget===position);
+ if(asset)action('图上文字',()=>{
+  if(bar.querySelector('textarea')){bar.querySelector('textarea').focus();return;}
+  const field=document.createElement('textarea'),key='overlay:'+position;
+  field.rows=1;field.placeholder='输入显示在图片上的文字';field.setAttribute('aria-label','图上文字');
+  field.value=pendingFormatArticleImages[key]?.text||'';
+  field.oninput=()=>{
+   if(field.value.trim())pendingFormatArticleImages[key]={text:field.value};
+   else delete pendingFormatArticleImages[key];
+   setFormatImageOverlay(asset,field.value);
+  };
+  bar.append(field);field.focus();
+ });
+ if(/^template-(image|bg)-/.test(position))action('删除图片',()=>removeFormatPart(position,'all'));
+ action('从素材库选择',()=>openFormatMaterialPicker(position));
+ action('本地上传',()=>chooseLocalFormatImage(position));
+ if(pendingFormatArticleImages[position]){
+  action('撤销用图',()=>clearFormatImage(position));
+  if(['opening','ending'].includes(position)){
+   const isDefault=getFormatDefaultImages()[position]?.id===pendingFormatArticleImages[position].id;
+   action(isDefault?'取消默认':'设为默认',()=>isDefault?clearFormatDefaultImage(position):setFormatDefaultImage(position));
+  }
+ }
 }
 function renderFormatImageManager() {
- const container=document.getElementById('format-image-manager-list');if(!container)return;
- const defaults=getFormatDefaultImages();
- container.innerHTML=getFormatImageSlots().map(slot=>{
-  const item=pendingFormatArticleImages[slot.id];
-  const canDefault=['opening','ending'].includes(slot.id);const isDefault=canDefault&&defaults[slot.id]?.id===item?.id;
-  const defaultActions=canDefault&&item?`<button type="button" class="btn btn-sm btn-ghost" onclick="${isDefault?'clearFormatDefaultImage':'setFormatDefaultImage'}('${slot.id}')">${isDefault?'取消默认':'设为默认'}</button>`:'';
-  return `<div class="format-image-option" style="margin-bottom:10px"><div class="format-image-option-head"><span class="format-image-option-title">${escapeHtml(slot.label)}${isDefault?' <small style="color:var(--gold)">默认</small>':''}</span><div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn btn-sm btn-ghost" onclick="openFormatMaterialPicker('${escapeHtml(slot.id)}')">${item?'素材库更换':'素材库选择'}</button><button type="button" class="btn btn-sm btn-ghost" onclick="chooseLocalFormatImage('${escapeHtml(slot.id)}')">本地上传</button>${defaultActions}${item?`<button type="button" class="btn btn-sm btn-ghost" onclick="clearFormatImage('${escapeHtml(slot.id)}')">删除</button>`:''}</div></div>${item?`<div class="format-image-preview" style="display:flex"><img src="${escapeHtml(item.url)}" alt="${escapeHtml(item.name||'图片')}"><span>${escapeHtml(item.name||'未命名素材')}</span></div>`:'<small style="color:var(--text-muted)">暂不使用图片</small>'}</div>`;
- }).join('');
+ const frame=document.getElementById('format-edit-preview');
+ const scroll=frame.contentDocument?.scrollingElement?.scrollTop||0;
+ const html=applyFormatArticleImages(currentFormatBaseHtml||currentFormatHtml,pendingFormatArticleImages,true);
+ renderFormatImageActions();
+ frame.onload=()=>{
+  const doc=frame.contentDocument;
+  if(!doc)return;
+  doc.scrollingElement.scrollTop=scroll;
+  function select(target) {
+   if(!target)return;
+   formatMaterialTarget=target.dataset.editPosition;
+   formatImageLabel=target.getAttribute('aria-label');
+   doc.querySelector('[data-active]')?.removeAttribute('data-active');
+   target.setAttribute('data-active','');
+   renderFormatImageActions();
+   document.querySelector('#format-image-manager-list button')?.focus({preventScroll:true});
+  }
+  doc.addEventListener('focusin',event=>{
+   if(!event.target.matches('[data-edit-text]'))return;
+   formatMaterialTarget='';
+   doc.querySelector('[data-active]')?.removeAttribute('data-active');
+   renderFormatImageActions();
+  });
+  doc.addEventListener('input',event=>{
+   const span=event.target.closest('[data-edit-text]');
+   if(span)pendingFormatArticleImages[span.dataset.editText]={text:span.innerText.replace(/\r\n/g,'\n')};
+  });
+  doc.addEventListener('click',event=>{
+   if(event.target.closest('[data-edit-text]'))return;
+   event.preventDefault();select(event.target.closest('[data-edit-position]'));
+  });
+  doc.addEventListener('keydown',event=>{
+   if(['Enter',' '].includes(event.key)&&event.target.matches('img[data-edit-position]')){
+    event.preventDefault();select(event.target);
+   }
+  });
+ };
+ frame.srcdoc='<!doctype html><meta charset="utf-8"><style>*{box-sizing:border-box}body{max-width:560px;margin:0 auto;padding:16px;background:white;color:#222;font:16px/1.65 system-ui,sans-serif}img{max-width:100%}[data-edit-text]{cursor:text}[data-edit-text]:empty::before{content:"输入文字";color:#767676}[data-edit-text]:is(:hover,:focus){outline:2px solid #bd7d0e;outline-offset:2px}[data-edit-position]{cursor:pointer}[data-edit-position]:is(:hover,:focus-visible),[data-active]{outline:3px solid #bd7d0e;outline-offset:-2px}button[data-edit-position]{display:block;position:relative;z-index:1;margin:6px auto;padding:5px 12px;border:1px solid #d3bc85;border-radius:6px;background:#fff9e9;color:#644707;font:13px/1.5 system-ui}</style>'+html;
 }
 function openFormatImageManager() {
  if(!currentFormatHtml){alert('请先完成排版');return;}
- pendingFormatArticleImages={...formatArticleImages};
- document.getElementById('format-material-title').textContent='图片管理';
+ formatRemovalHistory=[];formatMaterialTarget='';formatImageLabel='';pendingFormatArticleImages={...formatArticleImages};
+ document.getElementById('format-material-title').textContent='编辑图文';
  document.getElementById('format-image-manager-view').classList.remove('hidden');
  document.getElementById('format-material-library-view').classList.add('hidden');
  renderFormatImageManager();
@@ -2624,7 +2770,9 @@ async function chooseLocalFormatImage(position){
 async function uploadLocalFormatImage(event){
  const input=event?.target,file=input?.files?.[0];if(!file)return;
  if(file.size>10*1024*1024){alert('上传失败：图片不能超过 10 MB');input.value='';return;}
- const slot=getFormatImageSlots().find(item=>item.id===formatMaterialTarget);
+ const position=formatMaterialTarget;
+ const pending=pendingFormatArticleImages;
+ const slot={label:formatImageLabel};
  const title=document.getElementById('format-material-title');const previous=title?.textContent||'图片管理';
  if(title)title.textContent=`正在上传${slot?.label||'图片'}…`;
  try{
@@ -2638,7 +2786,8 @@ async function uploadLocalFormatImage(event){
   }
   if(!response.ok||!data.success)throw new Error(data.error||`上传失败（HTTP ${response.status}）`);
   const mediaId=data.data?.media_id;if(!mediaId)throw new Error('公众号素材库未返回图片编号');
-  pendingFormatArticleImages[formatMaterialTarget]={id:mediaId,url:`${API_BASE}/wechat/material/${encodeURIComponent(mediaId)}`,sourceUrl:data.data?.url||'',name:file.name};
+  if(pending!==pendingFormatArticleImages)return;
+  pending[position]={id:mediaId,url:`${API_BASE}/wechat/material/${encodeURIComponent(mediaId)}`,sourceUrl:data.data?.url||'',name:file.name};
   renderFormatImageManager();
  }catch(error){alert(`上传失败：${error.message}`);}
  finally{if(title)title.textContent=previous;if(input)input.value='';}
@@ -2646,14 +2795,14 @@ async function uploadLocalFormatImage(event){
 async function openFormatMaterialPicker(position) {
  if(!await ensureFormatWechatConfigured())return;
  formatMaterialTarget=position;
- const slot=getFormatImageSlots().find(item=>item.id===position);
+ const slot={label:formatImageLabel};
  document.getElementById('format-material-title').textContent=`选择${slot?.label||'文章图片'}`;
  document.getElementById('format-image-manager-view').classList.add('hidden');
  document.getElementById('format-material-library-view').classList.remove('hidden');
  await loadFormatMaterials(true,false);
 }
 function closeFormatMaterialPicker(){document.getElementById('format-material-modal').style.display='none';}
-function backToFormatImageManager(){document.getElementById('format-material-title').textContent='图片管理';document.getElementById('format-material-library-view').classList.add('hidden');document.getElementById('format-image-manager-view').classList.remove('hidden');renderFormatImageManager();}
+function backToFormatImageManager(){document.getElementById('format-material-title').textContent='编辑图文';document.getElementById('format-material-library-view').classList.add('hidden');document.getElementById('format-image-manager-view').classList.remove('hidden');renderFormatImageManager();}
 async function loadFormatMaterials(force=false,append=false) {
  const container=document.getElementById('format-material-list');
  if(!container||formatMaterialLoading)return;
@@ -2689,15 +2838,188 @@ function selectFormatMaterial(element) {
  pendingFormatArticleImages[formatMaterialTarget]={id:element.dataset.id,url:element.dataset.url,sourceUrl:element.dataset.sourceUrl||'',name:element.dataset.name||'未命名素材'};
  backToFormatImageManager();
 }
-function applyFormatArticleImages(html) {
+function setFormatImageOverlay(asset,text){
+ const photo=asset.tagName==='IMG';
+ let host=photo?asset.parentElement:asset;
+ if(photo && !host.hasAttribute('data-overlay-wrap')){
+  if(!text.trim())return;
+  host=asset.ownerDocument.createElement('span');
+  host.setAttribute('data-overlay-wrap','');
+  host.style.cssText='position:relative;display:inline-block;max-width:100%;vertical-align:middle;';
+  // Keep percentage sizing and grid placement relative to the original parent.
+  for(const prop of ['width','display','margin','gridArea','alignSelf','justifySelf']){
+   if(asset.style[prop])host.style[prop]=asset.style[prop];
+  }
+  if(host.style.display==='inline')host.style.display='inline-block';
+  asset.before(host);host.append(asset);
+  asset.style.cssText+=';display:block;width:100%;margin:0;';
+ }
+ let layer=host.querySelector(':scope > [data-overlay-layer]');
+ if(!text.trim()){layer?.remove();return;}
+ if(!layer){
+  if(!host.style.position||host.style.position==='static')host.style.position='relative';
+  layer=host.ownerDocument.createElement('span');layer.setAttribute('data-overlay-layer','');
+  layer.style.cssText='position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:0 6%;box-sizing:border-box;pointer-events:none;white-space:pre-line;overflow-wrap:anywhere;line-height:1.25;font-weight:700;'+(photo?'color:white;text-shadow:0 1px 4px #222;':'color:inherit;');
+  host.append(layer);
+ }
+ layer.textContent=text;
+}
+function applyFormatArticleImages(html, images=formatArticleImages, editing=false) {
  const imageSection=(position,item)=>item?`<section data-article-image="${position}" style="margin:20px 0;text-align:center;"><img src="${escapeHtml(item.sourceUrl||item.url)}" data-preview-src="${escapeHtml(item.url)}" data-media-id="${escapeHtml(item.id)}" alt="${escapeHtml(item.name||'文章配图')}" style="display:block;width:100%;max-width:100%;height:auto;margin:0 auto;" /></section>`:'';
  const root=document.createElement('div');root.innerHTML=html;
- root.querySelectorAll('[data-image-slot]').forEach(element=>{
-  const item=formatArticleImages[element.getAttribute('data-image-slot')];
-  if(item)element.outerHTML=imageSection(element.getAttribute('data-image-slot'),item);
+ const anchors=formatParagraphAnchors(root);
+ // Older imported layouts may contain an empty title span beside an illustration.
+ const emptyFields=[...root.querySelectorAll('[data-format-component] p:empty,[data-format-component] p span:empty,[data-format-empty]')];
+ const textWalker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
+ const runs=[];
+ while(textWalker.nextNode()){
+  const node=textWalker.currentNode;
+  if(node.textContent.trim() && !node.parentElement.closest('svg,style,script,button,textarea,[data-image-slot]:not(img)'))runs.push(node);
+ }
+ function prepareText(node,key){
+  const component=node.parentElement.closest('[data-format-component]')?.dataset.formatComponent;
+  const inset=images['inset:'+component]??images['inset:article'];
+  if(Number.isInteger(inset)&&inset>=0&&inset<=32){
+   const paragraph=node.parentElement.closest('p,h1,h2,h3,h4,h5,h6,li,blockquote,figcaption,td,th,section,div');
+   if(paragraph && paragraph!==root){
+    paragraph.style.paddingLeft=inset+'px';paragraph.style.paddingRight=inset+'px';
+    paragraph.style.boxSizing='border-box';
+   }
+  }
+  const changed=Object.hasOwn(images[key]||{},'text');
+  if(!editing && !changed)return;
+  const span=document.createElement('span');
+  span.textContent=changed?images[key].text:node.textContent;
+  if(changed)span.style.whiteSpace='pre-line';
+  if(editing){
+   span.dataset.editText=key;
+   span.contentEditable='plaintext-only';
+   span.tabIndex=0;span.setAttribute('role','textbox');
+   span.setAttribute('aria-label','编辑文章文字');
+  }
+  node.replaceWith(span);
+ }
+ runs.forEach((node,index)=>prepareText(node,'text:'+index));
+ emptyFields.forEach((el,index)=>{
+  const key='empty-text:'+index;
+  if(!editing && !images[key])return;
+  const node=document.createTextNode('');el.append(node);prepareText(node,key);
  });
- return `${imageSection('opening',formatArticleImages.opening)}${root.innerHTML}${imageSection('ending',formatArticleImages.ending)}`;
+ const seenGroups=new Set();
+ for(const el of root.querySelectorAll('[data-format-component]')){
+  const id=el.dataset.formatComponent;
+  if(seenGroups.has(id))continue;
+  seenGroups.add(id);
+  const key='added-text:'+id;
+  const hasFields=[...root.querySelectorAll('[data-format-component]')].some(part=>part.dataset.formatComponent===id && (part.textContent.trim()||part.querySelector('[data-edit-text]')));
+  if((editing && !hasFields)||images[key]?.text){
+   const p=document.createElement('p'),node=document.createTextNode('');
+   p.append(node);
+   if(el.matches('img,hr,br,svg,p,h1,h2,h3,h4,h5,h6')){const wrapper=document.createElement('section');wrapper.dataset.formatComponent=id;wrapper.dataset.componentLabel=el.dataset.componentLabel;el.after(wrapper);wrapper.append(p);}
+   else el.append(p);
+   prepareText(node,key);
+  }
+ }
+ function control(position,label) {
+  const button=document.createElement('button');
+  button.type='button';button.dataset.editPosition=position;
+  button.setAttribute('aria-label',label);button.textContent=label;
+  return button;
+ }
+ function editableImage(img,position,label) {
+  img.dataset.editPosition=position;img.tabIndex=0;img.setAttribute('role','button');img.setAttribute('aria-label',label);
+ }
+ const backgrounds=[...root.querySelectorAll('[style]')].filter(el=>el.style.backgroundImage.includes('url('));
+ backgrounds.forEach((element,index)=>{
+  const key='template-bg-'+(index+1),item=images[key];
+  if(item?.removed){element.style.backgroundImage='none';delete element.dataset.previewBg;return;}
+  if(item){
+   element.style.backgroundImage='url('+JSON.stringify(item.sourceUrl||item.url)+')';
+   element.dataset.previewBg=item.url;
+  }
+  if(editing){
+   element.dataset.overlayTarget=key;
+   if(!element.style.position||element.style.position==='static')element.style.position='relative';
+   const button=control(key,'编辑背景图 '+(index+1));
+   button.style.cssText='position:absolute;right:0;top:0;margin:0;';
+   element.prepend(button);
+  }
+  if(images['overlay:'+key]?.text)setFormatImageOverlay(element,images['overlay:'+key].text);
+ });
+ const nativeImages=[...root.querySelectorAll('img')];
+ nativeImages.forEach((img,index)=>{
+  const key=img.dataset.imageSlot||'template-image-'+(index+1);
+  const item=images[key];
+  if(item?.removed){img.remove();return;}
+  if(item){
+   img.src=item.sourceUrl||item.url;img.dataset.previewSrc=item.url;img.dataset.mediaId=item.id;
+   img.alt=item.name||'文章配图';img.removeAttribute('srcset');img.removeAttribute('data-src');
+  }
+  if(editing){img.dataset.overlayTarget=key;editableImage(img,key,img.dataset.imageLabel||'更换图片 '+(index+1));}
+  if(images['overlay:'+key]?.text)setFormatImageOverlay(img,images['overlay:'+key].text);
+ });
+ root.querySelectorAll('[data-image-slot]:not(img)').forEach(element=>{
+  const key=element.dataset.imageSlot;
+  if(images[key])element.outerHTML=imageSection(key,images[key]);
+  else if(editing)element.replaceWith(control(key,element.dataset.imageLabel||'添加图片'));
+ });
+ anchors.forEach((element,index)=>{
+  const key='paragraph-'+(index+1);
+  if(images[key])element.insertAdjacentHTML('afterend',imageSection(key,images[key]));
+  else if(editing && (element.textContent.trim().length>1 || !element.closest('[style*="grid-column-start"]')))element.after(control(key,'＋ 插图'));
+ });
+ // Apply structural edits last so image and paragraph indices remain stable.
+ const componentControls=new Set();
+ root.querySelectorAll('[data-format-component]').forEach(element=>{
+  const key='component:'+element.dataset.formatComponent;
+  const mode=images[key]?.removed;
+  if(mode==='all'){element.remove();return;}
+  if(mode==='plain'){
+   element.querySelectorAll('button[data-edit-position]').forEach(button=>button.remove());
+   const block=document.createDocumentFragment();
+   const walker=document.createTreeWalker(element,NodeFilter.SHOW_ELEMENT|NodeFilter.SHOW_TEXT);
+   let paragraph=document.createElement('p');
+   function flush(){
+    if(paragraph.hasChildNodes())block.append(paragraph);
+    paragraph=document.createElement('p');
+   }
+   while(walker.nextNode()){
+    const node=walker.currentNode;
+    if(node.nodeType===3){
+     const editable=node.parentElement.closest('[data-edit-text]');
+     if(editable)paragraph.append(editable.cloneNode(true));
+     else paragraph.append(node.textContent);
+    }else if(node.matches('[data-edit-text]:empty'))paragraph.append(node.cloneNode(true));
+    else if(node.matches('p,br,li,section,div,h1,h2,h3,h4,h5,h6'))flush();
+   }
+   flush();element.replaceWith(block);return;
+  }
+  if(editing){
+   element.dataset.editPosition=key;
+   element.setAttribute('aria-label',element.dataset.componentLabel);
+   if(!componentControls.has(key)){
+    element.before(control(key,'编辑组件 · '+element.dataset.componentLabel));
+    componentControls.add(key);
+   }
+  }
+ });
+ root.insertAdjacentHTML('afterbegin',imageSection('opening',images.opening));
+ root.insertAdjacentHTML('beforeend',imageSection('ending',images.ending));
+ root.querySelectorAll('[data-article-image] img').forEach(img=>{
+  const key=img.closest('[data-article-image]').dataset.articleImage;
+  if(editing)img.dataset.overlayTarget=key;
+  if(images['overlay:'+key]?.text)setFormatImageOverlay(img,images['overlay:'+key].text);
+ });
+ if(editing){
+  if(!images.opening)root.prepend(control('opening','＋ 开头图片'));
+  if(!images.ending)root.append(control('ending','＋ 结尾图片'));
+  root.querySelectorAll('[data-article-image] img').forEach(img=>editableImage(img,img.closest('[data-article-image]').dataset.articleImage,'更换配图'));
+  root.querySelectorAll('img[data-preview-src]').forEach(img=>img.src=img.dataset.previewSrc);
+  root.querySelectorAll('[data-preview-bg]').forEach(el=>el.style.backgroundImage='url('+JSON.stringify(el.dataset.previewBg)+')');
+ }
+ return root.innerHTML;
 }
+
 async function applyFormatImageManagement() {
  formatArticleImages={...pendingFormatArticleImages};
  currentFormatHtml=applyFormatArticleImages(currentFormatBaseHtml||currentFormatHtml);
@@ -2705,33 +3027,16 @@ async function applyFormatImageManagement() {
  renderFormatPreview(currentFormatHtml);
  closeFormatMaterialPicker();
  const input=document.getElementById('format-input')?.value||'';
- const template=document.querySelector('input[name="format-template"]:checked')?.value||'general';
- const themeName=template==='outdoor'?'format-theme-outdoor':'format-theme-general';
- const theme=document.querySelector(`input[name="${themeName}"]:checked`)?.value||'';
+ const {template,theme}=currentFormatSelection;
  await saveLatestCreation('format',input.slice(0,36)||'排版结果',{text:input},{template,theme,style:template==='outdoor'?'outdoor':theme,articleImages:formatArticleImages},{html:currentFormatHtml,baseHtml:currentFormatBaseHtml});
 }
-
-function updateFormatTemplateUI() {
- const template=document.querySelector('input[name="format-template"]:checked')?.value||'general';
- document.getElementById('general-theme-section')?.classList.toggle('hidden',template!=='general');
- document.getElementById('outdoor-theme-section')?.classList.toggle('hidden',template!=='outdoor');
- restoreCurrentFormatResult();
-}
-
-document.addEventListener('DOMContentLoaded',()=>{
- updateFormatTemplateUI();
-});
 
 // 重新排版 - 清除输入和结果
 function resetFormat() {
  const input = document.getElementById('format-input');
  if (input) input.value = '';
 
- const templateRadio = document.querySelector('input[name="format-template"][value="general"]');
- if (templateRadio) templateRadio.checked = true;
- const businessRadio = document.querySelector('input[name="format-theme-general"][value="business"]');
- if (businessRadio) businessRadio.checked = true;
- updateFormatTemplateUI();
+ studioFormatPicker.restore('business');
 
  const resultBox = document.getElementById('format-result');
  if (resultBox) resultBox.classList.add('hidden');
@@ -2762,9 +3067,7 @@ function formatArticle() {
  if (isFormatting) return;
 
  const input = document.getElementById('format-input').value.trim();
- const template = document.querySelector('input[name="format-template"]:checked')?.value || 'general';
- const themeName = template === 'outdoor' ? 'format-theme-outdoor' : 'format-theme-general';
- const selectedTheme = document.querySelector(`input[name="${themeName}"]:checked`)?.value || (template === 'outdoor' ? 'efficient' : 'business');
+ const {template,theme:selectedTheme}=studioFormatPicker.selection;
  const style = template === 'outdoor' ? 'outdoor' : selectedTheme;
  const resultBox = document.getElementById('format-result');
  const outputDiv = document.getElementById('format-output');
@@ -2778,6 +3081,7 @@ function formatArticle() {
 
  isFormatting = true;
 
+ document.getElementById('format-expand').disabled = true;
  if (resultBox) resultBox.classList.remove('hidden');
  if (outputDiv) {
  outputDiv.style.display = 'none';
@@ -2799,7 +3103,8 @@ function formatArticle() {
 
  // 尝试调用后端 API
  console.log('🔄 开始调用排版API:', API_BASE + '/format');
- apiFetch(API_BASE + '/format', {
+ const imported=selectedTheme.startsWith('import-');
+ const formatting=imported ? studioFormatPicker.renderImported(selectedTheme,input).then(html=>({success:true,data:{html}})) : apiFetch(API_BASE + '/format', {
  method: 'POST',
  headers: { 'Content-Type': 'application/json' },
  body: JSON.stringify({ text: input, style, template, theme: selectedTheme })
@@ -2808,10 +3113,11 @@ function formatArticle() {
  console.log('📥 响应状态:', res.status);
  if (!res.ok) throw new Error('后端服务不可用 (HTTP ' + res.status + ')');
  return res.json();
- })
- .then(data => {
+ });
+ formatting.then(data => {
  console.log('📦 API返回数据:', data);
  if (data.success) {
+ currentFormatSelection={template,theme:selectedTheme};
  currentFormatBaseHtml = normalizeFormatImageSlots(data.data.html);
  formatArticleImages=getFormatDefaultImages();
  currentFormatHtml = applyFormatArticleImages(currentFormatBaseHtml);
@@ -2823,10 +3129,12 @@ function formatArticle() {
  }
  })
  .catch(err => {
+ if(imported){alert(err.message);if(previewIframe)previewIframe.srcdoc='<p>导入模板排版失败，请重新选择模板。</p>';return;}
  console.warn('后端排版失败，使用本地 fallback:', err.message);
  // ★ 使用本地 applyFormat 函数作为 fallback
  try {
  const localHtml = normalizeFormatImageSlots(applyFormat(input, selectedTheme, { template }));
+ currentFormatSelection={template,theme:selectedTheme};
  currentFormatBaseHtml=localHtml;formatArticleImages=getFormatDefaultImages();
  currentFormatHtml = applyFormatArticleImages(localHtml);
  if (outputDiv) outputDiv.textContent = currentFormatHtml;
@@ -2851,11 +3159,24 @@ function formatArticle() {
 function renderFormatPreview(html) {
  const previewIframe = document.getElementById('format-preview-iframe');
  if (!previewIframe) return;
+ document.getElementById('format-expand').disabled = !html;
+ previewIframe.srcdoc = formatPreviewDocument(html);
+}
+function openFormatReader() {
+ if (!currentFormatHtml) return;
+ const reader=document.getElementById('format-reader');
+ const frame=reader.querySelector('iframe');
+ frame.srcdoc=formatPreviewDocument(currentFormatHtml,true);
+ reader.showModal();
+ reader.addEventListener('close',()=>frame.removeAttribute('srcdoc'),{once:true});
+}
+function formatPreviewDocument(html, mobile=false) {
  const previewRoot=document.createElement('div');
  previewRoot.innerHTML=html;
  previewRoot.querySelectorAll('img[data-preview-src]').forEach(img=>img.setAttribute('src',img.getAttribute('data-preview-src')));
+ previewRoot.querySelectorAll('[data-preview-bg]').forEach(el=>el.style.backgroundImage='url('+JSON.stringify(el.dataset.previewBg)+')');
  const previewHtml=previewRoot.innerHTML;
- previewIframe.srcdoc = `
+ return `
  <!DOCTYPE html>
  <html>
  <head>
@@ -2878,6 +3199,7 @@ function renderFormatPreview(html) {
  box-shadow: 0 2px 8px rgba(0,0,0,0.1);
  }
  ${getTemplateStyles()}
+ ${mobile ? "body{padding:0;background:white}.preview-wrapper{padding:16px;border-radius:0;box-shadow:none;overflow-wrap:anywhere}" : ""}
  </style>
  </head>
  <body>
@@ -3052,6 +3374,7 @@ function applyOutdoorLocalTheme(html,style){
 }
 
 function applyFormat(text, style, options={}) {
+ if(options.template==='outdoor' && style==='xiumiBusinessBlue') throw new Error('简约商务企业蓝色需要排版服务，请稍后重试。');
  if(options.template==='outdoor'&&['graphitMinimal','sunlightJournal','minimalBlue','midnightGilt','inkScroll','seasaltSoda','oliveJournal','blackTicket'].includes(style))throw new Error('当前组件模板需要连接排版服务，请恢复连接后重试。');
  if (options.template === 'outdoor') return applyOutdoorLocalTheme(applyOutdoorFormat(text),style);
  return applyGeneralFormatLocal(text,style);

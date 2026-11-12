@@ -21,6 +21,13 @@ function detectTextBillingMode(config = {}) {
  return 'pay_as_you_go';
 }
 
+function directOutputOptions(config) {
+ let hostname;
+ try { hostname = new URL(config.apiUrl).hostname; } catch { return {}; }
+ if (hostname !== 'ark.cn-beijing.volces.com' || !/^deepseek-v4(?:\.1|-1)-flash(?:-|$)/i.test(config.model || '')) return {};
+ return { thinking: { type: 'disabled' } };
+}
+
 function requestTextModel(config, payload = {}) {
  const { apiUrl, apiKey, model } = config || {};
  if (!apiUrl || !apiKey || !model) throw new Error('文本生成配置不完整');
@@ -35,4 +42,4 @@ function requestTextModel(config, payload = {}) {
  });
 }
 
-module.exports = { detectTextProvider, detectTextBillingMode, requestTextModel };
+module.exports = { detectTextProvider, detectTextBillingMode, requestTextModel, directOutputOptions };
