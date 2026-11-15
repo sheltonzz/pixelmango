@@ -376,6 +376,17 @@ app.use('/generated',(req,res)=>{
  const dest=path.join(CREATION_ASSET_DIR,owner,name),legacy=path.join(LEGACY_CREATION_ASSET_DIR,owner,name);
  try{if(!fs.existsSync(dest)&&fs.existsSync(legacy)){fs.mkdirSync(path.dirname(dest),{recursive:true});fs.copyFileSync(legacy,dest);}if(!fs.existsSync(dest))return res.status(404).end();res.sendFile(dest);}catch{res.status(404).end();}
 });
+// Only content-versioned public gallery images may be cached across visits.
+// Account pages, API responses and private generated assets retain no-store.
+app.use('/creation-center/assets', express.static(path.join(__dirname, '../public/creation-center/assets'), {
+ setHeaders(res, filePath) {
+  if (/-[a-f0-9]{12}\.webp$/.test(filePath)) {
+   res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+   res.removeHeader('Pragma');
+   res.removeHeader('Expires');
+  }
+ }
+}));
 app.use(express.static(path.join(__dirname, '../public')));
 
 const { createRequestBilling, insightCreditCost } = require('./request-billing');

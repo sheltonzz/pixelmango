@@ -4,6 +4,8 @@
 
 精选内容集中在 `public/creation-center/catalog.json`，图片在同目录的 `assets/` 中。首版通过维护该文件管理作品，不开放投稿或公开写入接口。
 
+图片分为 `thumbnail`（列表和提示词弹窗的 WebP 缩略图）、`image`（点击放大时加载的原尺寸 WebP 预览）、`originalImage`（保留的原始 PNG）。替换原始 PNG 后运行 `python scripts/build-gallery-images.py`（需要 Pillow）更新展示图和目录。生成文件名带内容哈希，公开版本图片缓存一年；目录、页面和私有接口不使用长期缓存。原始 PNG 不删除。
+
 每项包含稳定的 `id`、标题 `title`、分类 `cat`、平台数组 `platforms`（小红书/公众号）、具体用途 `usage`、图片地址 `image`、完整模板提示词 `prompt`、变量数组 `variables`（key、label、default、required）和可选比例 `aspectRatio`。替换图片或文字时保留原 id。新增分类需同步页面的分类列表。
 
 浏览、筛选、查看及复制无需登录。“使用提示词”跳转 `/studio?creation=<id>`，沿用现有登录。正式账户初始化、旧草稿恢复后再导入提示词，进入 AI 生图新增的“模板创作”tab，预填变量示例；修改字段后自动替换占位符，可展开修改模板正文并查看最终提示词；变量与正文草稿在本次页面内按模板分别保留，可恢复原始正文。“自由创作”保留原功能和独立输入。需要用户主动点击生成，沿用现有模型、积分、保存和下载流程。创作中心不调用生成接口，不自动扣费。
