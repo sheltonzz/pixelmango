@@ -387,4 +387,4 @@ function createTools(deps) {
     }
   };
 }
-module.exports = { createTools, parseResult, formatArticle, publicIp };
+module.exports = { createTools, parseResult, formatArticle, publicIp, downloadImage };

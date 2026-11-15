@@ -27,3 +27,8 @@ app-private-key.*
 *.log
 security-logs/
 *.jsonl.gz
+
+# Local generated media, experiments, browser profiles and build tooling
+output/
+__pycache__/
+*.pyc

@@ -96,10 +96,11 @@ CREATE TABLE IF NOT EXISTS credit_allocations (
  PRIMARY KEY(reservation_id,lot_id)
 );`);
 const productSeed = [
+ ['monthly_500','月度体验会员',500,4900,0],
  ['monthly_1000','月度会员',1000,9900,1],
  ['monthly_2500','月度进阶会员',2500,19900,2]
 ];
-db.exec("UPDATE products SET active=0 WHERE id NOT IN ('monthly_1000','monthly_2500')");
+db.exec("UPDATE products SET active=0 WHERE id NOT IN ('monthly_500','monthly_1000','monthly_2500')");
 const seedProduct = db.prepare(`INSERT INTO products(id,name,credits,price_cents,active,sort_order,validity_days)
  VALUES(?,?,?,?,1,?,30) ON CONFLICT(id) DO UPDATE SET name=excluded.name,credits=excluded.credits,
  price_cents=excluded.price_cents,active=1,sort_order=excluded.sort_order,validity_days=30`);

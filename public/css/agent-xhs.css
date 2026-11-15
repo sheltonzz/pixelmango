@@ -102,6 +102,15 @@
 .xhs-poster-options{display:grid;gap:10px;margin:14px 0;padding:16px;border:1px solid var(--line);border-radius:14px;background:var(--panel)}
 .xhs-poster-options p{margin:0;font-weight:700;color:var(--text)}
 .xhs-poster-option-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.xhs-step-error{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.xhs-step-error .tool-error{flex:1;min-width:0}
+.xhs-step-retry{min-width:44px;min-height:44px;font-size:22px}
+.xhs-step-retry[aria-busy="true"]{opacity:.6}
+[data-retry-error]{flex-basis:100%;color:var(--muted)}
+[data-xhs-invitation]{min-width:0;border:0;padding:0;margin:16px 0}
+[data-xhs-invitation] label{display:grid;gap:6px}
+[data-xhs-invitation] textarea{width:100%;box-sizing:border-box}
+[data-xhs-invitation]>small{display:block;margin:10px 0}
 .xhs-poster-option-grid label{display:grid;gap:6px;font-size:13px}
 .xhs-poster-option-grid select{width:100%;min-height:44px}
 .xhs-poster-options small{color:var(--muted,#68716a);line-height:1.5}

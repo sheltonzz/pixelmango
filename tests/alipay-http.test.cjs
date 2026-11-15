@@ -16,6 +16,12 @@ test('payment HTTP routes protect ownership and production simulation; callback 
   assert.equal((await fetch(base+'/api/billing/orders')).status,401);
   const login=async username=>{const r=await post('/api/auth/login',{username,password:'fixture-password'});assert.equal(r.status,200);return r.headers.get('set-cookie').split(';')[0];};
   const owner=await login('fixture1'),other=await login('fixture2');
+  const catalog=await fetch(base+'/api/billing/products',{headers:{cookie:owner}});
+  assert.ok((await catalog.json()).data.products.some(p=>p.id==='monthly_500'&&p.price_cents===4900&&p.credits===500));
+  const starterResponse=await post('/api/billing/orders',{productId:'monthly_500',amount_cents:1,credits:999999},owner);
+  assert.equal(starterResponse.status,200);
+  const starter=(await starterResponse.json()).data.order;
+  assert.equal(starter.amount_cents,4900);assert.equal(starter.credits,500);
   const created=await post('/api/billing/orders',{productId:'monthly_1000',amount_cents:1,credits:999999},owner);assert.equal(created.status,200);const {data:{order}}=await created.json();assert.equal(order.amount_cents,9900);assert.equal(order.credits,1000);
   for(const suffix of ['alipay','check'])assert.equal((await post(`/api/billing/orders/${order.id}/${suffix}`,{},other)).status,404);
   assert.equal((await post(`/api/billing/orders/${order.id}/simulate-pay`,{},owner)).status,403);

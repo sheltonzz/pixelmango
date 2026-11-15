@@ -20,7 +20,14 @@ test('membership batches expire independently and refunds retain their expiry',(
   assert.equal(billing.wallet('new-user').balance,100);
   assert.equal(billing.claimRegistrationBonus('same-device','device-1').granted,false);
   assert.equal(billing.wallet('same-device').balance,0);
-  assert.deepEqual(billing.products().map(p=>[p.credits,p.price_cents,p.validity_days]),[[1000,9900,30],[2500,19900,30]]);
+  assert.deepEqual(billing.products().map(p=>[p.credits,p.price_cents,p.validity_days]),[[500,4900,30],[1000,9900,30],[2500,19900,30]]);
+  const starter=billing.createOrder('new-user','monthly_500');
+  assert.equal(starter.amount_cents,4900);
+  assert.equal(starter.credits,500);
+  billing.simulatePay('new-user',starter.id);
+  billing.simulatePay('new-user',starter.id);
+  assert.equal(billing.wallet('new-user').balance,600);
+  assert.equal(billing.wallet('new-user').memberships.length,1);
   const first=billing.createOrder('test','monthly_1000');
   const paid=billing.simulatePay('test',first.id);
   billing.simulatePay('test',first.id);

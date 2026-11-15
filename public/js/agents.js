@@ -48,12 +48,13 @@
     if(['work','xhs'].includes(next)){activePlatform=next;localStorage.setItem('pm-platform',next);}
     $('workspace-platform').hidden=!['work','xhs'].includes(next);document.querySelectorAll('[data-platform]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.platform===activePlatform)));
     workspaceUI?.close();xhsUI?.close();
-    ['work','team','history','settings','toolkit','knowledge','chat','memory','xhs','about'].forEach(name => $(`${name}-view`).hidden = name !== next);
+    ['work','team','history','settings','toolkit','knowledge','chat','memory','xhs','about','creation-center'].forEach(name => $(`${name}-view`).hidden = name !== next);
     document.querySelectorAll('.nav[data-view]').forEach(button => { button.classList.toggle('active', (button.dataset.view === next || (next==='xhs'&&button.dataset.view==='work'))); button.setAttribute('aria-current', button.dataset.view === next ? 'page' : 'false'); });
-    $('view-name').textContent = { work:'公众号创作', team:'专家团队', history:'任务记录', settings:'服务设置',toolkit:'专家配置',knowledge:'知识库',chat:'工作群聊',memory:'记忆',xhs:'小红书创作',about:'关于' }[next];
+    $('view-name').textContent = { 'creation-center':'创作中心', work:'公众号创作', team:'专家团队', history:'任务记录', settings:'服务设置',toolkit:'专家配置',knowledge:'知识库',chat:'工作群聊',memory:'记忆',xhs:'小红书创作',about:'关于' }[next];
     setSidebarOpen(false);
     if(['settings','toolkit','memory'].includes(next)) {(next==='settings'?settingsUI:toolkitUI).open();if(next==='memory'){selectMemoryTab(memoryTab);if(memoryTab==='ip')xhsUI?.open('ips',false,openConversation);}history.replaceState(null,'','#'+(requested==='ips'?'memory':next));}
-    else if(['#ips','#xhs','#settings','#toolkit','#knowledge','#chat','#memory','#about'].includes(location.hash))history.replaceState(null,'',location.pathname);
+    else if(['#creation-center','#history','#team','#ips','#xhs','#settings','#toolkit','#knowledge','#chat','#memory','#about'].includes(location.hash))history.replaceState(null,'',location.pathname);
+    if(next==='creation-center'){const frame=$('creation-center-frame');if(!frame.getAttribute('src'))frame.src='/creation-center/gallery.html';history.replaceState(null,'','#creation-center');}
     if(next==='about'){history.replaceState(null,'','#about');renderAboutSkills();}
     if (next === 'history') {refreshList().catch(error => toast(error.message));if(user)xhsUI?.open('history',historyTrash);}
     if(next==='xhs'){xhsUI?.open(next);history.replaceState(null,'','#'+next);}
@@ -439,12 +440,14 @@
   document.querySelector('#xhs-create .xhs-composer-footer').after(xhsQuestions);
   mountConversation(document.querySelector('#xhs-create .xhs-create-intro h2'),
     xhsQuestions, $('xhs-create').elements.brief, window.xhsExperts[0], [
-      '刚开始做手冲咖啡账号，第一篇笔记可以写什么？',
-      '周六有场新品试饮，做一张招募海报需要哪些信息？',
-      '三天的旅行攻略，怎么拆成五页小红书笔记？'
+      '做一篇水杯对比测评：宽口杯方便放冰块，窄口杯更好单手握持，用两页图展示区别。',
+      '做一篇手冲咖啡入门教程，分三页图解折滤纸、润湿滤纸和注水。',
+      '为周六的咖啡试饮做一张招募海报，主标题用「来喝一杯」。',
+      window.xhsInvitation.exampleRequest,
+      '写一篇周末徒步随记，从林间石阶写到山顶休息，用温暖的手绘风格。'
     ]);
   document.addEventListener('click',e=>{const b=e.target.closest('[data-xhs-task]');if(b)xhsUI.load(b.dataset.xhsTask).catch(error=>toast(error.message));});
-  const initialSettings=['#ips','#xhs','#settings','#toolkit','#knowledge','#chat','#memory','#about'].includes(location.hash)?location.hash.slice(1):'';
+  const initialSettings=['#creation-center','#history','#team','#ips','#xhs','#settings','#toolkit','#knowledge','#chat','#memory','#about'].includes(location.hash)?location.hash.slice(1):'';
   render(); initialize().then(()=>{setView(initialSettings||activePlatform);
     const draftKey='pixelmango-new-xhs-brief';
     const brief=initialSettings==='xhs' && user && sessionStorage.getItem(draftKey);

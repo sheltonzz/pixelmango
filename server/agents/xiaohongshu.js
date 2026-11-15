@@ -1,4 +1,5 @@
 const {syncBrief}=require('./xhs-brief');
+const invitationTemplate=require('../../public/templates/xiaohongshu/invitation');
 const {impact}=require('../../public/templates/xiaohongshu/plan-impact');
 const {randomUUID}=require('node:crypto');
 const {parse}=require('./xhs-prompts');
@@ -8,7 +9,7 @@ const {reviewFingerprint,currentReview,reviewIssues,publicationMetrics,normalize
 const {splitDraft}=require('./xhs-pages');
 const originals=require('./xhs-originals');
 const visualStyle=require('../../public/templates/xiaohongshu/styles');
-const {campaignPrompt}=require('./xhs-poster-composition');
+const buildImageRequest=require('./xhs-image-request');
 const visualExamples=require('./xhs-visual-examples.json');
 const fail=message=>Object.assign(new Error(message),{status:400});
 function createXhs({db,tools,billing,publisher,browserPublisher,memoryAdvisor}){
@@ -19,7 +20,7 @@ function createXhs({db,tools,billing,publisher,browserPublisher,memoryAdvisor}){
  const publishing=new Map(), accountQueue=new Map();
  const save=(r,settingsChange=false)=>{if(!settingsChange&&active.has(r.id)){const existing=db.prepare('SELECT payload FROM xhs_records WHERE id=?').get(r.id);if(existing){const saved=JSON.parse(existing.payload);if(saved.posterFont)r.posterFont=saved.posterFont;}}if(r.kind==='task')syncBrief(r);r.updatedAt=new Date().toISOString();db.prepare('INSERT INTO xhs_records VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload').run(r.id,r.userId,r.kind,JSON.stringify(r));if(['task','profile'].includes(r.kind))operations.observe(db,r,'xiaohongshu');return r;};
  const record=(u,id,kind)=>{const row=db.prepare('SELECT payload FROM xhs_records WHERE id=? AND user_id=?').get(id,u);if(!row)throw fail('记录不存在');const r=JSON.parse(row.payload);if(kind&&r.kind!==kind)throw fail('记录类型不匹配');return r;};
- const owned=(u,id,kind)=>{const r=record(u,id,kind);if(r.deletedAt)throw fail('记录不存在');return normalizeReview(r);};
+ const owned=(u,id,kind)=>{const r=record(u,id,kind);if(r.deletedAt)throw fail('记录不存在');if(r.creationMode==='poster'&&!['photo','invitation'].includes(r.posterLayout))r.posterLayout='photo';return normalizeReview(r);};
  const cleanup=r=>{for(const image of [...(r.originalPhotos||[]),...Object.values(r.images||{}),...(r.imageHistory||[]).map(x=>x.image),...Object.values(r.publishPages||{}),...Object.values(r.posterAssets||{})]){try{require('node:fs').rmSync(tools.assetPath(image),{force:true});}catch{}}};
  const purgeExpired=u=>{const cutoff=Date.now()-30*24*60*60*1000;for(const row of db.prepare('SELECT payload FROM xhs_records WHERE user_id=? AND kind=?').all(u,'task')){const r=JSON.parse(row.payload);if(r.deletedAt&&Date.parse(r.deletedAt)<cutoff){cleanup(r);db.prepare('DELETE FROM xhs_records WHERE id=? AND user_id=?').run(r.id,u);}}};
  const list=(u,kind,trashed=false)=>{if(kind==='task')purgeExpired(u);return db.prepare('SELECT payload FROM xhs_records WHERE user_id=? AND kind=? ORDER BY rowid DESC').all(u,kind).map(r=>JSON.parse(r.payload)).filter(r=>Boolean(r.deletedAt)===trashed);};
@@ -45,7 +46,7 @@ function createXhs({db,tools,billing,publisher,browserPublisher,memoryAdvisor}){
  const text=(role,input)=>tools.text(role,{...input,knowledgeIds:null});
  function setCreationType(r,type){
   if(type==='poster'){
-   r.creationMode='poster';r.posterLayout=r.posterLayout||'photo';r.posterFont=r.posterFont||'system';
+   r.creationMode='poster';r.posterLayout=r.posterLayout||(r.intake?.scene==='invitation'?'invitation':'photo');r.posterFont=r.posterFont||(r.posterLayout==='invitation'?'wenkai':'system');
    r.productionType='mixed';r.imageTextMode='full';r.materialSource='none';r.useHot=false;
   }else if(r.creationMode==='poster'){
    r.creationMode='idea';delete r.posterLayout;r.productionType=null;r.imageTextMode=null;r.materialSource=null;
@@ -114,15 +115,11 @@ function createXhs({db,tools,billing,publisher,browserPublisher,memoryAdvisor}){
   await audit(user,r);if(!r.review.approved&&await correctBrief(user,r))return;if(r.review.approved&&copyPending(r))return;r.confirmedPlan=true;r.publishPages={...r.images};r.status=r.review.approved?'done':'awaiting_revision';save(r);
  }
  async function generatePage(user,r,index,prompt){
-  const supportsReference=Boolean(tools.imageReferenceSupported?.());
-  const referenceImage=supportsReference&&index>0?r.images[0]:undefined;
-  const posterComposition=r.posterLayout==='brand'?'主视觉供品牌版式中部偏左的组合画框裁切使用：主体放在画面中央，保留人物和产品完整，四周可适度裁切；背景延伸至画面边缘，不绘制海报框架、文字卡片或底部行动区。':'画面铺满，主体完整，顶部和底部保留可读文字的低细节区域。';
-  const isCampaign=r.creationMode==='poster'&&r.posterLayout==='brand';
-  const posterStyle=visualStyle.styles[r.templateStyle]||visualStyle.styles.notion;
-  const posterPalette=visualStyle.palettes[r.palette]?.colors||posterStyle.palette;
-  const finalPrompt=(isCampaign?campaignPrompt({subject:visualStyle.base(prompt),heading:r.note.pages[index].heading,body:r.note.pages[index].body,style:posterStyle,palette:posterPalette,componentStyle:r.design.pages[index]?.componentStyle}):r.creationMode==='poster'?`为一张 1080×1440 竖版营销海报生成无字主视觉。${prompt}\n主题：${r.note.pages[index].heading}。视觉风格：${posterStyle.name}。配色：${posterPalette.join('，')}。${posterComposition}不要生成文字、字母、数字、Logo、二维码、水印或边框，文字由程序排版。`:visualStyle.compile({prompt,style:r.templateStyle,layout:r.design.pages[index].layout,palette:r.palette,mode:r.mode,page:r.note.pages[index],imageTextMode:r.imageTextMode,productionType:r.productionType,placement:r.design.pages[index].placement,density:r.design.pages[index].density,index,total:r.note.pages.length}))+(referenceImage?'\n参考图是本组第1页：仅沿用配色、笔触与人物设计，按本页内容重新构图，不复制参考图中的文字。':'');
-  r.generationPrompts={...(r.generationPrompts||{}),[index]:{prompt:finalPrompt,mode:r.mode,posterVisualMode:isCampaign?'campaign':'visual',at:new Date().toISOString(),anchor:referenceImage?.name||null}};save(r);
-  return tools.image(finalPrompt,r.id,user.id,'r'+Date.now()+'_a'+index,null,{portrait:true,referenceImage,...(r.creationMode!=='poster'&&r.productionType==='mixed'&&r.mode==='ai'?{outputSize:visualStyle.imageSize(r.note.pages[index],r.design.pages[index].layout,r.design.pages[index].placement)}:{})});
+  const {finalPrompt,options}=buildImageRequest(r,index,prompt);
+  r.generationPrompts={...(r.generationPrompts||{}),[index]:{prompt:finalPrompt,mode:r.mode,posterVisualMode:'visual',at:new Date().toISOString(),anchor:null}};save(r);
+  const image=await tools.image(finalPrompt,r.id,user.id,'r'+Date.now()+'_a'+index,null,options);
+  if(r.creationMode==='poster'&&r.posterLayout==='invitation')image.posterVisualMode='invitation-card';
+  return image;
  }
  async function preparePageLayout(user,r,authorized=false){
   if(r.mode==='ai-full'||r.imageTextMode==='none'||r.creationMode==='photos'||r.creationMode==='poster')return;
@@ -157,16 +154,27 @@ function createXhs({db,tools,billing,publisher,browserPublisher,memoryAdvisor}){
   if(r.creationMode==='photos')return planPhotos(user,r);
   if(!await ensureBrief(user,r)||sourcePending(r))return;
   if(!r.imageTextMode)r.imageTextMode='full';
-  if(!r.note){await writerReference(user,r);r.note=await paid(user,r,1,'笔记文案师 · 创作笔记',()=>text('xhs_note',{creationBrief:syncBrief(r),creationMode:r.creationMode,posterLayout:r.posterLayout,externalReferences:r.writerReferences||[],referenceWarning:r.writerReferencesWarning||'',brief:r.selectedBrief||r.brief,imageTextMode:r.imageTextMode,profileMarkdown:r.profileMarkdown,profile:r.profile,coachGuidance:r.intake?.guidance,research:r.research?.data||null,researchWarning:r.researchWarning||''}));}save(r);
+  if(!r.note){await writerReference(user,r);r.note=await paid(user,r,1,'笔记文案师 · 创作笔记',()=>text('xhs_note',{creationBrief:syncBrief(r),scene:r.intake?.scene||'general',creationMode:r.creationMode,posterLayout:r.posterLayout,externalReferences:r.writerReferences||[],referenceWarning:r.writerReferencesWarning||'',brief:r.selectedBrief||r.brief,imageTextMode:r.imageTextMode,profileMarkdown:r.profileMarkdown,profile:r.profile,coachGuidance:r.intake?.guidance,research:r.research?.data||null,researchWarning:r.researchWarning||''}));}save(r);
   await audit(user,r);if(!r.review.approved){if(await correctBrief(user,r))return;r.status='awaiting_revision';save(r);return;}
   if(copyPending(r))return;
   if(!r.productionType&&!r.design){r.status='awaiting_image_text';save(r);return;}
   if(await require('./xhs-image-copy').arrange(r,source=>paid(user,r,1,'笔记文案师 · 整理纯图笔记完整正文',async()=>{const result=parse('xhs_draft_summary',await text('xhs_draft_summary',{purpose:'image_only_full_copy',sourceNote:{title:r.note.title,body:source.body,tags:r.note.tags},bodyLimit:source.limit,pages:source.pages}));return result.body;}))){await audit(user,r);save(r);}
-  if(!r.design){await reference(user,r,'xhs_designer','designReferences',`${r.note.title||r.brief} 图文设计 视觉案例 排版参考`,'配图专家 · Tavily 视觉参考');r.design=await paid(user,r,1,'配图专家 · 制定逐页方案与推荐风格',async()=>{const out=parse('xhs_design',await text('xhs_design',{creationBrief:syncBrief(r),creationMode:r.creationMode,posterLayout:r.posterLayout,brief:r.brief,imageTextMode:r.imageTextMode,productionType:r.productionType,visualExamples,regionRules:visualStyle.regionPlan(r.note.pages[0]),profileMarkdown:r.profileMarkdown,profile:r.profile,note:r.note,externalReferences:r.designReferences||[],referenceWarning:r.designReferencesWarning||''}),r);if(r.creationBrief.pageCount&&out.pages.length!==r.creationBrief.pageCount)throw fail('配图方案页数须符合用户确认的页数要求');return out;});}
+  if(!r.design&&r.creationMode==='poster'&&r.posterLayout==='invitation'){
+   r.design={reason:'使用邀请函模板，填写邀约背景、主标题与视觉风格后生成。',recommendedMode:'ai',templateStyle:r.templateStyle||'notion',pages:r.note.pages.map(()=>({layout:'balanced',prompt:'使用邀请函模板变量'}))};
+  }
+  if(!r.design){await reference(user,r,'xhs_designer','designReferences',`${r.note.title||r.brief} 图文设计 视觉案例 排版参考`,'配图专家 · Tavily 视觉参考');r.design=await paid(user,r,1,'配图专家 · 制定逐页方案与推荐风格',async()=>{const out=parse('xhs_design',await text('xhs_design',{creationBrief:syncBrief(r),scene:r.intake?.scene||'general',creationMode:r.creationMode,posterLayout:r.posterLayout,brief:r.brief,imageTextMode:r.imageTextMode,productionType:r.productionType,visualExamples,regionRules:visualStyle.regionPlan(r.note.pages[0]),profileMarkdown:r.profileMarkdown,profile:r.profile,note:r.note,externalReferences:r.designReferences||[],referenceWarning:r.designReferencesWarning||''}),r);if(r.creationBrief.pageCount&&out.pages.length!==r.creationBrief.pageCount)throw fail('配图方案页数须符合用户确认的页数要求');
+    if(r.productionType!=='text' && out.pages.length===r.note.pages.length){
+     await require('./xhs-distinct-scenes').repair(out.pages,async indices=>{
+      const note={...r.note,pages:indices.map(i=>r.note.pages[i])};
+      const input={note,brief:r.brief,productionType:r.productionType,style:out.templateStyle,palette:out.palette,design:{pages:indices.map(i=>out.pages[i])},avoidScenes:out.pages.filter((_,i)=>!indices.includes(i)).map(p=>p.prompt)};
+      return parse('xhs_prompt_rewrite',await text('xhs_prompt_rewrite',input),{note}).pages;
+     },r.note.pages);
+    }
+    return out;});}
   if(r.productionType==='text')r.design.pages=r.design.pages.map((p,i)=>({...p,...(r.note.pages[i]?.body.length>180?{layout:'dense',density:'dense'}:{})}));
   if(r.design.pages.length!==r.note.pages.length){r.visualProposal=r.design;r.design=null;r.status='awaiting_visual_pages';save(r);return;}
   if(r.pendingVisualRevision){const old=r.pendingVisualRevision;if(old.design.pages.length===r.design.pages.length){r.design.pages=r.design.pages.map((page,i)=>old.affected.includes(i)?page:old.design.pages[i]);}r.design.recommendedMode=old.mode;r.design.palette=old.palette;r.templateStyle=old.templateStyle;delete r.pendingVisualRevision;}
-  r.visualVersion=2;r.mode=r.productionType==='text'?'template':r.productionType?'ai':r.imageTextMode==='none'?'ai':r.mode||r.design.recommendedMode;r.templateStyle=r.templateStyle||r.design.templateStyle||'notion';r.palette=r.palette||r.design.palette||'default';r.styleRecommendation={templateStyle:r.templateStyle,reason:r.design.styleReason||r.design.reason,mode:r.mode,modeReason:r.design.modeReason||visualStyle.recommend(r.templateStyle,r.note.pages,r.imageTextMode).reason};
+  r.visualVersion=2;r.mode=r.productionType==='text'?'template':r.creationMode==='poster'||r.imageTextMode==='none'?'ai':r.mode||'ai-full';r.templateStyle=r.templateStyle||r.design.templateStyle||'notion';r.palette=r.palette||r.design.palette||'default';r.styleRecommendation={templateStyle:r.templateStyle,reason:r.design.styleReason||r.design.reason,mode:r.mode,modeReason:r.design.modeReason||visualStyle.recommend(r.templateStyle,r.note.pages,r.imageTextMode).reason};
   await preparePageLayout(user,r);
   // The approval covers note and page copy, not the visual prompts or finished images.
   r.review.fingerprint=reviewFingerprint(r);r.status='awaiting_plan';save(r);
@@ -304,7 +312,7 @@ function createXhs({db,tools,billing,publisher,browserPublisher,memoryAdvisor}){
   confirmImageText(user,id,input){check(user);const r=owned(user.id,id,'task');if(!['awaiting_image_text','awaiting_pagination'].includes(r.status)||input.confirmed!==true)throw fail('请确认制作方式');
    if(r.status==='awaiting_pagination'){r.sourceNote.body=bounded(input.body,3000,'调整后的正文');delete r.paginationCount;save(r);return run(user,r,()=>planDraft(user,r));}
    const type=input.productionType||({full:'mixed',summary:'mixed',none:'images'}[input.imageTextMode]);if(!['text','images','mixed'].includes(type))throw fail('请选择仅文字、仅图片或文字配图');
-   r.productionType=type;r.imageTextMode=type==='images'?'none':'full';r.mode=type==='text'?'template':'ai';save(r);return run(user,r,()=>r.creationMode==='draft'?planDraft(user,r):plan(user,r));
+   r.productionType=type;r.imageTextMode=type==='images'?'none':'full';r.mode=type==='text'?'template':type==='mixed'&&r.creationMode!=='poster'?'ai-full':'ai';save(r);return run(user,r,()=>r.creationMode==='draft'?planDraft(user,r):plan(user,r));
   },
   revise(user,id,input){check(user);const r=owned(user.id,id,'task');if(input.confirmed!==true||!['awaiting_revision','awaiting_plan','done','awaiting_images'].includes(r.status)||publishing.has(id)||r.publishAttempt?.status==='unknown'||!currentReview(r)||input.fingerprint!==r.review.fingerprint)throw fail('请查看当前审核意见并确认修改');if(!r.review.blockingIssues.length&&!r.review.suggestions.length)throw fail('当前没有待处理的审核建议');const feedback=input.feedback?bounded(input.feedback,2000,'补充修改要求'):'';let editedNote;if(input.editedNote){const n=input.editedNote;const parsed=parse(r.creationMode==='photos'?'xhs_photo_note':'xhs_note',{...n,pages:r.note.pages},r);editedNote={title:parsed.title,body:parsed.body,tags:parsed.tags};}r.revision={review:structuredClone(r.review),feedback,editedNote};if(!feedback)r.revision.review.suggestions=[];save(r);return run(user,r,()=>revisePlan(user,r));},
   reflow(user,id,input){check(user);const r=owned(user.id,id,'task');if(publishing.has(id)||r.creationMode==='photos'||r.creationMode==='poster'||!r.note||!r.design||!['awaiting_plan','awaiting_images','done','failed'].includes(r.status))throw fail('请先完成当前操作，再调整分页');
@@ -359,8 +367,8 @@ function createXhs({db,tools,billing,publisher,browserPublisher,memoryAdvisor}){
    const minBudget=creationMode==='draft'?2:3;if(!Number.isInteger(input.budget)||input.budget<minBudget||input.budget>100||input.confirmed!==true)throw fail(`请确认${minBudget}–100积分的任务预算`);
    if(list(user.id,'task').length>=100)throw fail('小红书任务已达100个');
    const profileMarkdown=profile?(profile.profileMarkdown||toMarkdown(profile.card,{version:profile.versions.length})):null;
-   if(creationMode==='poster'&&input.posterLayout!==undefined&&!['photo','brand'].includes(input.posterLayout))throw fail('海报版式无效');
-   const r={id:randomUUID(),userId:user.id,kind:'task',createdAt:new Date().toISOString(),platform:'xiaohongshu',workflowVersion:3,creationMode,posterLayout:creationMode==='poster'?input.posterLayout||'photo':undefined,posterFont:creationMode==='poster'?'system':undefined,profileId:profile?.id||null,profile:profile?structuredClone(profile.card):null,profileMarkdown,profileVersion:profile?.versions.length||0,sourceNote,brief,budget:input.budget,spent:0,status:'idle',events:[],images:{},publishPages:{}};
+   if(creationMode==='poster'&&input.posterLayout!==undefined&&!['photo','invitation'].includes(input.posterLayout))throw fail('海报版式无效');
+   const r={id:randomUUID(),userId:user.id,kind:'task',createdAt:new Date().toISOString(),platform:'xiaohongshu',workflowVersion:3,creationMode,posterLayout:creationMode==='poster'?input.posterLayout||'photo':undefined,posterFont:creationMode==='poster'?(input.posterLayout==='invitation'?'wenkai':'system'):undefined,profileId:profile?.id||null,profile:profile?structuredClone(profile.card):null,profileMarkdown,profileVersion:profile?.versions.length||0,sourceNote,brief,budget:input.budget,spent:0,status:'idle',events:[],images:{},publishPages:{}};
    if(photos){r.originalPhotos=originals.savePhotos(r.id,photos,tools.assetPath,user.id);r.photoOrder=photos.map((_,i)=>i);r.mode='original';r.images=Object.fromEntries(r.originalPhotos.map((image,i)=>[i,image]));}
    r.useHot=input.useHot!==false;save(r);return run(user,r,()=>creationMode==='draft'?planDraft(user,r):prepare(user,r));
   },
@@ -370,7 +378,7 @@ function createXhs({db,tools,billing,publisher,browserPublisher,memoryAdvisor}){
   },
   confirmTopic(user,id,input){check(user);const r=owned(user.id,id,'task');if(r.status!=='awaiting_topic'||input.confirmed!==true)throw fail('请先查看并确认选题建议');const topic=r.topicSuggestions?.topics?.[input.index];const custom=input.brief?bounded(input.brief,6000,'选题要求'):'';if(!custom&&(!Number.isInteger(input.index)||!topic))throw fail('请选择选题或填写自己的选题');r.selectedBrief=[r.brief,'用户已确认的创作方向：',custom||`${topic.title}\n${topic.angle}\n需遵循的素材要求：${topic.materials}`].join('\n');save(r);return run(user,r,()=>plan(user,r));},
   answerBrief(user,id,input){check(user);const r=owned(user.id,id,'task');if(r.status!=='awaiting_input'||input.confirmed!==true)throw fail('当前无需补充信息');const answer=bounded(input.answer,2000,'补充信息');if(r.brief.length+answer.length>8000)throw fail('补充信息过长，请精简');r.brief+='\n用户补充：'+answer;delete r.intake;if(r.creationMode==='photos')delete r.photoObservations;save(r);if(memoryAdvisor)void memoryAdvisor.consider(user,{text:answer,platform:'xiaohongshu',source:'小红书任务补充',sourceRef:`task:${r.id}:answer:${r.updatedAt}`}).catch(error=>console.warn('[记忆判断失败]',error.message));return run(user,r,()=>prepare(user,r));},
-  resolveCapacity(user,id,input){check(user);const r=owned(user.id,id,'task');if(!r.note||!r.design||!(r.status==='awaiting_capacity'||r.status==='failed'&&/超过9页|这一段内容较长/.test(r.error||''))||publishing.has(id)||r.publishAttempt?.status==='unknown')throw fail('当前任务无需调整分页');
+  resolveCapacity(user,id,input){check(user);const r=owned(user.id,id,'task');if(!r.note||!r.design||!(r.status==='awaiting_capacity'||r.status==='failed'&&(/超过9页|这一段内容较长/.test(r.error||'')||r.events?.at(-1)?.label==='笔记文案师 · 精简入图文字'))||publishing.has(id)||r.publishAttempt?.status==='unknown')throw fail('当前任务无需调整分页');
    if(!['retry','text','edit','shorten'].includes(input.action)||input.confirmed!==true)throw fail('请选择处理方式');
    if(input.maxCost!==(input.action==='shorten'?3:input.action==='text'?1:2))throw fail('请确认本次调整的最高积分');
    const body=input.action==='edit'?bounded(input.body,12000,'修改后的文案'):null;
@@ -381,14 +389,16 @@ function createXhs({db,tools,billing,publisher,browserPublisher,memoryAdvisor}){
      if(input.action==='edit'){r.note.pages=[{heading:r.note.title,body}];r.design.pages=[{...r.design.pages[0],layout:'dense',density:'dense'}];}
      if(input.action==='shorten'){if(input.confirmedCost!==1)throw fail('请确认精简文字1积分');const result=await paid(user,r,1,'笔记文案师 · 精简入图文字',async()=>parse('xhs_capacity_copy',await text('xhs_capacity_copy',{pages:r.note.pages,brief:r.brief,productionType:r.productionType}),r));r.note.pages=result.pages;r.design.pages=result.pages.map((_,i)=>({...original.design.pages[Math.min(i,original.design.pages.length-1)],layout:'dense',density:'dense'}));}
      await preparePageLayout(user,r,true);if(input.action!=='retry'){r.imageHistory=[...(r.imageHistory||[]),...Object.entries(r.images||{}).map(([index,image])=>({index:Number(index),image,at:new Date().toISOString()}))];r.images={};}r.confirmedPlan=false;r.publishPages={};delete r.review;r.status='awaiting_plan';r.error='';delete r.errorCode;save(r);
-    }catch(error){Object.assign(r,original);throw error;}
+    }catch(error){Object.assign(r,original);if(input.action==='shorten'&&!error.code)error.code='XHS_PAGE_CAPACITY';throw error;}
    });
   },
   rewritePrompts(user,id,input){check(user);const r=owned(user.id,id,'task');if(input.confirmedCost!==1||!r.note||!r.design||r.creationMode==='photos'||r.productionType==='text'||!['awaiting_plan','awaiting_images','done','failed'].includes(r.status)||publishing.has(id)||r.publishAttempt?.status==='unknown')throw fail('请先完成当前操作并确认1积分');
+   const index=Number(input.index);if(!Number.isInteger(index)||index<0||index>=r.note.pages.length)throw fail('请选择要重新生成提示词的页面');
    return run(user,r,async()=>{
-    const result=await paid(user,r,1,'配图专家 · 重新生成逐页提示词',async()=>parse('xhs_prompt_rewrite',await text('xhs_prompt_rewrite',{note:r.note,brief:r.brief,productionType:r.productionType,style:visualStyle.styles[r.templateStyle||'notion'],palette:visualStyle.palettes[r.palette||'default'],design:r.design}),r));
-    r.imageHistory=[...(r.imageHistory||[]),...Object.entries(r.images||{}).map(([index,image])=>({index:Number(index),image,at:new Date().toISOString()}))];r.images={};r.publishPages={};delete r.review;delete r.published;delete r.publishAttempt;
-    r.design.pages=r.design.pages.map((page,i)=>({...page,prompt:visualStyle.apply(visualStyle.withLayout(result.pages[i].prompt,page.layout),r.templateStyle||'notion')}));
+    const note={...r.note,pages:[r.note.pages[index]]};
+    const result=await paid(user,r,1,'配图专家 · 第'+(index+1)+'页重写提示词',async()=>parse('xhs_prompt_rewrite',await text('xhs_prompt_rewrite',{note,allPages:r.note.pages,pageNumbers:[index+1],mode:r.mode,brief:r.brief,productionType:r.productionType,style:visualStyle.styles[r.templateStyle||'notion'],palette:visualStyle.palettes[r.palette||'default'],design:{pages:[r.design.pages[index]]}}),{note}));
+    r.imageHistory=r.imageHistory||[];if(r.images[index])r.imageHistory.push({index,image:r.images[index],at:new Date().toISOString()});delete r.images[index];r.publishPages={};delete r.review;delete r.published;delete r.publishAttempt;
+    r.design.pages[index]={...r.design.pages[index],prompt:visualStyle.apply(visualStyle.withLayout(result.pages[0].prompt,r.design.pages[index].layout),r.templateStyle||'notion')};
     r.design.reason='已按当前风格、配色和图文分区重写提示词，文案与分页保留。请确认后生成图片；原图片保留在历史记录中。';r.confirmedPlan=false;r.status='awaiting_plan';save(r);
    });
   },
@@ -401,7 +411,7 @@ function createXhs({db,tools,billing,publisher,browserPublisher,memoryAdvisor}){
     if(changed){delete r.review;delete r.published;delete r.publishAttempt;}r.confirmedPlan=true;r.status='done';return save(r);
    }
    if(!r.design)throw fail('请先修改文案并通过审核，再确认配图方案');if(!['ai-full','ai',...(r.productionType==='text'?['template']:[])].includes(input.mode))throw fail('请选择有效的制作方式');if(r.creationMode==='poster'&&input.mode!=='ai')throw fail('海报使用 AI 主视觉与程序排字');if(r.productionType==='text'&&input.mode!=='template'||r.productionType==='images'&&input.mode!=='ai')throw fail('制作方式与确认的画面类型不一致');
-   if((r.imageTextMode==='none'||(Array.isArray(input.layouts)?input.layouts:r.design.pages.map(p=>p.layout)).includes('full-bleed'))&&input.mode!=='ai')throw fail('仅配图模式请使用 AI 视觉素材');
+   if((r.imageTextMode==='none'||(Array.isArray(input.layouts)?input.layouts:r.design.pages.map(p=>p.layout)).includes('full-bleed')&&r.productionType!=='mixed')&&input.mode!=='ai')throw fail('仅配图模式请使用 AI 视觉素材');
    const note=parse('xhs_note',input.note||r.note,r);if(note.pages.length!==r.design.pages.length)throw fail('当前支持逐页修改，页数须与方案一致');
    if(input.templateStyle!==undefined&&!Object.hasOwn(visualStyle.styles,input.templateStyle))throw fail('图片风格无效');
    const reviewed=currentReview(r)&&JSON.stringify(note)===JSON.stringify(r.note);
@@ -410,15 +420,55 @@ function createXhs({db,tools,billing,publisher,browserPublisher,memoryAdvisor}){
    const nextStyle=input.templateStyle||r.templateStyle||'notion';
    if(!Object.hasOwn(visualStyle.activeStyles,nextStyle))throw fail('请选择新的图片风格');
    for(const [key,allowed] of [['densities',['sparse','standard','dense']],['placements',['auto','top','bottom','side','left','overlay']],['overlayPositions',['auto','top','middle','bottom']]])if(input[key]&&(!Array.isArray(input[key])||input[key].length!==note.pages.length||input[key].some(x=>!allowed.includes(x))))throw fail('文字密度或图文分区无效');
+   if(input.bodyFrames!==undefined&&(!Array.isArray(input.bodyFrames)||input.bodyFrames.length!==note.pages.length||input.bodyFrames.some(v=>typeof v!=='boolean')))throw fail('正文边框设置无效');
    if(input.textColors&&(!Array.isArray(input.textColors)||input.textColors.length!==note.pages.length||input.textColors.some(c=>typeof c!=='string'||(c!==''&&!/^#[0-9a-f]{6}$/i.test(c)))))throw fail('文字颜色无效');
    const nextPalette=input.palette||r.palette||'default';if(!Object.hasOwn(visualStyle.palettes,nextPalette))throw fail('配色方案无效');
-   const changes=impact(r,{...input,note,templateStyle:nextStyle,palette:nextPalette});
-   r.lastChangeImpact={pages:changes.generated.map(i=>i+1),estimatedCost:changes.cost,at:new Date().toISOString()};
-   r.imageHistory=r.imageHistory||[];
-   for(const i of changes.generated){r.imageHistory.push({index:i,image:r.images[i],at:new Date().toISOString()});delete r.images[i];}
-   r.visualVersion=2;r.templateStyle=nextStyle;r.palette=nextPalette;r.note=note;r.mode=input.mode;
-   r.design.pages=r.design.pages.map((p,i)=>({...p,...(input.overlayPositions?{textPosition:input.overlayPositions[i]}:{}),...(input.textColors?{customTextColor:input.textColors[i]}:{}),density:input.densities?.[i]||p.density||'standard',placement:input.placements?.[i]||p.placement||'auto',layout:input.layouts?.[i]||p.layout||'balanced',prompt:visualStyle.apply(visualStyle.withLayout(input.prompts?bounded(input.prompts[i],4000,'视觉提示词'):p.prompt,input.layouts?.[i]||p.layout||'balanced'),r.templateStyle)}));
-   r.confirmedPlan=true;delete r.review;r.publishPages={};delete r.published;delete r.publishAttempt;r.status=input.mode==='template'||r.note.pages.every((_,i)=>r.images[i])?'done':'awaiting_images';return save(r);
+   if(active.has(id))throw fail('当前操作尚未完成');
+   if(input.invitationVariables!==undefined){
+    if(r.creationMode!=='poster'||r.posterLayout!=='invitation'||!input.invitationVariables)throw fail('请选择插画邀请函版式');
+    input.invitationVariables=Object.fromEntries(invitationTemplate.fields.map(([key,label,max])=>{
+     const value=input.invitationVariables[key];
+     return [key,key==='visual_style'&&value===''?'':bounded(value,max,label)];
+    }));
+   }
+   for(const [key,valid] of [
+    ['fontFamilies',v=>Object.hasOwn(require('../../public/templates/xiaohongshu/font-options'),v)],
+    ['fontSizes',v=>v===0||Number.isInteger(v)&&v>=24&&v<=64]
+   ])if(input[key]!==undefined&&(!Array.isArray(input[key])||input[key].length!==note.pages.length||input[key].some(v=>!valid(v))))throw fail('字体或字号无效');
+   const previousPages=r.design.pages;
+   const restyle=nextStyle!==r.templateStyle||nextPalette!==(r.palette||'default');
+   const affected=[];
+   if(r.productionType!=='text'&&r.creationMode!=='poster'){
+    previousPages.forEach((page,i)=>{
+     const manual=input.prompts && visualStyle.base(bounded(input.prompts[i],4000,'视觉提示词'))!==visualStyle.base(page.prompt);
+     const contentChanged=JSON.stringify(note.pages[i])!==JSON.stringify(r.note.pages[i]);
+     const layoutChanged=(input.layouts && input.layouts[i]!==page.layout) || (input.placements && (input.placements[i]==='auto'?'top':input.placements[i])!==(page.placement==='auto'||!page.placement?'top':page.placement));
+     if(!manual && (restyle||contentChanged||layoutChanged))affected.push(i);
+    });
+   }
+   const finish=()=>{
+    const changes=impact(r,{...input,note,templateStyle:nextStyle,palette:nextPalette});
+    if(input.invitationVariables)r.invitationVariables=input.invitationVariables;
+    r.lastChangeImpact={pages:changes.generated.map(i=>i+1),estimatedCost:changes.cost,at:new Date().toISOString()};
+    r.imageHistory=r.imageHistory||[];
+    for(const i of changes.generated){r.imageHistory.push({index:i,image:r.images[i],at:new Date().toISOString()});delete r.images[i];}
+    r.visualVersion=2;r.templateStyle=nextStyle;r.palette=nextPalette;r.note=note;r.mode=input.mode;
+    r.design.pages=r.design.pages.map((p,i)=>({...p,bodyFrame:false,...(input.fontFamilies?{fontFamily:input.fontFamilies[i]}:{}),...(input.fontSizes?{fontSize:input.fontSizes[i]}:{}),...(input.overlayPositions?{textPosition:input.overlayPositions[i]}:{}),...(input.textColors?{customTextColor:input.textColors[i]}:{}),density:input.densities?.[i]||p.density||'standard',placement:input.placements?.[i]||p.placement||'auto',layout:input.layouts?.[i]||p.layout||'balanced',prompt:visualStyle.apply(visualStyle.withLayout(input.prompts?bounded(input.prompts[i],4000,'视觉提示词'):p.prompt,input.layouts?.[i]||p.layout||'balanced'),r.templateStyle)}));
+    r.confirmedPlan=true;delete r.review;r.publishPages={};delete r.published;delete r.publishAttempt;r.status=input.mode==='template'||r.note.pages.every((_,i)=>r.images[i])?'done':'awaiting_images';return save(r);
+   };
+   if(!affected.length)return finish();
+   const selectedNote={...note,pages:affected.map(i=>note.pages[i])};
+   const design={pages:affected.map(i=>({...previousPages[i],layout:input.layouts?.[i]||previousPages[i].layout,placement:input.placements?.[i]||previousPages[i].placement}))};
+   const rewriteInput={note:selectedNote,allPages:note.pages,pageNumbers:affected.map(i=>i+1),design,brief:r.brief,scene:r.intake?.scene||'general',productionType:r.productionType,style:visualStyle.styles[nextStyle],palette:{colors:visualStyle.palettes[nextPalette]?.colors||visualStyle.styles[nextStyle].palette}};
+   active.add(id);
+   return Promise.resolve().then(()=>tools.withUser(user,()=>text('xhs_prompt_rewrite',rewriteInput))).then(raw=>{
+    const revised=parse('xhs_prompt_rewrite',raw,{note:selectedNote}).pages;
+    const latest=owned(user.id,id,'task');
+    if(JSON.stringify(latest)!==JSON.stringify(r))throw fail('方案已更新，请刷新后再确认');
+    input={...input,prompts:[...(input.prompts||previousPages.map(p=>p.prompt))]};
+    affected.forEach((page,i)=>{input.prompts[page]=revised[i].prompt;});
+    return finish();
+   }).finally(()=>active.delete(id));
   },
   generate(user,id,input){if(publishing.has(id))throw fail('发布期间不能修改图片');const r=owned(user.id,id,'task');if(reviewIssues(r.note,r.creationBrief).length)throw fail('请先修正文字格式问题');if(!r.confirmedPlan||!['ai','ai-full'].includes(r.mode)||!['awaiting_images','done','failed'].includes(r.status))throw fail('请先确认 AI 图文方案');
    const index=input.index;if(!Number.isInteger(index)||index<0||index>=r.note.pages.length||input.confirmedCost!==3)throw fail('请选择有效页面并确认3积分');
@@ -442,13 +492,9 @@ function createXhs({db,tools,billing,publisher,browserPublisher,memoryAdvisor}){
      delete r.review;
      save(r);
     }
-    // Later pages may use page zero as a visual reference.
-    if(indices[0]===0)await generateMissing(indices.shift());
-    for(let i=0;i<indices.length;i+=2){
-     const results=await Promise.allSettled(indices.slice(i,i+2).map(generateMissing));
-     const failed=results.find(result=>result.status==='rejected');
-     if(failed)throw failed.reason;
-    }
+    const results=await Promise.allSettled(indices.map(generateMissing));
+    const failed=results.find(result=>result.status==='rejected');
+    if(failed)throw failed.reason;
     r.status='done';
    });
   },
@@ -456,7 +502,7 @@ function createXhs({db,tools,billing,publisher,browserPublisher,memoryAdvisor}){
    return run(user,r,async()=>{const result=await paid(user,r,1,'数据分析师 · 数据复盘',()=>text('xhs_report',{profileMarkdown:r.profileMarkdown||toMarkdown(r.card,{version:r.versions.length}),profile:r.card,data}));r.reports=[...(r.reports||[]),{at:new Date().toISOString(),data,report:result.report}].slice(-30);r.status='confirmed';});
   },
   image(user,id,index){const r=owned(user.id,id,'task'),cover=r.images[index];if(!cover)throw fail('图片尚未生成');return {path:tools.assetPath(cover),mime:cover.mime};},
-  posterSettings(user,id,input){check(user);const r=owned(user.id,id,'task');if(publishing.has(id))throw fail('正在发布，请等待发布结束后再调整字体或排版');if(r.creationMode==='poster'&&input.layout!==r.posterLayout&&(active.has(id)||r.status==='running'))throw fail('正在生成图片，请完成后再切换海报版式');if(!['photo','brand'].includes(input.layout)||!['system','sans','serif','wenkai','alibaba','smiley','youshe','tangyuan','kuaile','mashan','huangyou'].includes(input.font))throw fail('海报版式或字体无效');if(r.posterLayout===input.layout&&(r.posterFont||'system')===input.font)return r;if(r.creationMode==='poster')r.posterLayout=input.layout;r.posterFont=input.font;r.publishPages={};delete r.published;delete r.publishAttempt;return save(r,true);},
+  posterSettings(user,id,input){check(user);const r=owned(user.id,id,'task');if(publishing.has(id))throw fail('正在发布，请等待发布结束后再调整字体或排版');if(r.creationMode==='poster'&&input.layout!==r.posterLayout&&(active.has(id)||r.status==='running'))throw fail('正在生成图片，请完成后再切换海报版式');if(!['photo','invitation'].includes(input.layout)||!['system','sans','serif','wenkai','alibaba','smiley','youshe','tangyuan','kuaile','mashan','huangyou'].includes(input.font))throw fail('海报版式或字体无效');if(input.assetPositions!==undefined){if(!input.assetPositions||typeof input.assetPositions!=='object'||Array.isArray(input.assetPositions)||Object.entries(input.assetPositions).some(([kind,value])=>!['logo','qr'].includes(kind)||!['default','top-left','top-center','top-right','middle-left','middle-center','middle-right','bottom-left','bottom-center','bottom-right'].includes(value)))throw fail('素材位置无效');if(active.has(id)||r.status==='running')throw fail('请等待当前操作完成后调整素材位置');}if(r.posterLayout===input.layout&&(r.posterFont||'system')===input.font&&input.assetPositions===undefined)return r;if(input.assetPositions)r.posterAssetPositions={...r.posterAssetPositions,...input.assetPositions};if(r.creationMode==='poster')r.posterLayout=input.layout;r.posterFont=input.font;r.publishPages={};delete r.published;delete r.publishAttempt;return save(r,true);},
   posterAsset(user,id,kind){const r=owned(user.id,id,'task');if(r.creationMode!=='poster'||!['logo','qr'].includes(kind)||!r.posterAssets?.[kind])throw fail('海报素材不存在');const asset=r.posterAssets[kind];return {path:tools.assetPath(asset),mime:asset.mime};},
   removePosterAsset(user,id,kind){check(user);const r=owned(user.id,id,'task');if(r.creationMode!=='poster'||!['logo','qr'].includes(kind)||publishing.has(id)||active.has(id))throw fail('当前无法删除海报素材');const old=r.posterAssets?.[kind];if(!old)return r;delete r.posterAssets[kind];try{require('node:fs').rmSync(tools.assetPath(old),{force:true});}catch{}r.publishPages={};delete r.published;delete r.publishAttempt;return save(r);},
   uploadPosterAsset(user,id,kind,buffer,mime){check(user);const r=owned(user.id,id,'task');if(r.creationMode!=='poster'||!['logo','qr'].includes(kind)||publishing.has(id)||active.has(id)||r.status==='running')throw fail('当前无法上传海报素材');if(!Buffer.isBuffer(buffer)||buffer.length<16||buffer.length>3*1024*1024)throw fail('请选择3MB以内的图片');const png=mime==='image/png'&&buffer.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]));const jpg=mime==='image/jpeg'&&buffer[0]===255&&buffer[1]===216&&buffer.at(-2)===255&&buffer.at(-1)===217;if(!png&&!jpg)throw fail('请选择有效的 PNG 或 JPG 图片');const image={name:`${r.id}_r${Date.now()}_a${kind==='logo'?90:91}.${png?'png':'jpg'}`,mime,ownerId:user.id};require('node:fs').writeFileSync(tools.assetPath(image),buffer);const old=r.posterAssets?.[kind];r.posterAssets={...(r.posterAssets||{}),[kind]:image};if(old){try{require('node:fs').rmSync(tools.assetPath(old),{force:true});}catch{}}r.publishPages={};delete r.published;delete r.publishAttempt;return save(r);},

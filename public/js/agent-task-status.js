@@ -6,8 +6,8 @@
     const owner=xhs?(active?.label?.split(' · ')[0]||'专家团队'):(people[active?.expert]||'专家团队');
     if(options.publishState)return state(options.publishState.status==='running'?'发布中':'待处理','审核发布专员',options.publishState.label,options.publishState.detail||'正在处理发布，请等待结果。','[data-xhs-review]','查看发布进度');
     if(t.status==='running'||t.status==='publishing'||t.status==='stopping')return state(t.status==='stopping'?'暂停中':t.status==='publishing'?'发布中':'制作中',t.status==='publishing'?'排版发布专员':owner,active?.label||'团队正在处理任务',t.status==='stopping'?'当前步骤结束后暂停。':'团队会继续执行，需要你确认时会在这里提醒。',xhs?'.xhs-events':'#task-timeline','查看执行进度');
-    if(xhs&&(t.status==='awaiting_capacity'||t.status==='failed'&&/超过9页|这一段内容较长/.test(t.error||'')))return state('待调整分页','配图专家','文字需要重新安排分页','保留全文重新整理，或选择精简文字、仅文字、自行修改后继续。','[data-xhs-capacity]','调整分页');
-    if(t.status==='failed')return state('待处理',owner,'任务已暂停，需要处理',t.error||'查看失败原因后继续当前任务。',xhs?(t.errorCode==='XHS_CONNECTION_REQUIRED'?'.xhs-connection-required':'[data-xhs-resume]'):'#task-controls',xhs&&t.errorCode==='XHS_CONNECTION_REQUIRED'?'连接账号并重试':'处理并继续');
+    if(xhs&&(t.status==='awaiting_capacity'||t.status==='failed'&&(/超过9页|这一段内容较长/.test(t.error||'')||t.events?.at(-1)?.label==='笔记文案师 · 精简入图文字')))return state('待调整分页','配图专家','文字需要重新安排分页','保留全文重新整理，或选择精简文字、仅文字、自行修改后继续。','[data-xhs-capacity]','调整分页');
+    if(t.status==='failed')return state('待处理',owner,'任务已暂停，需要处理',t.error||'查看失败原因后继续当前任务。',xhs?(t.errorCode==='XHS_CONNECTION_REQUIRED'?'.xhs-connection-required':'[data-xhs-retry]'):'#task-controls',xhs&&t.errorCode==='XHS_CONNECTION_REQUIRED'?'连接账号并重试':'处理并继续');
     if(!xhs){
       const choices={awaiting_details:['待补充','总编','补充创作信息'],awaiting_brief:['待确认','总编',t.intake?.needsTopicChoice&&t.phase!=='topic_brief'?'确认选题研究需求':'确认创作简报'],awaiting_topic:['待确认','总编','选择创作方向'],awaiting_cover:['待确认','视觉设计师','选择封面来源'],awaiting_review:['待确认','排版发布专员','确认成稿并提交草稿'],needs_revision:['待修改','审稿编辑','补充修改意见'],publish_unknown:['待核实','排版发布专员','核实公众号草稿']};
       if(choices[t.status]){const [s,o,title]=choices[t.status];return state(s,o,title,'等待你的确认，完成后团队继续下一步。','[data-decision-card]','前往确认');}

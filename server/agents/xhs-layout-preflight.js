@@ -2,7 +2,7 @@ const renderer=require('../../public/templates/xiaohongshu/renderer');
 const {paginate}=require('../../public/templates/xiaohongshu/reflow');
 // Conservative font widths reserve room for client fonts; browser rendering remains the final check.
 function context(){return {font:'',measureText(value){const size=Number(this.font.match(/(\d+)px/)?.[1]||36);return {width:Array.from(value).reduce((sum,ch)=>sum+(ch.codePointAt(0)>0xffff?2.1:1.12)*size,0)};},save(){},restore(){},fillRect(){},fillText(){},beginPath(){},moveTo(){},lineTo(){},stroke(){}};}
-function fits(task,page,design){return renderer.render(context(),{page,layout:design.layout||'balanced',density:design.density,placement:design.placement,mode:task.mode,productionType:task.productionType,style:task.templateStyle||'notion',palette:task.palette||'default',imageTextMode:task.imageTextMode,version:2}).ok;}
+function fits(task,page,design){return renderer.render(context(),{page,fontSize:design.fontSize,layout:design.layout||'balanced',density:design.density,placement:design.placement,mode:task.mode,productionType:task.productionType,style:task.templateStyle||'notion',palette:task.palette||'default',imageTextMode:task.imageTextMode,version:2}).ok;}
 function calculate(task){
  const pages=[],designs=[],sources=[],changed=new Set(),retitle=[];
  for(const [i,page] of task.note.pages.entries()){

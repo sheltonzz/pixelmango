@@ -14,12 +14,12 @@ function setup(t,{mode='ai-full',reference=true}={}){
 }
 async function done(f){for(let i=0;i<100;i++){const r=f.service.owned('alice','visual');if(r.status!=='running')return r;await new Promise(r=>setTimeout(r,2));}throw Error('timeout');}
 const user={id:'alice'};
-test('full-card generation saves final prompts, anchors later pages and never duplicates successful pages',async t=>{
+test('full-card generation saves final prompts, generates later pages independently and never duplicates successful pages',async t=>{
  const f=setup(t);f.service.confirmPlan(user,'visual',{confirmed:true,mode:'ai-full'});
 
  f.service.generateAll(user,'visual',{confirmedCost:6});let r=await done(f);assert.equal(r.status,'done');assert.equal(f.charged,6);assert.equal(f.calls.length,2);
  assert.match(f.calls[0].prompt,/第一页标题/);assert.match(f.calls[0].prompt,/第一条事实/);assert.doesNotMatch(f.calls[0].prompt,/只生成无文字|中文由程序/);
- assert.equal(f.calls[0].options.referenceImage,undefined);assert.equal(f.calls[1].options.referenceImage.name,r.images[0].name);
+ assert.equal(f.calls[0].options.referenceImage,undefined);assert.equal(f.calls[1].options.referenceImage,undefined);assert.doesNotMatch(f.calls[1].prompt,/参考图是本组第1页/);
  assert.throws(()=>f.service.generateAll(user,'visual',{confirmedCost:6}),/所有页面/);assert.equal(f.calls.length,2);
  const changed=structuredClone(r.note);changed.pages[1].body='用户修改的第二页';r=f.service.confirmPlan(user,'visual',{confirmed:true,mode:'ai-full',note:changed});assert.ok(r.images[0]);assert.equal(r.images[1],undefined);assert.equal(r.imageHistory.length,1);assert.equal(r.review,undefined);
  assert.throws(()=>f.service.generateAll(user,'visual',{confirmedCost:3}),/审核/);

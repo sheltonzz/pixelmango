@@ -1,0 +1,15 @@
+.image-mode-tabs{display:flex;gap:8px;border-bottom:1px solid var(--border);margin-bottom:24px;padding-bottom:12px}
+.image-mode-tabs button{padding:10px 20px;min-height:44px;border:1px solid var(--border);border-radius:8px;background:var(--bg-input);color:var(--text-primary);cursor:pointer;font:inherit}
+.image-mode-tabs button[aria-selected="true"]{background:#fac438;color:#30270d;border-color:#fac438;font-weight:600}
+.image-mode-tabs button:focus-visible{outline:2px solid #a57500;outline-offset:3px}
+#image-template-pane[hidden],#image-standard-pane[hidden]{display:none!important}
+#creation-template-fields{display:grid;grid-template-columns:1fr 1fr;gap:0 20px}
+#creation-template-fields textarea{width:100%;resize:vertical;min-height:85px}
+#creation-template-note{color:var(--text-muted);font-size:13px;margin:0 0 20px}
+.creation-prompt-preview{border:1px solid var(--border);border-radius:8px;padding:14px 16px;margin-bottom:16px}
+.creation-prompt-preview summary{cursor:pointer;min-height:28px}
+#creation-template-preview{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.9 inherit;font-family:inherit;max-height:360px;overflow:auto}
+#creation-template-status{color:var(--text-muted)}
+@media(max-width:700px){#creation-template-fields{grid-template-columns:1fr}}
+
+#creation-template-editor{width:100%;min-height:260px;resize:vertical;line-height:1.8}.template-editor-help{font-size:12px;color:var(--text-muted)}
