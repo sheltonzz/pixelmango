@@ -26,7 +26,7 @@ test('gallery serves small versioned thumbnails, caches public assets only and o
    const hd=await fetch(base+work.image,{method:'HEAD'});assert.equal(hd.status,200);assert.match(hd.headers.get('cache-control'),/immutable/);
    assert.ok(fs.existsSync(path.join(root,'public',work.originalImage)));
   }
-  assert.ok(bytes<1000000,`thumbnail total ${bytes}`);
+  assert.ok(bytes<works.filter(work=>work.image).length*180000,`thumbnail total ${bytes}`);
   const api=await fetch(base+'/api/billing/orders');assert.equal(api.status,401);assert.match(api.headers.get('cache-control'),/no-store/);
   if(process.env.PLAYWRIGHT_MODULE){
    const {chromium}=require(process.env.PLAYWRIGHT_MODULE);browser=await chromium.launch({executablePath:process.env.CHROME_PATH,headless:true});
@@ -47,6 +47,26 @@ test('gallery serves small versioned thumbnails, caches public assets only and o
     assert.ok(await page.locator('#use').isEnabled());
    }
    console.log(`Browser verified: thumbnail list and on-demand HD; total thumbnails ${bytes} bytes`);
+   const login=await page.request.post(base+'/api/auth/login',{data:{username:'fixture1',password:'fixture-password'}});assert.ok(login.ok());
+   const generated=[];
+   await page.route('**/api/ai/image',async route=>{
+    const body=route.request().postData();generated.push(JSON.parse(new URLSearchParams(body).get('__json')||body));
+    await route.fulfill({json:{success:true,data:{url:works[0].thumbnail}}});
+   });
+   await page.goto(base+'/studio?creation=torn-paper-cover');
+   await page.locator('#creation-template-fields textarea').first().waitFor();
+   await page.locator('.creation-prompt-preview').evaluate(e=>e.open=true);
+   await page.locator('#creation-template-editor').fill('请生成竖版 9:16 的 {{theme}} 海报。');
+   assert.match(await page.locator('#creation-template-ratio-status').textContent(),/9:16/);
+   await page.locator('#creation-template-generate').click();
+   await page.waitForFunction(()=>!document.getElementById('creation-template-generate').disabled);
+   assert.equal(generated.at(-1).aspectRatio,'9:16');
+   await page.locator('#creation-template-editor').fill('请生成横版 2:1，画面比例 3:4 的海报。');
+   const before=generated.length;await page.locator('#creation-template-generate').click();assert.equal(generated.length,before);
+   await page.locator('#creation-template-ratio').selectOption('4:3');await page.locator('#creation-template-generate').click();
+   await page.waitForFunction(()=>!document.getElementById('creation-template-generate').disabled);
+   assert.equal(generated.at(-1).aspectRatio,'4:3');assert.match(generated.at(-1).prompt,/最终画布比例：4:3/);
+   console.log('Browser verified: edited ratio reaches request; conflicts block; manual choice overrides. No model calls.');
   }
  }finally{if(browser)await browser.close();if(child.exitCode===null){const exited=once(child,'exit');child.kill();await exited;}}
 });

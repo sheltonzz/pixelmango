@@ -3,6 +3,8 @@
  let catalogPromise, selected = null, busy = false;
  const drafts = new Map();
  const promptDrafts = new Map();
+ const ratioDrafts = new Map();
+ function chosenRatio(prompt){return TemplateImageRatio.resolve(prompt,selected.aspectRatio,ratioDrafts.get(selected.id));}
  function catalog() {
   if (!catalogPromise) catalogPromise = fetch('/creation-center/catalog.json', {cache:'no-cache'})
    .then(response => {if (!response.ok) throw Error('模板加载失败，请重新选择模板创作重试');return response.json();})
@@ -19,12 +21,15 @@
   if (!selected) return;
   const input = values();
   drafts.set(selected.id, input);
-  $('creation-template-preview').textContent = expand(selected, input);
-  $('creation-template-status').textContent = '';
+  const prompt=expand(selected,input),result=chosenRatio(prompt);
+  $('creation-template-preview').textContent = ratioDrafts.get(selected.id)?prompt+'\n\n最终画布比例：'+result.ratio+'。以此比例为准，覆盖前文其他画幅要求。':prompt;
+  $('creation-template-ratio-status').textContent=result.error||('本次生成比例：'+result.ratio);
+  $('creation-template-status').textContent = result.error||'';
  }
  function select(work) {
   selected = work;
   $('creation-template-select').value = work.id;
+  $('creation-template-ratio').value=ratioDrafts.get(work.id)||'';
   $('creation-template-note').textContent = work.usage + (work.aspectRatio ? ' · 图片比例 '+work.aspectRatio : ' · 默认图片比例');
   const root = $('creation-template-fields');
   root.replaceChildren();
@@ -69,6 +74,9 @@
   }
  }
  document.addEventListener('DOMContentLoaded', () => {
+  const ratioSelect=$('creation-template-ratio');
+  ratioSelect.replaceChildren(new Option('自动识别提示词（未指定时使用模板默认）',''),...Object.keys(TemplateImageRatio.sizes).map(ratio=>new Option(ratio,ratio)));
+  ratioSelect.onchange=()=>{if(selected){ratioDrafts.set(selected.id,ratioSelect.value);refresh();}};
   $('creation-template-editor').oninput = () => {if(selected){promptDrafts.set(selected.id, $('creation-template-editor').value);refresh();}};
   $('creation-template-reset').onclick = () => {if(selected){promptDrafts.delete(selected.id);$('creation-template-editor').value=selected.prompt;refresh();}};
   $('image-standard-tab').onclick = () => tab(false);
@@ -99,14 +107,17 @@
     if (field.required && !field.value.trim()) {field.setCustomValidity('请填写'+field.previousElementSibling.textContent);field.reportValidity();field.setCustomValidity('');field.focus();return;}
    }
    const input = values();
-   const prompt = expand(selected,input);
+   let prompt = expand(selected,input);
+   const ratio=chosenRatio(prompt);
+   if(ratio.error){$('creation-template-status').textContent=ratio.error;$('creation-template-ratio').focus();return;}
+   if(ratioDrafts.get(selected.id))prompt+='\n\n最终画布比例：'+ratio.ratio+'。以此比例为准，覆盖前文其他画幅要求。';
    if(!prompt.trim()){$('creation-template-status').textContent='请填写生图提示词';$('creation-template-editor').focus();return;}
    if(/\{\{\w+\}\}/.test(prompt)){$('creation-template-status').textContent='提示词中有未填写的变量，请检查';return;}
    busy = true;
    const controls = [...$('image-template-pane').querySelectorAll('button,select,textarea'), $('image-standard-tab'), $('image-template-tab')];
    controls.forEach(control => control.disabled = true);
    try {
-    await generateImageFromPrompt({prompt,aspectRatio:selected.aspectRatio,templateId:selected.id,variables:input});
+    await generateImageFromPrompt({prompt,aspectRatio:ratio.ratio,templateId:selected.id,variables:input});
    } finally {
     busy = false;
     controls.forEach(control => control.disabled = false);
