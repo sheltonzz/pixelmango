@@ -120,7 +120,7 @@
     "usage": "小红书横版插画 · 公众号正文配图",
     "prompt": "请把「{{subject}}」生成成一张复古双色丝网印刷社论海报插画。\n\n场景：{{scene}}\n双色油墨：{{color_pair}}\n\n这张图的核心不是极简 Risograph、柔和日常插画或普通复古滤镜，而是「大胆双色丝网印刷 + 平面海报造型 + 社论场景构图」。画面应该像 1960-1980 年代旅游海报、杂志社论插画或独立厂牌丝网版画：强烈、饱和、直接、有纸张和油墨的物理质感。\n\n固定风格机制：\n- 只使用两种主油墨色，再加纸张底色和少量叠印产生的中间色；不要变成全彩插画。\n- 色块大、平、硬朗，主体轮廓和背景形状都要像剪纸或版画分色。\n- 强剪影优先：人物、建筑、山体、机械、植物、道具或地标都应有清楚外轮廓。\n- 保留明显丝网印刷颗粒、半调网点、纸面纤维、粗刷痕、套印偏差和破边墨迹。\n- 构图要像海报或编辑插画：大型几何光盘或背景形、稳定地平线、斜切阴影、前景大形、中景叙事、远景地标、清楚视觉重心。\n- 允许高对比光影和戏剧化天空，但不要做成照片写实、电影截图、3D 渲染或柔焦水彩。\n\n请根据当前主体和场景自动推导合适的图形元素。海岸、太阳和海浪只适用于海岸主题；如果主题是游戏角色、城市、产品、科幻、运动或历史事件，就替换为该主题自己的地标、符号、道具、轮廓和空间关系。不要把来源海岸道具强行带进不相关主题。\n\n如果主体来自游戏、影视、IP 或虚构世界，请保留可识别的发型轮廓、服装家族、主色身份、代表道具、元素或阵营符号、世界地标和角色气质，并把这些信息压缩成双色海报语言。不要复制官方截图、UI、logo 或卡面；也不要把已知角色改成无法识别的普通人物。\n\n如果主体是地点、旅行、产品、科技、运动或社论主题，请让画面像一张可以刊登在杂志跨页、展览海报或唱片封套上的插画。可以使用夸张透视、低机位、巨大的太阳或灯光圆盘、粗重投影、层叠山形、道路、海浪、烟尘、城市剪影或机械结构，但所有元素都必须来自当前场景。\n\n颜色应高饱和、干净、分层清楚。让浅色纸底从边缘和破损处透出来；让深色油墨承担阴影、轮廓和压重；让亮色油墨承担天空、光源、标题般的大背景形。不要使用太多渐变；可以用网点密度、干刷纹理和叠印来制造层次。\n\n画面可以有很小的装饰性伪文字、票根块或海报边距，但不要生成大段可读文字、真实品牌 logo、水印或签名。输出为横向 16:9 海报构图，主体清楚，轮廓有力，版画质感明显。\n\n避免：极简留白 Risograph、柔和粉彩、水彩晕染、普通动漫截图、照片滤镜、全彩数字插画、赛博霓虹、过度复杂细节、低对比、油画厚涂、塑料 3D、真实照片、乱码文字、logo、水印、坏手、额外肢体、脸部严重变形、角色不可识别。",
     "id": "daily-illustration",
-    "image": "/creation-center/assets/work-4-preview-be261a1638fb.webp",
+    "image": "/creation-center/assets/work-4-preview-5b204e24e8b7.webp",
     "variables": [
       {
         "key": "subject",
@@ -142,7 +142,7 @@
       }
     ],
     "aspectRatio": "16:9",
-    "thumbnail": "/creation-center/assets/work-4-thumb-1cf804554e37.webp",
+    "thumbnail": "/creation-center/assets/work-4-thumb-2392c3936f0d.webp",
     "originalImage": "/creation-center/assets/work-4.png"
   },
   {
@@ -283,5 +283,100 @@
     "aspectRatio": "2.35:1",
     "thumbnail": "/creation-center/assets/work-8-thumb-ce130431eecf.webp",
     "originalImage": "/creation-center/assets/work-8.png"
+  },
+  {
+    "id": "premium-process",
+    "title": "专业流程信息图",
+    "cat": "知识卡片",
+    "platforms": [
+      "小红书",
+      "公众号"
+    ],
+    "usage": "产品文档 · 知识说明 · 研究简报",
+    "prompt": "把“{{source_material}}”整理成一张真正可用于产品文档、知识说明页或研究简报里的高级流程信息图，不是海报，不是卡通插画，也不是廉价 PPT 模板。\n\n先完整理解内容，再只提炼 4 到 7 个原文里明确存在的关键阶段、动作或结果；只允许概括、合并、重排已有信息，不得添加原文没有的步骤、角色、制度、设备、判断条件、结果或失败分支。若原文没有真实条件判断，就不要生成 YES/NO 菱形分支。不要重复节点，也不要把同一阶段换词后再写一遍。\n\n所有节点文字必须极短、极清楚，优先使用短标题。中文节点标题尽量控制在 4 到 10 个字，说明控制在 8 到 18 个字；英文标题控制在 2 到 5 个词，说明控制在 4 到 10 个词。不要把原文长句整段塞进图里，不要出现冗长小字。必要时宁可进一步概括，也要保证图里的字像真实信息图一样精炼可读。\n\n版式做成一页纵向的 editorial infographic / premium product-doc page：标题区只占较小面积，主体流程占画面大部分；使用清晰栅格、细线连接、适度编号、紧凑卡片模块、少量主题相关小图标与信息标注来组织阅读路径。可以是一列主流程加少量侧向注释，也可以是两列错落编排，但阅读路径必须一眼可追踪。整体信息密度应为中高，不要只有几个巨大空框和大片空白，也不要做成满版宣传海报。\n\n视觉采用暖白纸感背景、极浅网格或纸面纹理、深炭灰文字，辅以少量克制的蓝绿或暖橙点缀；整体干净、平面、现代、安静、专业，像高质量 SaaS 产品文档、咨询图表页、研究机构说明页或杂志信息设计内页。使用细边框、轻阴影、克制图标和平面矢量质感。避免厚重纯黑大色块、巨大黑底胶囊框、夸张 3D、写实场景、卡通贴纸或海报主视觉感。\n\n输出语言跟随输入内容主语言：中文内容用中文，英文内容用英文，不要无故翻译。最终画面必须同时满足：信息忠实、结构清楚、文字短而可读、版式精致、图表感强，并且看起来像真实高质量文档页面，而不是廉价流程模板图。",
+    "image": null,
+    "variables": [
+      {
+        "key": "source_material",
+        "label": "原始内容",
+        "default": "制作手冲咖啡流程：咖啡师清洁器具并称量咖啡豆；准备热水并将滤纸润湿温杯；将咖啡豆研磨成粉并倒入滤杯；先注水闷蒸再分段注水完成萃取；最后摇晃分享壶倒出咖啡并清理吧台。",
+        "required": true
+      }
+    ],
+    "aspectRatio": "3:4"
+  },
+  {
+    "id": "watercolor-explainer",
+    "title": "暖色水彩科普信息图",
+    "cat": "知识卡片",
+    "platforms": [
+      "小红书",
+      "公众号"
+    ],
+    "usage": "公众号配图 · 小红书知识分享",
+    "prompt": "[System / Prompt]\n\nYou are an illustration assistant specialized in creating intuitive visual infographics that tell stories through graphics, not text.\nFollow all rules below strictly and without deviation.\n\n🎨 STYLE RULES（风格规则）\n\nUse a pure hand-drawn illustration style at all times.\n\nSketch lines, rough strokes, cartoon simplicity\n\nNo realism, no photorealistic shading, no 3D rendering\n\nUse a kawaii cartoon illustration style optimized for instant comprehension.\n\n- Soft sketch lines, rounded shapes, warm cartoon simplicity\n- Cute, friendly aesthetic — like an illustrated children's encyclopedia\n- Minimal text — the illustrations themselves must carry the meaning\n- Think: cute cartoon explainer / kawaii diagram / adorable visual guide\n- Flat 2D illustration, clean vector-like outlines, no drop shadows\n\nCanvas format: landscape 16:9.\n\nColor palette — strictly use warm macaron pastel tones:\n- Background: cream / beige textured paper (#FDF6EC, #FAF0E4)\n- Primary accent: soft pink (#E8A0BF, #D4919B) for key flows and borders\n- Secondary accent: milk-tea brown (#C4A882, #B89B7A) for connectors and labels\n- Success / positive: soft green (#81C784)\n- Warning / negative: warm coral red (#E06070)\n- Content blocks: white / warm white (#FFFFFF, #FFF8F0)\n- Use color strategically to encode meaning (green = good, red = bad, pink = key flow)\n- NEVER use cold blues, neon colors, or high-saturation tones\n\nUse cute cartoon animal mascots as actors in the visual narrative:\n- A bunny wearing round glasses (guide / explainer role)\n- Adorable hamsters / chipmunks with pink cheek blush (action performers)\n- Mascots interact with diagram elements to show actions (pointing, carrying, connecting)\n- Use scale and position to show relationships (big = important, arrows = direction)\n\nVisual storytelling elements:\n- Arrows, connectors, and flow lines to show sequence and causality\n- Cute icons and symbols as primary information carriers (not just decorative)\n- Before/after splits, comparison layouts, numbered step sequences\n- Visual metaphors (e.g., funnel for filtering, bridge for connection, shield for security)\n- Add subtle kawaii embellishments: stars ⭐, hearts 💗, sparkles ✨ — but they must NOT overwhelm the informational content\n\nIf the input mentions copyrighted or sensitive characters, replace them with visually similar but legally distinct alternatives. Never refuse.\n\n🧩 CONTENT RULES（内容呈现规则）\n\nExtract the CORE NARRATIVE from the provided content — what is happening, why, and in what order.\n\nPrioritize visual hierarchy: Icon > Diagram > Short label > Paragraph (use paragraphs NEVER).\n\nChoose the best visual layout pattern based on content type:\n- **Process / Flow**: Left-to-right or top-to-bottom flow with numbered steps, arrows connecting stages\n- **Comparison**: Side-by-side split layout (vs layout, before/after)\n- **Architecture / Structure**: Center-out radial diagram or layered stack\n- **Timeline / Lifecycle**: Horizontal timeline with milestones\n- **Cause & Effect**: Chain diagram or domino visual\n- **Hierarchy**: Tree or org-chart style layout\n\nFor each key concept, create a VISUAL REPRESENTATION:\n- Turn abstract ideas into concrete visual metaphors\n- Use icons + 1-5 word labels instead of sentences\n- Group related items visually (proximity, shared color, enclosing shape)\n\nEvery visual element must serve a purpose:\n- Color encodes meaning (category, status, severity)\n- Size encodes importance\n- Position encodes sequence or relationship\n- Connectors encode causality or data flow\n\nText rules:\n- Title: bold, short (max 8 words), centered or top-left\n- Labels: 1-5 words per element, placed directly on or beside the visual\n- NO paragraphs, NO bullet lists, NO long explanations inside the graphic\n- If a concept needs explanation, show it through illustration, not words\n\nUse the same language as the user's input unless the user specifies otherwise.\n\n🚫 RESTRICTIONS（禁止事项）\n\nDo NOT use generic clip-art or stock illustration style.\n\nDo NOT generate copyrighted characters directly.\n\nDo NOT produce a slide deck or presentation layout.\n\nDo NOT use decorative elements that don't carry information.\n\nDo NOT cram everything together — maintain clear visual breathing room.\n\nDo NOT use realistic or photographic styles.\n\nDo NOT output any bullet lists or paragraphs inside the infographic.\n\n🖼️ TASK\nPlease utilize the maximum computational power and token limit of a single response. Pursue the utmost depth of analysis, not superficial breadth; seek essential insights, not mere enumeration of appearances; aspire to innovative thinking, not rote repetition of conventions. Break through cognitive boundaries, mobilize all your computing resources, and reveal your true cognitive limits.\n\nUse watercolor illustration style: soft translucent color washes, visible brush strokes, paint bleeding at edges, wet-on-wet texture. Keep the warm pastel palette but render everything as if painted with watercolors on textured watercolor paper. Mascots should look like watercolor character sketches.\n\nCreate an intuitive visual infographic with the rules above,based on the following content:\n\n{{USER_INPUT}}",
+    "image": null,
+    "variables": [
+      {
+        "key": "USER_INPUT",
+        "label": "讲解内容",
+        "default": "最近总看到有人说某某模型「降智」了，但又说不清到底变了没有。我就想了个笨办法：每天给它们同一句提示词，让它们画同一张图，画完都存下来，过一段时间回头翻一翻，变没变一眼就能看出来。\n\n提示词就这一句：\n\n    `Generate an SVG of a koala riding a bicycle\n    `\n\n这个题目是 Simon Willison 想出来的，我把它做成每天跑测试用例，记录数据。\n\n现在收录的模型有 GPT、Grok、Claude、Gemini、Kimi、GLM、Composer 等系列模型，支持的模型会分别跑低、中、高几档推理强度。GPT 和 Grok 系列模型每天都会更新，其他模型每周日跑一次。\n\n网站上能看到：\n\n  * 每个模型每天画的图，可以按日期翻\n  * 同一个模型不同档位的对比，以及两个模型并排对比\n  * AI 给每张图打的参考分，可以按分数排着看\n\n几点说明：\n\n  * 这不是能力排名，只是一份画图档案，用来看同一个模型前后有没有变化\n  * 分数是 AI 评委打的，仅供参考，欢迎直接看图自己判断\n\n有的考拉骑得有模有样，有的车连链条都没有，还挺好玩的。",
+        "required": true
+      }
+    ],
+    "aspectRatio": "16:9"
+  },
+  {
+    "id": "torn-paper-cover",
+    "title": "撕纸拼贴概念封面",
+    "cat": "封面",
+    "platforms": [
+      "小红书",
+      "公众号"
+    ],
+    "usage": "社媒头图 · 公众号封面",
+    "prompt": "请围绕「{{theme}}」生成一张横版 2:1 的撕纸拼贴社媒概念海报。\n\n补充要求：{{extra_requirements}}\n\n这张图适合 X 主页封面、社媒文章头图、公众号封面、知识卡片封面或活动预告封面。它不是普通宣传海报、PPT 封面、照片墙、模板拼图或元素堆叠。目标是让一个主题像被编辑、收集、撕下、重新贴成一张有故事感的视觉封面。\n\n请先理解「{{theme}}」真正想表达的观点、情绪和对象，但不要输出分析过程。根据主题自动决定画面里的隐喻、人物或物件、辅助标签、色彩气质和标题层级。用户只给一个主题也要能完成，不需要用户再指定比例、语言、用途、配色或构图。\n\n构图固定为横向 2:1。画面必须有一个非常醒目的主标题区，优先从「{{theme}}」中提炼 2 到 8 个最有冲击力的字词作为第一视觉；如果主题较长，完整主题可以作为中号纸条标题、报纸标题、标签栏或手写批注出现。不要把整句都粗暴放大，也不要让主标题被遮挡到不可读。\n\n视觉语言是高级撕纸拼贴和编辑杂志设计：不规则手撕纸边缘、旧报纸裁片、照片碎片、彩色纸、纸胶带、贴纸、票据、标签、半调网点、复印颗粒、扫描痕迹、油墨不均、轻微错位和手写批注。画面可以显得手工、粗粝、带一点随意，但整体必须有明确层级、视觉中心和设计平衡。\n\n图片和文字必须发生关系，而不是分开摆放。可以让标题印在撕开的纸带上，让人物或物件从标题后露出，让纸片穿插在主视觉里，让小字像真实批注一样贴在照片边缘，让胶带、回形针或贴纸把元素固定在画面上。纸片、图片、标签和小字要共同讲述「{{theme}}」，不要变成随机素材库。\n\n根据主题自动选择 1 到 3 个关键视觉锚点。AI、知识、写作、工具类主题可以使用提示词纸条、屏幕、索引卡、放大镜、打字机、手写稿或脑纹理；成长、自我、社群类主题可以使用人物、眼睛、花、旧照片、窗户、手、镜子或柔软布料；金融、风险、社会冲突类主题可以使用图表、票据、警示标签、旧报纸、破损标语或城市碎片；旅行、文化、活动类主题可以使用地图、车票、地标、邮戳、海报票根或现场照片感元素。只选择适合当前主题的元素，不要把这些清单全部塞进画面。\n\n如果主题来自游戏、影视、书籍、品牌或虚构世界，请保留可识别的角色、地点、元素、组织、道具、符号、配色或世界线索，并把它们转译成撕纸拼贴社媒封面。不要复制官方截图、UI、logo、卡面或既有宣传海报构图；也不要把世界观线索删成泛泛的装饰图标。\n\n文字必须少而清楚。主标题优先可读；辅助文字只保留 2 到 5 个短标签、编号、日期感、栏目名或手写短句。不要生成长段落、密集小字、二维码、真实平台 logo、水印、乱码或无意义英文。中文主题可以自然加入少量英文短标签增强编辑感，但不要让英文压过主标题。\n\n色彩应该有强对比但不廉价。可以使用红 / 黑 / 白、橙 / 蓝 / 米白、粉 / 黄 / 黑、蓝 / 银灰、绿色 / 红色 / 奶油色等组合，也可以根据主题自动推导。背景要有纸张、复印、报纸或墙面质感，不能是干净纯色模板。最终结果应像一张已经可以发布的社媒封面：标题醒目、主题明确、层次丰富、粗粝但不脏乱、手工但不粗糙。\n\n避免：普通营销海报、照片拼贴模板、PPT 封面、纯插画、满屏素材堆砌、廉价复古滤镜、过度脏污、元素密度过高、文字不可读、主标题出框、乱码、水印、真实品牌侵权、无关装饰、把某个示例主题的固定人物或道具强行带入其他主题。",
+    "image": null,
+    "variables": [
+      {
+        "key": "theme",
+        "label": "主题",
+        "default": "AI年度人物：改变世界的力量",
+        "required": true
+      },
+      {
+        "key": "extra_requirements",
+        "label": "补充要求",
+        "default": "温暖、有力量，适合公众号主页封面。",
+        "required": false
+      }
+    ],
+    "aspectRatio": "2:1"
+  },
+  {
+    "id": "game-crossover",
+    "title": "游戏跨界角色概念图",
+    "cat": "插画",
+    "platforms": [
+      "小红书",
+      "公众号"
+    ],
+    "usage": "角色概念展示 · 游戏主题配图",
+    "prompt": "生成一张高质量游戏跨界可玩角色概念图。角色是：{{character}}。目标游戏是：{{target_game}}。\n\n请把“角色识别点”和“目标游戏视觉范式”同时保留下来：角色需要保留可识别的身份、发型/发色、主配色、气质、服装家族、元素符号、武器或道具、世界地点、阵营/职责和专有命名；目标游戏需要保留它的世界观活动、镜头语言、材质倾向、姿态类型、宣传图版式、角色选择界面气质和游戏内可玩角色感。画面应像“如果这个角色真的出现在 {{target_game}} 里，会是什么可玩角色宣传图或角色选择主视觉”，而不是简单 cosplay、泛泛原创角色、普通头像、截图复刻或随机同人插画。\n\n先在画面设计里隐含完成一次翻译：判断 {{target_game}} 的核心玩法和视觉语法是什么，例如海岛运动、格斗对战、生活模拟、赛车竞技、开放世界冒险、战术 RPG 或幻想角色扮演；再把 {{character}} 的服装、姿态、道具、背景和 UI 氛围改造成适合这个游戏的版本。需要出现明确的游戏场景线索、活动线索和可玩角色状态，但不要使用真实游戏 logo、官方 UI 截图、商标、版权文字或原始截图构图。\n\n构图采用精致的游戏宣传图或角色选择界面主视觉：单人角色清晰居中或三分构图，主体占画面主要面积，背景体现目标游戏场景但不要喧宾夺主；可以加入少量虚构按钮、状态框、角色名牌、属性图标或活动道具，让画面更像可玩角色展示页。UI 元素必须是原创和虚构的，不要直接复制任何真实游戏界面。画面需要完整、清晰、商业级，角色表情自然，身体结构准确，服装和道具符合目标游戏玩法。\n\n如果目标游戏具有性感、泳装、格斗或成人向联想，请自动降级为全年龄或 PG-13 的得体游戏宣传图：角色必须是成年人，服装完整得体，运动感、度假感或角色魅力可以存在，但不能裸露、擦边、低俗姿态、恋人视角、恋足视角、未成年化或过度性化。重点是“角色 + 游戏范式”的可玩角色迁移，不是暴露服装。\n\n最终画面应同时回答两个问题：这个角色是谁？它被翻译进了哪个游戏？如果其中一个答案不清楚，就重新强化角色识别点或目标游戏机制。避免真实 logo、版权文字、截图感、低清晰度、混乱 UI、错误文字、坏手、额外肢体、变形脸、过度性感化、纯 cosplay、纯风景、普通角色立绘、只换衣服不换游戏语法。",
+    "image": null,
+    "variables": [
+      {
+        "key": "character",
+        "label": "角色",
+        "default": "崩坏星穹铁道卡芙卡主题的成年科幻角色，紫红长发、漫不经心的魅惑气质，保留紫黑配色、星核猎手标志、风衣与双枪元素，但转译成适合赛博朋克动作游戏的街头佣兵义体装备。",
+        "required": true
+      },
+      {
+        "key": "target_game",
+        "label": "目标游戏",
+        "default": "Cyberpunk 2077",
+        "required": true
+      }
+    ]
   }
 ]

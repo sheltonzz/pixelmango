@@ -9,6 +9,8 @@ root = Path(__file__).resolve().parents[1] / 'public' / 'creation-center'
 catalog_path = root / 'catalog.json'
 catalog = json.loads(catalog_path.read_text(encoding='utf-8'))
 for work in catalog:
+    if not work.get('image') and not work.get('originalImage'):
+        continue
     original = work.get('originalImage', work['image'])
     source = root / original.removeprefix('/creation-center/')
     with Image.open(source) as image:

@@ -1831,7 +1831,7 @@ function filterAndSortTrendingByTime(results, timeRange) {
 app.post('/api/ai/image', async (req, res) => {
  try {
  const { prompt, apiConfig, aspectRatio } = req.body;
- const sizes = {'3:4':'1728*2304','16:9':'2560*1440','2.35:1':'3008*1280'};
+ const sizes = {'3:4':'1728*2304','16:9':'2560*1440','2:1':'2880*1440','2.35:1':'3008*1280'};
  if (aspectRatio && !Object.hasOwn(sizes, aspectRatio)) return res.status(400).json({success:false,error:'不支持的图片比例'});
  if (!prompt) {
  return res.json({ success: false, error: '请提供生图提示词' });
