@@ -4,7 +4,7 @@ const studioImageData=file=>new Promise((resolve,reject)=>{const reader=new File
 
 function renderStudioXhsImages(){
  const root=document.getElementById('xhs-direct-images');if(!root)return;
- root.innerHTML=studioXhsImages.length?studioXhsImages.map((image,index)=>`<div class="xhs-direct-image"><img src="${image.data}" alt="第${index+1}张发布图片"><button type="button" aria-label="移除第${index+1}张图片" onclick="removeStudioXhsImage(${index})">×</button><span>第${index+1}张 · ${escapeHtml(image.name)}</span></div>`).join(''):'<div class="message">尚未选择图片</div>';
+ root.innerHTML=studioXhsImages.length?studioXhsImages.map((image,index)=>`<div class="xhs-direct-image"><img src="${image.data}" alt="第${index+1}张发布图片"><button type="button" aria-label="移除第${index+1}张图片" onclick="removeStudioXhsImage(${index})">×</button><span>第${index+1}张 · ${escapeHtml(image.name)}</span></div>`).join(''):'';
 }
 
 async function addStudioXhsImages(files){
@@ -17,15 +17,7 @@ async function addStudioXhsImages(files){
  finally{const input=document.getElementById('xhs-direct-files');if(input)input.value='';}
 }
 function removeStudioXhsImage(index){studioXhsImages.splice(index,1);renderStudioXhsImages();}
-function clearStudioXhsImages(){studioXhsImages=[];renderStudioXhsImages();}
 
-async function addCurrentGeneratedImageToXhs(){
- const source=currentImageUrl||document.getElementById('generated-image')?.src;
- if(!source){alert('当前没有已生成的图片，请先在 AI 生图中生成，或上传本地图片');return;}
- if(studioXhsImages.length>=9){alert('小红书图文最多上传9张图片');return;}
- try{const response=await fetch(source);if(!response.ok)throw new Error('无法读取刚生成的图片');const blob=await response.blob();await addStudioXhsImages([new File([blob],`pixel-mango-${Date.now()}.${blob.type==='image/jpeg'?'jpg':blob.type.split('/')[1]||'png'}`,{type:blob.type})]);}
- catch(error){alert(error.message+'，请先下载图片后再从本地上传');}
-}
 
 async function loadStudioXhsStatus(){
  const card=document.getElementById('xhs-direct-status');if(!card)return false;const label=card.querySelector('strong span'),help=card.querySelector('small');label.textContent='正在检查浏览器助手…';card.classList.remove('connected');

@@ -57,7 +57,7 @@ test('gallery serves small versioned thumbnails, caches public assets only and o
    await page.locator('#creation-template-fields textarea').first().waitFor();
    await page.locator('.creation-prompt-preview').evaluate(e=>e.open=true);
    await page.locator('#creation-template-editor').fill('请生成竖版 9:16 的 {{theme}} 海报。');
-   assert.match(await page.locator('#creation-template-ratio-status').textContent(),/9:16/);
+   assert.equal(await page.locator('#creation-template-ratio-status').count(),0);
    await page.locator('#creation-template-generate').click();
    await page.waitForFunction(()=>!document.getElementById('creation-template-generate').disabled);
    assert.equal(generated.at(-1).aspectRatio,'9:16');
@@ -67,6 +67,33 @@ test('gallery serves small versioned thumbnails, caches public assets only and o
    await page.waitForFunction(()=>!document.getElementById('creation-template-generate').disabled);
    assert.equal(generated.at(-1).aspectRatio,'4:3');assert.match(generated.at(-1).prompt,/最终画布比例：4:3/);
    console.log('Browser verified: edited ratio reaches request; conflicts block; manual choice overrides. No model calls.');
+   assert.equal(await page.locator('[onclick="addCurrentGeneratedImageToXhs()"],[onclick="clearStudioXhsImages()"]').count(),0);
+   assert.equal(await page.locator('#xhs-direct-images').textContent(),'');
+   await page.locator('#xhs-direct-files').setInputFiles(path.join(root,'public',works[0].thumbnail));
+   await page.waitForFunction(()=>document.querySelectorAll('.xhs-direct-image').length===1);
+   await page.evaluate(()=>removeStudioXhsImage(0));
+   assert.equal(await page.locator('#xhs-direct-images').textContent(),'');
+   const chat={id:'mention-check',name:'Mention check',platform:'wechat',status:'done',messages:[{id:'question',expert:'user',text:'请帮我检查这段文案',mentions:['writer','reviewer'],at:new Date().toISOString(),status:'done'}]};
+   await page.route('**/api/chats*',r=>r.fulfill({json:{success:true,data:[chat]}}));
+   await page.route('**/api/chats/mention-check',r=>r.fulfill({json:{success:true,data:chat}}));
+   await page.goto(base+'/#chat');
+   await page.locator('[data-chat="mention-check"]').first().click();
+   await page.locator('.chat-message-mentions').waitFor();
+   assert.match(await page.locator('.chat-message-mentions').textContent(),/@公众号 · 内容作者/);
+   assert.match(await page.locator('.chat-message-mentions').textContent(),/@公众号 · 审稿编辑/);
+   await page.reload();await page.locator('[data-chat="mention-check"]').first().click();await page.locator('.chat-message-mentions').waitFor();
+   assert.match(await page.locator('.chat-message-mentions').textContent(),/内容作者/);
+   await page.locator('[data-view=memory]').first().click();
+   await page.locator('#memory-editor textarea').waitFor();
+   await page.locator('#memory-editor textarea').fill('文风自然克制，不使用夸张的促销措辞。');
+   await page.locator('#memory-editor [type="submit"]').click();
+   await page.getByText('记忆已保存',{exact:true}).waitFor();
+   assert.ok((await page.locator('#memory-list').textContent()).includes('文风自然克制'));
+   await page.locator('[data-memory-edit]').first().click();
+   assert.equal(await page.locator('#memory-editor-title').textContent(),'编辑记忆');
+   await page.locator('#memory-cancel').click();
+   assert.equal(await page.locator('#memory-editor-title').textContent(),'添加记忆');
+
   }
  }finally{if(browser)await browser.close();if(child.exitCode===null){const exited=once(child,'exit');child.kill();await exited;}}
 });

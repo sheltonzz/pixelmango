@@ -498,9 +498,6 @@ function createXhs({db,tools,billing,publisher,browserPublisher,memoryAdvisor}){
     r.status='done';
    });
   },
-  review(user,id,input){const r=owned(user.id,id,'profile');if(!r.card||r.status!=='confirmed')throw fail('请先确认当前 IP 定位');const data=bounded(input.data,40000,'复盘数据');if(input.confirmedCost!==1)throw fail('请确认复盘1积分');
-   return run(user,r,async()=>{const result=await paid(user,r,1,'数据分析师 · 数据复盘',()=>text('xhs_report',{profileMarkdown:r.profileMarkdown||toMarkdown(r.card,{version:r.versions.length}),profile:r.card,data}));r.reports=[...(r.reports||[]),{at:new Date().toISOString(),data,report:result.report}].slice(-30);r.status='confirmed';});
-  },
   image(user,id,index){const r=owned(user.id,id,'task'),cover=r.images[index];if(!cover)throw fail('图片尚未生成');return {path:tools.assetPath(cover),mime:cover.mime};},
   posterSettings(user,id,input){check(user);const r=owned(user.id,id,'task');if(publishing.has(id))throw fail('正在发布，请等待发布结束后再调整字体或排版');if(r.creationMode==='poster'&&input.layout!==r.posterLayout&&(active.has(id)||r.status==='running'))throw fail('正在生成图片，请完成后再切换海报版式');if(!['photo','invitation'].includes(input.layout)||!['system','sans','serif','wenkai','alibaba','smiley','youshe','tangyuan','kuaile','mashan','huangyou'].includes(input.font))throw fail('海报版式或字体无效');if(input.assetPositions!==undefined){if(!input.assetPositions||typeof input.assetPositions!=='object'||Array.isArray(input.assetPositions)||Object.entries(input.assetPositions).some(([kind,value])=>!['logo','qr'].includes(kind)||!['default','top-left','top-center','top-right','middle-left','middle-center','middle-right','bottom-left','bottom-center','bottom-right'].includes(value)))throw fail('素材位置无效');if(active.has(id)||r.status==='running')throw fail('请等待当前操作完成后调整素材位置');}if(r.posterLayout===input.layout&&(r.posterFont||'system')===input.font&&input.assetPositions===undefined)return r;if(input.assetPositions)r.posterAssetPositions={...r.posterAssetPositions,...input.assetPositions};if(r.creationMode==='poster')r.posterLayout=input.layout;r.posterFont=input.font;r.publishPages={};delete r.published;delete r.publishAttempt;return save(r,true);},
   posterAsset(user,id,kind){const r=owned(user.id,id,'task');if(r.creationMode!=='poster'||!['logo','qr'].includes(kind)||!r.posterAssets?.[kind])throw fail('海报素材不存在');const asset=r.posterAssets[kind];return {path:tools.assetPath(asset),mime:asset.mime};},
@@ -572,7 +569,7 @@ function mountXhs(app,{service,route}){
  app.get('/api/xhs/profiles',route(req=>service.list(req.authUser.id,'profile')));
  app.post('/api/xhs/profiles',route(req=>service.createProfile(req.authUser)));
  app.get('/api/xhs/profiles/:id',route(req=>service.owned(req.authUser.id,req.params.id,'profile')));
- for(const [action,method] of [['talk','talk'],['confirm','confirmProfile'],['review','review']])app.post('/api/xhs/profiles/:id/'+action,route(req=>service[method](req.authUser,req.params.id,req.body||{})));
+ for(const [action,method] of [['talk','talk'],['confirm','confirmProfile']])app.post('/api/xhs/profiles/:id/'+action,route(req=>service[method](req.authUser,req.params.id,req.body||{})));
  app.get('/api/xhs/tasks',route(req=>service.list(req.authUser.id,'task',req.query.trash==='true')));
   app.post('/api/xhs/tasks',route(req=>service.createTask(req.authUser,req.body||{})));
  app.post('/api/xhs/tasks/:id/trash',route(req=>service.trash(req.authUser,req.params.id)));

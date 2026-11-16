@@ -113,6 +113,30 @@ const studioFormatPicker = (() => {
   selected = button;
   document.getElementById('studio-format-name').textContent = button.textContent;
  }
+ const rolePanel=document.createElement('details');rolePanel.hidden=true;rolePanel.style.cssText='padding:12px 18px;border-top:1px solid var(--border,#ddd);max-height:260px;overflow:auto';
+ rolePanel.innerHTML='<summary>确认模板文字角色</summary><p>识别不准确时可手动纠正，修改会保存到当前账号。</p><div data-role-fields></div><button type="button" class="btn btn-sm" data-role-reset>重新自动识别</button><label style="display:block;margin-top:12px"><input type="checkbox" data-generate-headings> 允许自动补充章节标题（默认保留原文结构）</label>';
+ dialog.querySelector('footer').before(rolePanel);
+ const roleNames={title:'主标题',lead:'导语',section:'章节标题',subheading:'小标题',body:'正文',decoration:'固定装饰文字'};
+ function saveRoles(record){
+  const records=JSON.parse(localStorage.getItem(ownerKey)||'[]');const saved=records.find(r=>r.id===record.id);if(saved){Object.assign(saved,{slotRoles:record.slotRoles,components:record.components,recognitionVersion:2,generateHeadings:record.generateHeadings===true});localStorage.setItem(ownerKey,JSON.stringify(records));}
+ }
+ function showRoles(record){
+  rolePanel.hidden=!record;if(!record)return;
+  const fields=rolePanel.querySelector('[data-role-fields]');fields.replaceChildren();
+  const structure=studioHtmlTemplates.inspect(record.html);
+  structure.slots.forEach((slot,index)=>{
+   const label=document.createElement('label');label.style.cssText='display:grid;grid-template-columns:minmax(0,1fr) 140px;gap:12px;align-items:center;margin:8px 0';
+   const sample=document.createElement('span');sample.textContent=(index+1)+'. '+slot.sample.slice(0,80);sample.style.overflowWrap='anywhere';
+   const select=document.createElement('select');select.setAttribute('aria-label','第'+(index+1)+'处文字角色');select.add(new Option('自动识别',''));
+   for(const [value,name] of Object.entries(roleNames))select.add(new Option(name,value));
+   select.value=record.slotRoles?.[index]||'';
+   select.onchange=()=>{record.slotRoles=Array.from(fields.querySelectorAll('select'),el=>el.value);record.components=[{end:structure.slots.length,label:'模板内容'}];record.recognitionVersion=2;saveRoles(record);};
+   label.append(sample,select);fields.append(label);
+  });
+  rolePanel.querySelector('[data-generate-headings]').checked=record.generateHeadings===true;
+ }
+ rolePanel.querySelector('[data-generate-headings]').onchange=e=>{const r=imports.get(draft?.value);if(r){r.generateHeadings=e.target.checked;saveRoles(r);}};
+ rolePanel.querySelector('[data-role-reset]').onclick=()=>{const r=imports.get(draft?.value);if(r){delete r.slotRoles;delete r.components;saveRoles(r);showRoles(r);}};
  function message(text, canRetry = false) {
   frame.hidden = true;
   status.hidden = false;
@@ -125,6 +149,7 @@ const studioFormatPicker = (() => {
   request = controller;
   draft = button;
   removeTemplate.hidden=!button || !imports.has(button.value);
+  showRoles(imports.get(button?.value));
   for (const option of buttons) option.setAttribute('aria-pressed', String(option === draft));
   apply.disabled = !draft;
   if (!draft) { message('没有可预览的模板'); return; }
@@ -205,20 +230,20 @@ const studioFormatPicker = (() => {
    const record=imports.get(theme), key=ownerKey;
    if(!record)throw Error('未找到导入模板，请重新导入。');
    const structure=studioHtmlTemplates.inspect(record.html);
-   const slots=structure.slots.map(({id,path,tag,bold,images,sample,typography})=>({id,path,tag,bold,images,sample,typography}));
+   const slots=structure.slots.map(({id,path,tag,bold,images,sample,typography,textLength})=>({id,path,tag,bold,images,sample,typography,textLength}));
    const response=await apiFetch(API_BASE+'/format',{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({template:'imported',text,slots,components:record.components,slotRoles:record.slotRoles})});
+    body:JSON.stringify({template:'imported',text,slots,components:record.components,slotRoles:record.recognitionVersion===2?record.slotRoles:undefined,generateHeadings:record.generateHeadings===true})});
    const result=await response.json();
    if(!response.ok||!result.success)throw Error(result.error||'导入模板排版失败');
    if(key!==storageKey())throw Error('账户已切换，请重新排版');
    const html=studioHtmlTemplates.renderPlan(structure,result.data);
-   if(!record.slotRoles){
+   if(!record.slotRoles || record.slotRoles.some(role=>!role) || record.recognitionVersion!==2){
     record.slotRoles=result.data.slotRoles;
     record.components=result.data.components;
     try{
      const records=JSON.parse(localStorage.getItem(key)||'[]');
      const saved=records.find(item=>item.id===theme);
-     if(saved){saved.components=record.components;saved.slotRoles=record.slotRoles;localStorage.setItem(key,JSON.stringify(records));}
+     if(saved){saved.components=record.components;saved.slotRoles=record.slotRoles;saved.recognitionVersion=2;record.recognitionVersion=2;localStorage.setItem(key,JSON.stringify(records));}
     }catch{ /* The current session still has the recognized components. */ }
    }
    return html;

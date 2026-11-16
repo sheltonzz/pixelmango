@@ -76,9 +76,6 @@ test('failed design refunds and resume preserves completed writing; image budget
  f.service.confirmPlan(user,t.id,{confirmed:true,mode:'ai'});f.service.generate(user,t.id,{index:0,confirmedCost:3});r=await done(f,t.id);assert.ok(r.images[0]);assert.equal(r.spent,7);assert.deepEqual(r.events.at(-1).result,{message:'本页图片已生成，请在交付预览中查看。'});
  f.service.generate(user,t.id,{index:1,confirmedCost:3});r=await done(f,t.id);assert.equal(r.status,'failed');assert.equal(f.images,1);assert.ok(r.images[0]);f.service.resume(user,t.id,{budget:20});f.failImage=true;f.service.generate(user,t.id,{index:0,confirmedCost:3});r=await done(f,t.id);assert.ok(r.images[0]);assert.equal(r.spent,7);f.db.close();
 });
-test('reports use user data, do not alter IP, and reject oversized uploads',async()=>{
- const f=fixture(),p=await profile(f);assert.throws(()=>f.service.review(user,p.id,{data:'a'.repeat(40001),confirmedCost:1}));f.service.review(user,p.id,{data:'2026-09-01 阅读100 收藏5',confirmedCost:1});const r=await done(f,p.id);assert.equal(r.reports.length,1);assert.deepEqual(r.card,p.card);assert.equal(r.versions.length,1);f.db.close();
-});
 test('xhs role mapping and output bounds are enforced',()=>{
  assert.equal(roleOwner('xhs_note'),'xhs_writer');assert.equal(roleOwner('xhs_design'),'xhs_designer');assert.throws(()=>parse('xhs_note',{...note,pages:[]}));assert.throws(()=>parse('xhs_profile',{reply:'定位',ready:true,card:{}}));
 });

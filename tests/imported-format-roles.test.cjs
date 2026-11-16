@@ -12,7 +12,15 @@ test('长正文绕过连续封面短句并按顺序分配到不同章节',async(
  assert.deepEqual(plan.rows.flatMap(row=>row.parts.map(p=>p.text)),lines.map(s=>s.replace(/^# /,'')));
 });
 test('无正文组件时保留封面并增加正文区域',async()=>{
- const plan=await planImportedFormat({text:'标题\n正文一。\n正文二。',slots:[{}],components:[{end:1,label:'封面'}],slotRoles:['title']},async()=>({content:JSON.stringify({articleRoles:['title','body','body'],generated:[{before:2,role:'section',text:'路线安排'}]})}));
+ const plan=await planImportedFormat({text:'标题\n正文一。\n正文二。',generateHeadings:true,slots:[{}],components:[{end:1,label:'封面'}],slotRoles:['title']},async()=>({content:JSON.stringify({articleRoles:['title','body','body'],generated:[{before:2,role:'section',text:'路线安排'}]})}));
  assert.equal(plan.extraBody,true);
  assert.deepEqual(plan.rows[1].parts.map(p=>p.text),['路线安排','正文一。','正文二。']);
+});
+
+test('默认不补标题，保留长段落，明确标题和列表优先于模型',async()=>{
+ const body='这是完整的正文段落。'.repeat(30);
+ const plan=await planImportedFormat({text:'# 标题\n\n一、准备工作\n'+body+'\n- 清单条目',slots:[{},{},{}],slotRoles:['title','section','body'],components:[{end:3,label:'全文'}]},async()=>({content:JSON.stringify({articleRoles:['body','body','section','section'],generated:[{before:3,role:'section',text:'不应新增'}]})}));
+ const parts=plan.rows.flatMap(r=>r.parts);
+ assert.deepEqual(parts.map(p=>p.role),['title','section','body','body']);
+ assert.equal(parts[2].text,body);assert.equal(parts.length,4);
 });

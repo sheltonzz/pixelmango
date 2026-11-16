@@ -505,4 +505,14 @@
  #format-image-manager-list details{margin-inline-start:auto}
  #format-image-manager-list summary{cursor:pointer;padding:6px;font-size:14px}
  #format-image-manager-list details button{margin:3px}
+ #format-image-manager-list .format-component-more{flex:1 0 100%;min-width:0;margin:4px 0 0;border:1px solid var(--border);border-radius:10px;background:var(--bg-card)}
+ #format-image-manager-list .format-component-more summary{display:flex;align-items:center;gap:8px;padding:10px 12px;min-height:40px;box-sizing:border-box;list-style:none;font-size:13px;color:var(--text-secondary)}
+ #format-image-manager-list .format-component-more summary::-webkit-details-marker{display:none}
+ #format-image-manager-list .format-component-more summary::after{content:'+';margin-left:auto;font-size:18px;line-height:1}
+ #format-image-manager-list .format-component-more[open] summary::after{content:'−'}
+ .format-component-more-actions{display:grid;grid-template-columns:1fr 1.4fr 1fr;gap:8px;padding:0 12px 12px}
+ #format-image-manager-list .format-component-more-actions button{margin:0;min-height:44px;width:100%;padding:9px 12px;border-radius:8px;font:inherit;font-size:13px;white-space:normal}
+ #format-image-manager-list .format-component-more-actions .format-component-delete{color:#b43b3b;border-color:color-mix(in srgb,#b43b3b 30%,var(--border));background:color-mix(in srgb,#b43b3b 5%,var(--bg-card))}
+ .format-component-more summary:focus-visible{outline:2px solid var(--accent,#bd7d0e);outline-offset:2px;border-radius:8px}
+ @media(max-width:600px){.format-component-more-actions{grid-template-columns:1fr}.format-component-more-actions button{text-align:left}}
  #format-image-manager-view > div:last-child{border-top:1px solid var(--border);padding-top:8px;margin-top:0!important}

@@ -2322,7 +2322,8 @@ app.post('/api/ai/revise', async (req, res) => {
 
  const promptFiles = {
  humanize: path.join(__dirname, '../skills/revise/humanizer-prompts.md'),
- plain: path.join(__dirname, '../skills/revise/plain-prompts.md')
+ plain: path.join(__dirname, '../skills/revise/plain-prompts.md'),
+ xiaohongshu: path.join(__dirname, '../skills/revise/xiaohongshu-prompts.md')
  };
  const promptFile = promptFiles[style];
  if (!promptFile) {

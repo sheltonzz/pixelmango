@@ -23,7 +23,6 @@
   drafts.set(selected.id, input);
   const prompt=expand(selected,input),result=chosenRatio(prompt);
   $('creation-template-preview').textContent = ratioDrafts.get(selected.id)?prompt+'\n\n最终画布比例：'+result.ratio+'。以此比例为准，覆盖前文其他画幅要求。':prompt;
-  $('creation-template-ratio-status').textContent=result.error||('本次生成比例：'+result.ratio);
   $('creation-template-status').textContent = result.error||'';
  }
  function select(work) {

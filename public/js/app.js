@@ -2332,7 +2332,7 @@ function sanitizeTrendingReportHtml(value) {
 function toggleReviseStyle() {
  const style = document.getElementById('revise-style').value;
  const desc = document.getElementById('revise-style-desc');
- if (desc) desc.textContent = style === 'plain' ? '用更短、更直接、更容易理解的中文重写。' : '减少 AI 痕迹，让表达更自然。';
+ if (desc) desc.textContent = {humanize:'减少 AI 痕迹，让表达更自然。',plain:'用更短、更直接、更容易理解的中文重写。',xiaohongshu:'改成自然、具体、适合手机阅读的小红书笔记，包含标题与正文，保留事实，不编造亲测经历。'}[style] || '减少 AI 痕迹，让表达更自然。';
  restoreCurrentReviseResult();
 }
 
@@ -2664,7 +2664,9 @@ function renderFormatImageActions() {
   spacing();
   alignment(position);
   const more=document.createElement('details'),summary=document.createElement('summary');
+  more.className='format-component-more';
   summary.textContent='更多操作';more.append(summary);bar.append(more);
+  const moreActions=document.createElement('div');moreActions.className='format-component-more-actions';more.append(moreActions);
   action('复制到下方',()=>{
    const clean=document.createElement('div');
    clean.innerHTML=applyFormatArticleImages(currentFormatBaseHtml||currentFormatHtml,pendingFormatArticleImages);
@@ -2674,9 +2676,10 @@ function renderFormatImageActions() {
    pendingFormatArticleImages.copies=[...(pendingFormatArticleImages.copies||[]),{id,source:component,html:parts.map(el=>el.outerHTML).join('')}];
    formatMaterialTarget='component:'+id;renderFormatImageManager();
    frame.addEventListener('load',()=>frame.contentDocument.querySelector('[data-format-component="'+id+'"]')?.scrollIntoView({block:'nearest'}),{once:true});
-  },more);
-  action('移除样式，保留文字',()=>removeFormatPart(position,'plain'),more);
-  action('删除整个组件',()=>removeFormatPart(position,'all'),more);
+  },moreActions);
+  action('移除样式，保留文字',()=>removeFormatPart(position,'plain'),moreActions);
+  action('删除整个组件',()=>removeFormatPart(position,'all'),moreActions);
+  moreActions.lastElementChild.classList.add('format-component-delete');
   return;
  }
  const preview=document.getElementById('format-edit-preview')?.contentDocument;
@@ -3012,8 +3015,13 @@ function applyFormatArticleImages(html, images=formatArticleImages, editing=fals
    element.dataset.overlayTarget=key;
    if(!element.style.position||element.style.position==='static')element.style.position='relative';
    const button=control(key,'编辑背景图 '+(index+1));
-   button.style.cssText='position:absolute;right:0;top:0;margin:0;';
-   element.prepend(button);
+   // Keep editor controls in their own row instead of covering template text.
+   const toolbar=document.createElement('div');
+   toolbar.dataset.backgroundToolbar=key;
+   toolbar.style.cssText='display:block;position:relative;clear:both;flex:0 0 100%;grid-column:1 / -1;width:100%;box-sizing:border-box;padding:4px 0;text-align:right;';
+   button.style.cssText='display:inline-block;position:relative;inset:auto;margin:0;';
+   toolbar.append(button);
+   element.before(toolbar);
   }
   if(images['overlay:'+key]?.text)setFormatImageOverlay(element,images['overlay:'+key].text,images['align:overlay:'+key]);
  });
@@ -3502,6 +3510,36 @@ function applyOutdoorFormat(text) {
  if(imageIndex===0)html+=`<section style="margin:22px 8px 30px;padding:2px;background:#fff;border:7px solid #fff;box-shadow:0 6px 16px rgba(0,0,0,.24);box-sizing:border-box;"><section style="height:220px;display:flex;align-items:center;justify-content:center;background:#f8fbf5;color:#c8cdd1;border:1px solid #cbd9c5;box-sizing:border-box;">图片占位</section></section>`;
  return html+'</section>';
 }
+
+async function copyFormatRichText() {
+ const html=currentFormatHtml;
+ if(!html?.trim()){alert('没有内容可复制，请先生成排版');return;}
+ const container=document.createElement('div');
+ container.innerHTML=html;
+ container.querySelectorAll('script,style,iframe,object,embed,button,[data-background-toolbar]').forEach(el=>el.remove());
+ container.querySelectorAll('*').forEach(el=>{
+  for(const attribute of [...el.attributes]){
+   if(/^on/i.test(attribute.name)||attribute.name==='contenteditable'||attribute.name==='tabindex'||attribute.name.startsWith('data-'))el.removeAttribute(attribute.name);
+  }
+  if(el.matches('img')&&el.getAttribute('src')){
+   try{el.src=new URL(el.getAttribute('src'),location.href).href;}catch{}
+  }
+ });
+ const richHtml=container.innerHTML,plain=container.textContent||'';
+ try{
+  if(navigator.clipboard?.write&&window.ClipboardItem){
+   await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([richHtml],{type:'text/html'}),'text/plain':new Blob([plain],{type:'text/plain'})})]);
+  }else{
+   const selection=window.getSelection(),ranges=Array.from({length:selection.rangeCount},(_,i)=>selection.getRangeAt(i).cloneRange()),active=document.activeElement;
+   container.contentEditable='true';container.style.cssText='position:fixed;left:-10000px;top:0;width:600px;background:white;';
+   document.body.append(container);
+   try{const range=document.createRange();range.selectNodeContents(container);selection.removeAllRanges();selection.addRange(range);if(!document.execCommand('copy'))throw Error('复制失败');}
+   finally{container.remove();selection.removeAllRanges();ranges.forEach(range=>selection.addRange(range));active?.focus({preventScroll:true});}
+  }
+  alert('已复制富文本，请粘贴到公众号编辑器正文中，并检查手机预览。');
+ }catch{alert('浏览器未允许复制富文本。请在排版预览中选中内容，按 Ctrl+C 复制。');}
+}
+window.copyFormatRichText=copyFormatRichText;
 
 function copyFormatResult() {
  const html = currentFormatHtml;
@@ -4128,9 +4166,7 @@ window.copyStudioXhsAddress=copyStudioXhsAddress;
 window.generateStudioXhsPairing=generateStudioXhsPairing;
 window.copyStudioXhsPairing=copyStudioXhsPairing;
 window.addStudioXhsImages=addStudioXhsImages;
-window.addCurrentGeneratedImageToXhs=addCurrentGeneratedImageToXhs;
 window.removeStudioXhsImage=removeStudioXhsImage;
-window.clearStudioXhsImages=clearStudioXhsImages;
 window.publishStudioXhs=publishStudioXhs;
 window.saveAllSettings = saveAllSettings;
 window.copyArticle = copyArticle;

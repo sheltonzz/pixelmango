@@ -440,10 +440,9 @@
   document.querySelector('#xhs-create .xhs-composer-footer').after(xhsQuestions);
   mountConversation(document.querySelector('#xhs-create .xhs-create-intro h2'),
     xhsQuestions, $('xhs-create').elements.brief, window.xhsExperts[0], [
-      '做一篇水杯对比测评：宽口杯方便放冰块，窄口杯更好单手握持，用两页图展示区别。',
+      '做一篇两款数码产品的对比测评：对比大疆Pocket4和影石Luna Ultra的拍照、续航和日常使用体验，用三页图展示差异。',
       '做一篇手冲咖啡入门教程，分三页图解折滤纸、润湿滤纸和注水。',
       '为周六的咖啡试饮做一张招募海报，主标题用「来喝一杯」。',
-      window.xhsInvitation.exampleRequest,
       '写一篇周末徒步随记，从林间石阶写到山顶休息，用温暖的手绘风格。'
     ]);
   document.addEventListener('click',e=>{const b=e.target.closest('[data-xhs-task]');if(b)xhsUI.load(b.dataset.xhsTask).catch(error=>toast(error.message));});

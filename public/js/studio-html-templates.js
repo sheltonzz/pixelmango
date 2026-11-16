@@ -9,7 +9,32 @@ const studioHtmlTemplates = (() => {
  }
  function clean(html, files=new Map(), missing=new Set()) {
   const input=document.createElement('template'), root=document.createElement('div');
-  input.innerHTML=html.replace(/<head\b[^>]*>[\s\S]*?<\/head\s*>/i,'');
+  input.innerHTML=html;
+  // Resolve embedded CSS in an inert document; keep only the existing safe inline allowlist below.
+  const styled=document.createElement('div');styled.append(input.content.cloneNode(true));
+  const rules=[];
+  for(const style of styled.querySelectorAll('style')){
+   try{const sheet=new CSSStyleSheet();sheet.replaceSync(style.textContent);
+    for(const rule of sheet.cssRules){if(rule.type===1)rules.push(rule);}
+   }catch{}
+  }
+  const applied=new Map();
+  for(const rule of rules){
+   try{for(const el of styled.querySelectorAll(rule.selectorText)){
+    if(!applied.has(el))applied.set(el,[]);
+    applied.get(el).push(rule);
+   }}catch{}
+  }
+  const specificity=selector=>{const ids=(selector.match(/#[\w-]+/g)||[]).length,classes=(selector.match(/\.[\w-]+|\[[^\]]+\]|:(?!:)[\w-]+/g)||[]).length,tags=(selector.match(/(?:^|[\s>+~])([a-z][\w-]*)/gi)||[]).length;return ids*10000+classes*100+tags;};
+  for(const [el,list] of applied){
+   const original=el.style.cssText,merged=document.createElement('span').style;
+   list.sort((a,b)=>specificity(a.selectorText)-specificity(b.selectorText));
+   for(const rule of list)for(const prop of rule.style){if(merged.getPropertyPriority(prop)!=='important'||rule.style.getPropertyPriority(prop)==='important')merged.setProperty(prop,rule.style.getPropertyValue(prop),rule.style.getPropertyPriority(prop));}
+   const inline=document.createElement('span').style;inline.cssText=original;
+   for(const prop of inline)if(merged.getPropertyPriority(prop)!=='important'||inline.getPropertyPriority(prop)==='important')merged.setProperty(prop,inline.getPropertyValue(prop),inline.getPropertyPriority(prop));
+   el.style.cssText=merged.cssText;
+  }
+  input.content.replaceChildren(...styled.childNodes);
   function copy(node,parent) {
    if(node.nodeType===3){parent.append(node.textContent);return;}
    const tag=node.localName;
@@ -57,7 +82,7 @@ const studioHtmlTemplates = (() => {
    }
    for(const child of node.childNodes)copy(child,el);
   }
-  for(const node of input.content.childNodes)copy(node,root);
+  for(const node of input.content.childNodes){if(node.localName==='head')continue;copy(node,root);}
   if(!root.textContent.trim())throw Error('没有找到可替换的文章文字，请导入含文字段落的 HTML。');
   return root;
  }
@@ -85,7 +110,7 @@ const studioHtmlTemplates = (() => {
    }
    return {id:index+1,owner,nodes,typography,path:path.join('.'),tag:owner.tagName,
     bold:!!nodes[0].parentElement.closest('b,strong'),images:(owner.parentElement||root).querySelectorAll('img').length,
-    sample:nodes.map(node=>node.textContent).join('').trim().slice(0,140)};
+    sample:nodes.map(node=>node.textContent).join('').trim().slice(0,400),textLength:nodes.map(node=>node.textContent).join('').trim().length};
   });
   return {root,slots};
  }
@@ -113,7 +138,7 @@ const studioHtmlTemplates = (() => {
    if(members?.size===1){
     const index=[...members][0];
     const from=index?components[index-1].end:0;
-    const used=slots.slice(from,components[index].end).some(slot=>assigned.has(slot.id)||/^[-—\s]*END[-—\s]*$/i.test(slot.sample));
+    const used=slots.slice(from,components[index].end).some(slot=>assigned.has(slot.id)||plan.slotRoles?.[slot.id-1]==='decoration'||/^[-—\s]*END[-—\s]*$/i.test(slot.sample));
     if(!used){el.remove();return;}
     el.dataset.formatComponent='group-'+index;
     el.dataset.componentLabel=components[index].label;
@@ -127,7 +152,7 @@ const studioHtmlTemplates = (() => {
   [...root.children].forEach(mark);
   for(const slot of slots){
    const row=assigned.get(slot.id);
-   if(!row && /^[-—\s]*END[-—\s]*$/i.test(slot.sample))continue;
+   if(!row && (plan.slotRoles?.[slot.id-1]==='decoration'||/^[-—\s]*END[-—\s]*$/i.test(slot.sample)))continue;
    const content=document.createDocumentFragment();
    let previous=slot.owner;
    (row?.parts||[]).forEach((part,index)=>{
