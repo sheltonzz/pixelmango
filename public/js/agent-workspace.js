@@ -91,19 +91,28 @@ window.createKnowledgeChat=({api,esc,avatar,experts,onTask,onBalance,isAuthentic
     const name=experts.find(e=>e.id===m.expert)?.name||'对方';
     return `<div class="chat-typing" role="status" aria-label="${esc(name+'正在输入中')}"><span class="chat-typing-label">${esc(name)}正在输入中<span class="chat-typing-dots" aria-hidden="true">...</span></span></div>`;
   }
-  function latestMessages(){const el=$('chat-messages');el.scrollTo({top:el.scrollHeight,behavior:'instant'});syncUserRail();}
   function renderChat(){
     chatLayout.classList.toggle('is-empty',!chat?.messages?.length);
     if(!chat)return;const messages=$('chat-messages'),nearBottom=messages.scrollHeight-messages.scrollTop-messages.clientHeight<80;const signature=JSON.stringify(chat.messages);
-    if(signature!==chatSignature){chatSignature=signature;const oldTop=messages.scrollTop;
+    if(signature!==chatSignature){const previous=new Map((chatSignature?JSON.parse(chatSignature):[]).map(m=>[m.id,m]));chatSignature=signature;const oldTop=messages.scrollTop;
+      // Reveal the beginning of a new answer once; subsequent updates preserve reading position.
+      const hasAnswer=m=>m.expert!=='user'&&Boolean(m.text||m.error||m.artifacts?.length);
+      const newAnswer=chat.messages.find(m=>hasAnswer(m)&&!hasAnswer(previous.get(m.id)||{}));
+      const latest=chat.messages.at(-1);
+      const answer=forceBottom?(latest&&hasAnswer(latest)?latest:null):(nearBottom?newAnswer:null);
       // Preserve edited brief forms while unrelated replies arrive.
       const drafts=new Map([...messages.querySelectorAll('[data-brief-form]')].map(f=>[f.dataset.briefForm,{brief:f.elements.brief.value,budget:f.elements.budget.value,search:f.elements.useSearch.checked}]));
       messages.innerHTML=chat.messages.map((m,index)=>{const expert=experts.find(e=>e.id===m.expert),fromUser=m.expert==='user',consecutive=index>0&&chat.messages[index-1].expert===m.expert;return `<article class="chat-message-row ${fromUser?'from-user':'from-expert'} ${consecutive?'consecutive':''}" ${fromUser?`id="user-message-${esc(m.id)}" data-user-message="${esc(m.id)}"`:''}>${fromUser?'':expert&&avatar?avatar(expert,'chat-avatar'):`<span class="chat-avatar expert-${esc(m.expert)}" aria-hidden="true">${esc(expert?.mark||m.expert?.[0]||'?')}</span>`}<div class="chat-message"><div class="chat-message-meta"><b>${fromUser?'你':esc(expert?.name||m.expert)}</b>${fromUser?'':window.agentExpertLabels.badge(expert)}<small>${new Date(m.at).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})}</small></div>${typingIndicator(m)}<div class="chat-message-body">${messageMentions(m)}<p class="chat-text">${esc(m.text||m.error||'')}</p></div>${m.activity?.length?`<details class="chat-system-log"><summary>执行记录 · ${m.activity.length} 项</summary>${m.activity.map(a=>`<p>${esc(a.message)}</p>`).join('')}</details>`:''}${m.sources?.length?`<details><summary>检索依据 · ${m.sources.length} 段</summary>${m.sources.map(s=>`<button class="text-button" data-doc="${esc(s.documentId)}">${esc(s.name)} · V${s.version} · 第 ${s.chunk} 段${s.headingPath?.length?' · '+esc(s.headingPath.join(' / ')):''}${s.page?' · 第 '+s.page+' 页':''} ↗</button><blockquote>${esc(s.text)}</blockquote>`).join('')}</details>`:''}${chatArtifacts(m)}${m.brief?`<details class="chat-brief"><summary>创作简报 · 确认后创建任务</summary><form data-brief-form="${m.id}"><label>简报<textarea name="brief" required minlength="8" maxlength="4000">${esc(m.brief)}</textarea></label><label>任务预算（10–100 积分）<input name="budget" type="number" min="10" max="100" value="20" required></label><label><input type="checkbox" name="useSearch">允许联网研究</label><p class="service-help">专家会自动参考可用知识库；生图及提交草稿仍需确认。</p><button class="primary">${m.taskId?'打开已创建的任务':'确认创建创作任务'}</button></form></details>`:''}</div></article>`;}).join('')||'<p class="chat-empty-hint">输入问题，@ 专家一起讨论。</p>';
       chat.messages.forEach((message,index)=>{const row=messages.children[index];row?.setAttribute('data-message-id',message.id);if(message.expert==='user'&&message.memory&&row){const note=document.createElement('div');note.className='chat-memory-note';note.innerHTML=`${message.memory.action==='suggested'?'建议记住（在记忆页确认）':message.memory.action==='updated'?'已更新长期记忆':'已记住'}：${esc(message.memory.content)} ${message.memory.action==='saved'?`<button type="button" class="text-button" data-chat-memory-undo="${esc(message.id)}">撤销</button>`:''}`;row.querySelector('.chat-message').append(note);}});
       renderUserRail();
       for(const f of messages.querySelectorAll('[data-brief-form]')){const draft=drafts.get(f.dataset.briefForm);if(draft){f.elements.brief.value=draft.brief;f.elements.budget.value=draft.budget;f.elements.useSearch.checked=draft.search;}}
-      messages.scrollTop=(forceBottom||nearBottom)?messages.scrollHeight:oldTop;
-      if(forceBottom||nearBottom)requestAnimationFrame(latestMessages);forceBottom=false;
+      let top=forceBottom?messages.scrollHeight:oldTop;
+      if(answer){
+        const row=[...messages.children].find(el=>el.dataset.messageId===answer.id);
+        if(row)top=messages.scrollTop+row.getBoundingClientRect().top-messages.getBoundingClientRect().top-16;
+      }
+      messages.scrollTo({top,behavior:'instant'});
+      forceBottom=false;syncUserRail();
     }
     const running=chat.status==='running',button=$('chat-send-button');button.type=running?'button':'submit';button.disabled=sending||(running&&stopping);button.textContent=running?(stopping?'正在停止':'停止回复'):'发送 ↗';if(!running)stopping=false;
   }
