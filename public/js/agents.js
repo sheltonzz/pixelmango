@@ -53,9 +53,9 @@
     $('view-name').textContent = { 'creation-center':'创作中心', work:'公众号创作', team:'专家团队', history:'任务记录', settings:'服务设置',toolkit:'专家配置',knowledge:'知识库',chat:'工作群聊',memory:'记忆',xhs:'小红书创作',about:'关于' }[next];
     setSidebarOpen(false);
     if(['settings','toolkit','memory'].includes(next)) {(next==='settings'?settingsUI:toolkitUI).open();if(next==='memory'){selectMemoryTab(memoryTab);if(memoryTab==='ip')xhsUI?.open('ips',false,openConversation);}history.replaceState(null,'','#'+(requested==='ips'?'memory':next));}
-    else if(['#creation-center','#history','#team','#ips','#xhs','#settings','#toolkit','#knowledge','#chat','#memory','#about'].includes(location.hash))history.replaceState(null,'',location.pathname);
+    else if(next!=='about'&&(location.hash.startsWith('#about')||['#creation-center','#history','#team','#ips','#xhs','#settings','#toolkit','#knowledge','#chat','#memory','#about'].includes(location.hash)))history.replaceState(null,'',location.pathname);
     if(next==='creation-center'){const frame=$('creation-center-frame');if(!frame.getAttribute('src'))frame.src='/creation-center/gallery.html';history.replaceState(null,'','#creation-center');}
-    if(next==='about'){history.replaceState(null,'','#about');renderAboutSkills();}
+    if(next==='about'){if(!location.hash.startsWith('#about'))history.replaceState(null,'','#about');window.agentDocs.open();renderAboutSkills();}
     if (next === 'history') {refreshList().catch(error => toast(error.message));if(user)xhsUI?.open('history',historyTrash);}
     if(next==='xhs'){xhsUI?.open(next);history.replaceState(null,'','#'+next);}
     if(next==='knowledge'||next==='chat'){workspaceUI.open(next,Boolean(user&&!user.isGuest));history.replaceState(null,'','#'+next);}
@@ -446,7 +446,8 @@
       '写一篇周末徒步随记，从林间石阶写到山顶休息，用温暖的手绘风格。'
     ]);
   document.addEventListener('click',e=>{const b=e.target.closest('[data-xhs-task]');if(b)xhsUI.load(b.dataset.xhsTask).catch(error=>toast(error.message));});
-  const initialSettings=['#creation-center','#history','#team','#ips','#xhs','#settings','#toolkit','#knowledge','#chat','#memory','#about'].includes(location.hash)?location.hash.slice(1):'';
+  window.addEventListener('hashchange',()=>{if(location.hash.startsWith('#about'))setView('about');});
+  const initialSettings=location.hash.startsWith('#about')?'about':['#creation-center','#history','#team','#ips','#xhs','#settings','#toolkit','#knowledge','#chat','#memory','#about'].includes(location.hash)?location.hash.slice(1):'';
   render(); initialize().then(()=>{setView(initialSettings||activePlatform);
     const draftKey='pixelmango-new-xhs-brief';
     const brief=initialSettings==='xhs' && user && sessionStorage.getItem(draftKey);

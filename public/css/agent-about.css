@@ -13,3 +13,40 @@
 .about-publish-guide{margin-bottom:20px}.about-publish-guide details+details{margin-top:18px;padding-top:18px;border-top:1px solid var(--line)}.about-publish-guide summary{cursor:pointer;font-weight:600;font-size:14px;line-height:1.7}.about-publish-guide ol{padding-left:22px;margin:14px 0;color:var(--muted);font-size:13px;line-height:1.9}.about-publish-guide li+li{margin-top:10px}.about-publish-guide a{color:var(--accent)}.about-publish-guide code{overflow-wrap:anywhere}.about-publish-guide p{font-size:13px}
 
 .about-category-nav{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 26px}.about-category-nav a{padding:9px 14px;border:1px solid var(--line);border-radius:8px;color:var(--text);font-size:12px;text-decoration:none;background:var(--panel)}.about-category-nav a:hover,.about-category-nav a:focus-visible{border-color:var(--accent);color:var(--accent)}.about-category{scroll-margin-top:100px;margin-bottom:32px}.about-category-heading{font-size:15px;font-weight:600;margin:0 0 14px;line-height:1.7}.about-category .about-card h2{font-size:17px}.about-category .about-skills{margin-top:0}
+/* Documentation layout shares the workspace theme and Chinese font stack. */
+#about-view{max-width:1600px;width:100%;min-width:0}
+#about-view [hidden]{display:none!important}
+.docs-shell{display:grid;grid-template-columns:220px minmax(0,1fr) 150px;gap:32px;align-items:start}
+.docs-sidebar,.docs-toc{position:sticky;top:100px;max-height:calc(100vh - 120px);overflow-y:auto;scrollbar-width:thin}
+.docs-brand{font-size:18px;font-weight:700;margin-bottom:22px}.docs-brand span{display:block;font-size:10px;letter-spacing:.12em;color:var(--muted);margin-top:6px}
+.docs-search-label{display:block;font-size:12px;margin-bottom:8px;color:var(--muted)}#docs-search{width:100%;min-width:0;min-height:44px;font-size:13px;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--text)}
+.docs-search-status{font-size:12px;color:var(--muted);line-height:1.6;margin:8px 0}.docs-search-status:empty{display:none}
+.docs-nav-group{margin-top:24px}.docs-nav-group h2{font-size:12px;color:var(--muted);margin:0 0 8px;font-weight:600}
+.docs-nav-group a{display:block;padding:12px 10px;min-height:44px;font-size:14px;line-height:1.5;border-radius:7px;text-decoration:none;color:var(--text)}
+.docs-nav-group a:hover{background:var(--panel)}.docs-nav-group a[aria-current=page]{background:var(--accent-soft,var(--panel));box-shadow:inset 3px 0 var(--accent);font-weight:600}
+.docs-download{display:block;border-top:1px solid var(--line);margin-top:24px;padding:20px 8px;font-size:13px;color:var(--text)}
+#docs-content{min-width:0;scroll-margin-top:100px}.docs-page{font-size:15px;line-height:1.9;overflow-wrap:anywhere}.docs-page h1{font-size:30px;line-height:1.45;margin:8px 0 18px;font-weight:700;letter-spacing:-.02em}.docs-kicker{color:var(--muted);font-size:12px}.docs-heading>p{color:var(--muted);font-size:16px;margin-bottom:28px}
+.docs-page h2{font-size:20px;font-weight:650;line-height:1.5;margin:32px 0 16px;scroll-margin-top:105px}.docs-page p{margin:12px 0}.docs-page ol,.docs-page ul{padding-left:24px;margin:16px 0}.docs-page li{margin:10px 0}.docs-page a{color:var(--text);text-decoration:underline;text-decoration-color:var(--accent);text-underline-offset:4px}.docs-page a:hover{color:var(--accent)}
+.docs-page blockquote,.docs-callout{margin:24px 0;padding:18px 22px;border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:8px;background:var(--panel)}
+.docs-roadmap li{padding:8px 0}.docs-roadmap a{font-weight:600}.docs-roadmap p{color:var(--muted);margin:4px 0;font-size:14px}
+.docs-quicklinks{display:grid;grid-template-columns:1fr 1fr;gap:14px}.docs-quicklinks a{padding:20px;border:1px solid var(--line);border-radius:12px;background:var(--panel);text-decoration:none}.docs-quicklinks strong,.docs-quicklinks span{display:block}.docs-quicklinks span{font-size:13px;color:var(--muted);margin-top:8px}
+.docs-toc{border-left:1px solid var(--line);padding-left:18px;font-size:12px}.docs-toc strong{display:block;margin:4px 0 14px}.docs-toc a{display:block;color:var(--muted);text-decoration:none;line-height:1.7;padding:8px 0;min-height:36px}.docs-toc a:hover{color:var(--text)}
+.docs-pagination{display:grid;grid-template-columns:1fr 1fr;gap:16px;border-top:1px solid var(--line);padding-top:24px;margin:40px 0}.docs-pagination a{padding:16px;border:1px solid var(--line);border-radius:10px;text-decoration:none;color:var(--text);background:var(--panel)}.docs-pagination small{display:block;color:var(--muted);margin-bottom:6px}.docs-pagination strong{font-size:14px}.docs-pagination>a:last-child{text-align:right}
+.docs-skip{position:absolute;left:-10000px}.docs-skip:focus{position:relative;left:0;display:block;padding:12px;background:var(--panel)}
+#about-view a:focus-visible,#about-view input:focus-visible,#about-view summary:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+#about-view .about-category-heading{font-size:28px;line-height:1.5;margin-bottom:24px}#about-view .about-card{padding:22px;margin-bottom:20px}#about-view .about-card h2{font-size:19px;margin-top:0}#about-view .about-card p,#about-view .about-publish-guide ol,#about-view .about-table-wrap table{font-size:14px}#about-view .about-publish-guide summary{font-size:16px;padding:10px 0}#about-view .about-skills ul{padding-left:0}
+@media(max-width:1200px){.docs-shell{grid-template-columns:190px minmax(0,1fr);gap:24px}.docs-toc{display:none}}
+@media(max-width:760px){.docs-shell{grid-template-columns:1fr;gap:24px}.docs-sidebar{position:static;max-height:none;border-bottom:1px solid var(--line);padding-bottom:18px}.docs-sidebar nav{display:grid;grid-template-columns:1fr 1fr;gap:12px}.docs-nav-group{margin-top:16px}.docs-brand{margin-bottom:14px}.docs-download{margin-top:12px;padding-bottom:0}.docs-page h1,#about-view .about-category-heading{font-size:25px}.docs-quicklinks{grid-template-columns:1fr}.docs-page{font-size:15px}.docs-pagination{gap:10px}.docs-pagination a{padding:12px}#about-view .about-card{padding:16px}.docs-page blockquote,.docs-callout{padding:16px}}
+/* Lightweight documentation scrollbars; native wheel, touch and keyboard scrolling. */
+.docs-sidebar,.docs-toc{scrollbar-color:color-mix(in srgb,var(--muted) 36%,transparent) transparent;scrollbar-width:thin;padding-right:6px}
+.docs-sidebar:hover,.docs-sidebar:focus-within,.docs-toc:hover,.docs-toc:focus-within{scrollbar-color:color-mix(in srgb,var(--muted) 65%,transparent) transparent}
+@supports selector(::-webkit-scrollbar){
+ .docs-sidebar,.docs-toc{scrollbar-width:auto;scrollbar-color:auto}
+ .docs-sidebar::-webkit-scrollbar,.docs-toc::-webkit-scrollbar{width:5px;height:5px}
+ .docs-sidebar::-webkit-scrollbar-track,.docs-toc::-webkit-scrollbar-track{background:transparent}
+ .docs-sidebar::-webkit-scrollbar-thumb,.docs-toc::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--muted) 36%,transparent);border-radius:999px}
+ .docs-sidebar:hover::-webkit-scrollbar-thumb,.docs-sidebar:focus-within::-webkit-scrollbar-thumb,.docs-toc:hover::-webkit-scrollbar-thumb,.docs-toc:focus-within::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--muted) 65%,transparent)}
+ .docs-sidebar::-webkit-scrollbar-button,.docs-toc::-webkit-scrollbar-button{display:none;width:0;height:0}
+ .docs-sidebar::-webkit-scrollbar-corner,.docs-toc::-webkit-scrollbar-corner{background:transparent}
+}
+@media(forced-colors:active){.docs-sidebar,.docs-toc{scrollbar-color:auto;scrollbar-width:auto}.docs-sidebar::-webkit-scrollbar-thumb,.docs-toc::-webkit-scrollbar-thumb{background:ButtonText}}
