@@ -215,4 +215,4 @@ for(const role of ['xhs_design','xhs_prompt_rewrite']){
 }
 
 // Shared compliance reference for the fixed workflow and the reviewer skill.
-prompts.xhs_review += "\n\n" + require("node:fs").readFileSync(require("node:path").join(__dirname, "../../skills/xhs-review/content-compliance.md"), "utf8");
+prompts.xhs_review += "\n\n" + require("./skills").builtinInstructions("xhs_publisher--review");

@@ -25,6 +25,11 @@ function builtinReferences(id){
  const root=path.resolve(__dirname,'../../skills');
  return JSON.parse(fs.readFileSync(manifest,'utf8')).map(ref=>{const file=path.resolve(root,ref);if(!file.startsWith(root+path.sep))throw fail('无效参考文件');return '\n\n## 内置参考方法（当前步骤输出格式优先）\n'+fs.readFileSync(file,'utf8');}).join('');
 }
+function builtinInstructions(id){
+ if(!/^[\w-]+$/.test(id))throw fail('技能不存在');
+ const markdown=fs.readFileSync(path.join(__dirname,'skills',id,'SKILL.md'),'utf8');
+ return parse(markdown).body+builtinReferences(id);
+}
 function listBuiltins(){return fs.readdirSync(path.join(__dirname,'skills'),{withFileTypes:true}).filter(f=>f.isDirectory()&&fs.existsSync(path.join(path.join(__dirname,'skills'),f.name,'SKILL.md'))).map(f=>{const id=f.name;const markdown=fs.readFileSync(path.join(path.join(__dirname,'skills'),id,'SKILL.md'),'utf8');return {id,builtin:true,enabled:true,experts:defaultExperts(id),version:1,markdown,...parse(markdown)};});}
 function createSkills(db,dataDir){
   const builtinDir=path.join(__dirname,'skills');
@@ -82,4 +87,4 @@ function mountSkills(app,{skills,route,ready}){
   app.post('/api/agents/skills/:id',route(req=>skills.save(check(req),req.body||{},req.params.id)));
   app.post('/api/agents/skills/:id/delete',route(req=>{skills.remove(check(req),req.params.id);return {deleted:true};}));
 }
-module.exports={listBuiltins,parse,createSkills,mountSkills};
+module.exports={listBuiltins,parse,createSkills,mountSkills,builtinInstructions};
