@@ -2,7 +2,8 @@ const path = require('path');
 const crypto = require('crypto');
 const { DatabaseSync } = require('node:sqlite');
 
-const DB_PATH = process.env.APP_DB_PATH ? path.resolve(process.env.APP_DB_PATH) : path.join(__dirname, 'data', 'app.db');
+const {dbPath: DB_PATH} = require('./data-paths');
+require('node:fs').mkdirSync(path.dirname(DB_PATH), {recursive: true});
 const db = new DatabaseSync(DB_PATH);
 db.exec('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;');
 db.exec(`

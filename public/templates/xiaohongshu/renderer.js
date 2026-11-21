@@ -22,8 +22,9 @@
   function drawTitle(fitted){if(!creator){text.draw(c,fitted);return;}c.save();c.font='italic '+fitted.font;c.lineJoin='round';c.lineWidth=8;c.strokeStyle='#171717';c.fillStyle=customInk||'#ffe34b';for(const [i,row] of fitted.rows.entries()){const y=fitted.y+(i+1)*fitted.line;c.strokeText(row,fitted.x,y);c.fillText(row,fitted.x,y);}c.restore();}
   const theme=(legacyPalettes[style]||(styles[style]||styles.paper).palette),chosen=cosmic&&layout==='photo-caption'&&imageTextMode!=='full'?{title:[80,480,920,340],body:[[80,990,920,290]]}:parallel?legacyLayouts['parallel-reading']:legacyLayouts[layout]||legacyLayouts['knowledge-card'];
   let boxes=chosen.body.map(b=>[...b]);if(imageTextMode==='full'&&layout==='photo-caption')boxes=[[80,380,920,900]];
-  const separated=String(page.body).split(/\r?\n\s*---\s*\r?\n/);
-  const chunks=parallel||layout==='comparison'&&separated.length>1?separated:text.groups(page.body,boxes.length);
+  const displayBody=String(page.body).replace(/\r\n?/g,'\n').trim().replace(/\n[ \t]*\n+/g,'\n');
+  const separated=displayBody.split(/\r?\n\s*---\s*\r?\n/);
+  const chunks=parallel||layout==='comparison'&&separated.length>1?separated:text.groups(displayBody,boxes.length);
   if((parallel||layout==='comparison'&&separated.length>1)&&(chunks.length!==2||chunks.some(t=>!t.trim())))return {ok:false,error:'双栏对照需要左右两栏正文，请用独占一行的 --- 分隔；未提供译文时请选知识卡。'};
   const title=text.fit(c,page.heading,chosen.title,{size:layout==='cosmic-cover'?110:creator?96:cosmic?(layout==='photo-caption'?110:76):64,min:36,bold:true,...(journal?{family:'Georgia, "Noto Serif SC", "SimSun", serif'}:{}),...(fontFamily?{family:fontFamily}:{})});
   const fitted=boxes.map((b,i)=>text.fit(c,chunks[i],[b[0]+24,b[1]+18,b[2]-48,b[3]-36],{size:fontSize||(imageTextMode==='full'?(subtitle?36:32):(subtitle?46:42)),min:fontSize||24,bold:subtitle,family:fontFamily}));
@@ -68,9 +69,10 @@
   const mixed=options.productionType==='mixed'&&mode==='ai';
   const drawBodyFrame=options.bodyFrame===true;
   let chosen=mixed?visual.regionPlan(page,layout,options.placement):activeLayouts[layout],theme=visual.palettes[palette]?.colors||visual.styles[style].palette;
-  const separated=String(page.body).split(/\r?\n\s*---\s*\r?\n/);
+  const displayBody=String(page.body).replace(/\r\n?/g,'\n').trim().replace(/\n[ \t]*\n+/g,'\n');
+  const separated=displayBody.split(/\r?\n\s*---\s*\r?\n/);
   if(layout==='comparison'&&separated.length>1&&separated.length!==2)return {ok:false,error:'双栏对照需要两栏内容，请使用一行 --- 分隔。'};
-  const chunks=layout==='comparison'&&separated.length===2?separated:text.groups(page.body,chosen.body.length);
+  const chunks=layout==='comparison'&&separated.length===2?separated:text.groups(displayBody,chosen.body.length);
   const heading=text.fit(c,page.heading,chosen.title,{size:layout==='sparse'?80:58,min:32,bold:true,family:options.fontFamily});
   const density={sparse:{size:42,lineHeight:1.65},standard:{size:36,lineHeight:1.5},dense:{size:32,lineHeight:1.35}}[options.density||'standard']||{size:36,lineHeight:1.5};
   const bodies=chosen.body.map((b,i)=>text.fit(c,chunks[i]||'',[b[0]+24,b[1]+18,b[2]-48,b[3]-36],{size:options.fontSize||density.size,min:options.fontSize||(options.productionType==='text'?density.size:32),lineHeight:density.lineHeight,family:options.fontFamily}));

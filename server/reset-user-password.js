@@ -1,4 +1,7 @@
 const crypto = require('crypto');
+const {dbPath} = require('./data-paths');
+console.error(`账户数据库: ${dbPath}`);
+if (!require('node:fs').existsSync(dbPath)) { console.error('数据库不存在，请检查 APP_DATA_DIR / APP_DB_PATH；未创建新数据库。'); process.exit(1); }
 const billing = require('./billing');
 
 const username=String(process.argv[2]||'').trim();

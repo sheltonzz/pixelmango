@@ -17,7 +17,7 @@ function calculate(task){
  return {pages,designs,sources,changed:[...changed],retitle};
 }
 function prepare(task){
- const clean=structuredClone(task);clean.note.pages=clean.note.pages.map(p=>({...p,body:require('./xhs-copy-format').clean(p.body)}));
+ const clean=structuredClone(task); // Layout changes must never rewrite confirmed copy.
  try{const result=calculate(clean);result.changed=[...new Set([...result.changed,...clean.note.pages.flatMap((p,i)=>p.body!==task.note.pages[i].body?[i]:[])])];return result;}catch(error){if(error.code==='XHS_PAGE_CAPACITY'||/这一段内容较长/.test(error.message))error.code='XHS_PAGE_CAPACITY';throw error;}
 }
 module.exports={prepare,fits};

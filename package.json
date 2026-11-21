@@ -8,9 +8,10 @@
     "extension:build": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-browser-extension.ps1",
     "start:native": "node scripts/start-native.cjs",
     "start": "node server/server.js",
-    "test:agents": "node --test tests/agents.test.js tests/agents-http.test.cjs tests/settings.test.cjs tests/agent-recovery.test.cjs tests/agent-experts.test.cjs tests/agent-memory-advisor.test.cjs tests/agent-knowledge-chat.test.cjs tests/chat-tools.test.cjs tests/builtin-knowledge.test.cjs tests/xiaohongshu.test.cjs tests/xhs-publisher.test.cjs tests/xhs-native.test.cjs tests/xhs-publish-safety.test.cjs tests/browser-publisher.test.cjs tests/agent-skills.test.cjs tests/tikhub.test.cjs tests/xhs-pages.test.cjs tests/xhs-visual-v2.test.cjs tests/request-billing.test.cjs tests/legacy-skills.test.cjs tests/chat-downloads.test.cjs",
+    "test:agents": "node scripts/test-all.cjs",
     "code:create": "node server/create-redemption-codes.js",
-    "password:reset": "node server/reset-user-password.js"
+    "password:reset": "node server/reset-user-password.js",
+    "test": "node scripts/test-all.cjs"
   },
   "engines": {
     "node": ">=22.5"

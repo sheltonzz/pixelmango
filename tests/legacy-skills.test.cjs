@@ -7,7 +7,7 @@ const chat=require('../server/agents/chat-tools');
 const {planPoster}=require('../server/agents/skills/visual--activity-poster/scripts/plan');
 
 test('all imported skills have valid references, permitted default owners and exclude Khazix',()=>{
- const skills=listBuiltins();assert.equal(skills.length,27);assert.ok(!skills.some(s=>/khazix|卡兹克/.test(s.id+s.name)));
+ const skills=listBuiltins();assert.equal(skills.length,fs.readdirSync(path.resolve(__dirname,'../server/agents/skills'),{withFileTypes:true}).filter(entry=>entry.isDirectory()&&fs.existsSync(path.resolve(__dirname,'../server/agents/skills',entry.name,'SKILL.md'))).length);assert.equal(new Set(skills.map(s=>s.id)).size,skills.length);assert.ok(skills.some(s=>s.id==='xhs_publisher--review'));assert.ok(!skills.some(s=>/khazix|卡兹克/.test(s.id+s.name)));
  for(const s of skills){for(const e of s.experts)assert.ok(s.tools.every(t=>EXPERT_TOOLS[e].includes(t)||(t==='search'&&EXPERT_TOOLS[e].includes('review_search'))),s.id+':'+e);const manifest=path.resolve(__dirname,'../server/agents/skills',s.id,'references.json');if(fs.existsSync(manifest))for(const ref of JSON.parse(fs.readFileSync(manifest)))assert.ok(fs.statSync(path.resolve(__dirname,'../skills',ref)).isFile(),ref);}
  assert.deepEqual(skills.find(s=>s.id==='writer--plain').experts,['writer','xhs_writer']);
  assert.deepEqual(skills.find(s=>s.id==='visual--product-poster').experts,['visual','xhs_designer']);

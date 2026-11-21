@@ -17,6 +17,7 @@ for(const source of ['none','copy','photos','both'])for(const productionType of 
   case 'xhs_note':case 'xhs_page_copy':case 'xhs_photo_note':return structuredClone(note);
   case 'xhs_photo_read':return {observations:['一张用户提供的图片'],question:''};
   case 'xhs_review':return {summary:'通过',blockingIssues:[],suggestions:[]};
+  case 'xhs_prompt_rewrite':return {pages:input.note.pages.map((p,i)=>({prompt:i?'放大镜观察电脑屏幕中的验证结果，侧面近景':'手指按下保存按钮，键盘与文件夹，俯视特写'}))};
   case 'xhs_design':return {reason:'按现有两页制作',recommendedMode:input.productionType==='text'?'template':'ai',templateStyle:'notion',pages:input.note.pages.map(()=>({prompt:'保存节点通过箭头连接，单一蓝色线稿主体',layout:'balanced'}))};
   default:throw Error(role);
  }},image:async()=>{throw Error('测试不能调用付费生图');}};
@@ -44,5 +45,5 @@ test('mixed regions keep all text panels outside art; long copy fails rather tha
   for(const [x,y,w,h] of rects)assert.ok(x+w<=art[0]||art[0]+art[2]<=x||y+h<=art[1]||art[1]+art[3]<=y,'panel overlaps illustration');
  }
  const c={measureText:t=>({width:Array.from(t).length*20})};assert.equal(renderer.render(c,{page:{heading:'标题',body:'长'.repeat(4000)},mode:'ai',productionType:'mixed',style:'notion',layout:'dense',version:2,imageTextMode:'full'}).ok,false);
- const prompt=visual.compile({productionType:'mixed',page:{body:'具体步骤'},prompt:'节点连接图'});assert.match(prompt,/完整视觉素材/);assert.match(prompt,/不绘制文字/);assert.ok(!prompt.includes('顶部80至340'));
+ const prompt=visual.compile({productionType:'mixed',page:{body:'具体步骤'},prompt:'节点连接图'});assert.match(prompt,/无字视觉素材/);assert.match(prompt,/不画任何文字/);assert.ok(!prompt.includes('顶部80至340'));
 });

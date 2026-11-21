@@ -13,7 +13,7 @@ test('analysis account logout requires confirmation, rejects guests and is mount
   assert.deepEqual(await service.analysisLogout(user,{confirmed:true}),{loggedOut:true});
   assert.equal(calls,1);assert.equal(activeUser,'alice');
 
-  const posts=new Map(),app={get(){},post(path,handler){posts.set(path,handler);}};
+  const posts=new Map(),app={get(){},delete(){},post(path,handler){posts.set(path,handler);}};
   mountXhs(app,{service,route:handler=>handler});
   assert.equal(typeof posts.get('/api/xhs/analysis/logout'),'function');
  }finally{db.close();}

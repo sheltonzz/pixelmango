@@ -4,10 +4,10 @@ const {prepare,fits}=require('../server/agents/xhs-layout-preflight');
 const {parse}=require('../server/agents/xhs-prompts');
 test('long paragraph splits only between complete sentences without losing original characters',()=>{
  const body='保留原文，完整解释这一条方法。'.repeat(90)+'\n\n最后一段。';const units=blocks(body);
- assert.ok(units.length>2);assert.equal(units.join(''),require('../server/agents/xhs-copy-format').clean(body));
+ assert.ok(units.length>2);assert.equal(units.join(''),body);
  for(const unit of units.slice(0,-1))assert.match(unit.trim(),/[。！？!?]$/);
  const out={pages:units.map((_,i)=>({end:i+1,heading:'方法'+i}))};
- assert.equal(resolve(out,units).map(p=>p.body).join(''),require('../server/agents/xhs-copy-format').clean(body));
+ assert.equal(resolve(out,units).map(p=>p.body).join(''),body);
  assert.deepEqual(parse('xhs_text_pagination',out,{blocks:units.map(body=>({body}))}),out);
  assert.throws(()=>resolve({pages:[{end:1,heading:'遗漏'}]},units),/遗漏/);
  assert.throws(()=>resolve({pages:[{end:2,heading:'第一页'},{end:1,heading:'倒退'}]},units),/顺序|容量/);

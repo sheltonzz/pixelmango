@@ -2,7 +2,7 @@ const {fits}=require('./xhs-layout-preflight');
 const {paginate}=require('../../public/templates/xiaohongshu/reflow');
 const design={layout:'dense',density:'dense',placement:'auto'};
 function blocks(body){
- body=require('./xhs-copy-format').clean(body);
+ body=String(body||''); // Pagination must preserve source text, including paragraph boundaries.
  const task={mode:'template',productionType:'text',imageTextMode:'full',templateStyle:'notion'};
  return (body.match(/[\s\S]*?(?:\r?\n[ \t]*\r?\n|$)/g)||[]).filter(Boolean).flatMap(part=>paginate(part,text=>fits(task,{heading:'标题'.repeat(15),body:text},design),{allowSentences:true}));
 }

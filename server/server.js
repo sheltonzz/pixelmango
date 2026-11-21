@@ -16,7 +16,7 @@ const app = express();
 // Only the local Nginx proxy may supply forwarded client addresses.
 app.set('trust proxy', 'loopback');
 const requestContext = new AsyncLocalStorage();
-const DATA_DIR = process.env.APP_DATA_DIR ? path.resolve(process.env.APP_DATA_DIR) : path.join(__dirname, 'data');
+const {dataDir: DATA_DIR, dbPath: ACCOUNT_DB_PATH} = require('./data-paths');
 const USER_DB_PATH = path.join(DATA_DIR, 'users.json');
 const CREATION_DB_PATH = path.join(DATA_DIR, 'creation-records.json');
 const CREATION_ASSET_DIR = path.join(DATA_DIR, 'creation-assets');
@@ -296,6 +296,8 @@ app.delete('/api/creations/:id', (req, res) => {
 const PORT = process.env.PORT || 3001;
 const APP_BIND_HOST = String(process.env.APP_BIND_HOST || '127.0.0.1').trim() || '127.0.0.1';
 app.listen(PORT, APP_BIND_HOST, () => {
+ console.log(`[data] 数据目录: ${DATA_DIR}`);
+ console.log(`[data] 账户数据库: ${ACCOUNT_DB_PATH}`);
  console.log(`🚀 服务已启动: http://${APP_BIND_HOST}:${PORT}`);
 });
 
