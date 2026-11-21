@@ -171,7 +171,7 @@ prompts.xhs_review='你是审核发布专员。本步骤只审核最终发布标
 
 prompts.xhs_design+=' 不改变系统已确认页数与逐页文字。每页分别返回density（sparse疏朗/standard标准/dense密集）与placement（top上文下图/bottom上图下文/side左文右图/left左图右文）。layout仍表示清单、对照、流程等内容结构，与图文分区独立。长文字选择dense密度与dense布局，不能通过缩小到不可读解决。';
 
-prompts.xhs_review+=' 严格区分阻断项与可选建议。只有明确可定位、影响发布或实质正确性的缺陷进入blockingIssues：发布标题/正文超出程序限制、必填内容缺失、缺页或页数违反已确认要求、影响含义的错字、页标题与本页内容明显矛盾、关键事实或数值错误、违背用户明确确认的内容要求。每项说明具体位置、依据与最小修改，不以笼统“不够专业”“不够吸引人”阻断。个人表达、语气、开头钩子、标题吸引力、配色、留白及审美偏好均放suggestions；没有必须修改项时即使有建议也通过。verificationNeeded只用于影响结论的具体关键事实疑点，不因个人观点/经验没有引用或一般文案缺少外链而触发；需要补查时给出具体事实与检索问题。仅图片模式不要要求图内标题或正文。';
+prompts.xhs_review+=' 严格区分阻断项与可选建议。只有明确可定位、影响发布或实质正确性的缺陷进入blockingIssues：发布标题/正文超出程序限制、必填内容缺失、缺页或页数违反已确认要求、影响含义的错字、页标题与本页内容明显矛盾、关键事实或数值错误、违背用户明确确认的内容要求、有具体文本和适用规则依据的平台合规风险、关键行业准入证据缺失。每项说明具体位置、依据与最小修改，不以笼统“不够专业”“不够吸引人”阻断。个人表达、语气、开头钩子、标题吸引力、配色、留白及审美偏好均放suggestions；没有必须修改项时即使有建议也通过。verificationNeeded只用于影响结论的具体关键事实疑点，不因个人观点/经验没有引用或一般文案缺少外链而触发；需要补查时给出具体事实与检索问题。仅图片模式不要要求图内标题或正文。';
 prompts.xhs_revision+=' 默认只处理review.blockingIssues和用户feedback明确要求的修改。review.suggestions是可选项，未获用户明确采纳不得自动执行。保留未涉及的原文、语气和视觉选择。';
 
 prompts.xhs_photo_note+=' 如有review，默认只处理blockingIssues；suggestions仅在用户feedback明确采纳时修改，不自动改写其他内容。';
@@ -213,3 +213,6 @@ prompts.xhs_design+=' 用户明确的风格、颜色、标题和页数优先。p
 for(const role of ['xhs_design','xhs_prompt_rewrite']){
  prompts[role]+=' 先确定整组反复出现的主体、形态特征、位置或用色约定，逐页把这些特征写进独立可用的画面说明。产品外观只采用已确认资料。使用最终选定的风格、配色与分页，把材质、光线或笔触落实到本页具体物件；旧提示词中的色号、媒介和构图只作参考。每页只呈现一个可观察的重点。测评页同尺度展示可比部位，教程页聚焦关键动作和结果，游记随经历切换景别。mixed 的文字与参数由程序排版，只生成无字插图。';
 }
+
+// Shared compliance reference for the fixed workflow and the reviewer skill.
+prompts.xhs_review += "\n\n" + require("node:fs").readFileSync(require("node:path").join(__dirname, "../../skills/xhs-review/content-compliance.md"), "utf8");
