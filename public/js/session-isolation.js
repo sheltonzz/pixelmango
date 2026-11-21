@@ -10,7 +10,7 @@
  window.fetch=async function(input,options){
   const response=await original(input,options);
   const url=new URL(typeof input==='string'?input:input.url,location.href);
-  if(url.origin===location.origin&&/^\/api\/auth\/(login|logout|guest|register)$/.test(url.pathname)&&response.ok){
+  if(url.origin===location.origin&&/^\/api\/auth\/(login|logout|register)$/.test(url.pathname)&&response.ok){
    const result=await response.clone().json().catch(()=>null);
    if(result?.success&&(url.pathname!=='/api/auth/register'||result.autoLogin)){
     try{localStorage.setItem(key,Date.now()+'-'+Math.random());}catch{}

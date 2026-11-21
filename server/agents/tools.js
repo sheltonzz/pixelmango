@@ -223,7 +223,7 @@ function createTools(deps) {
     withKnowledge: (notify,work)=>knowledgeContext.run(notify,work),
     availability(user) { return withUser(user, () => { const cfg = currentConfig(); return {
       text: Object.keys(EXPERT_TOOLS).every(role=>configured(expertModel(cfg,role,getTextConfig))), image: configured(getImageConfig()), search: Boolean(getTavilyApiKey()),
-      wechat: Boolean(cfg.wechatAppId && cfg.wechatAppSecret), guest: Boolean(user.isGuest)
+      wechat: Boolean(cfg.wechatAppId && cfg.wechatAppSecret)
     }; }); },
     preflight(user, search) { const c = this.availability(user); if (!c.text) throw new Error('请先在设置中配置文本模型'); if (search && !c.search) throw new Error('请先配置热点搜索，或关闭联网研究并提供品牌资料'); },
     preflightPublish(user) { if (!this.availability(user).wechat) throw new Error('请先在设置中配置微信公众号 AppID 和 AppSecret'); },

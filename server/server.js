@@ -126,13 +126,6 @@ function createSession(res, userId) {
  res.append('Set-Cookie', `pixel_mango_session=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${SESSION_TTL / 1000}${process.env.NODE_ENV === 'production' ? '; Secure' : ''}`);
  return token;
 }
-function migrateCreationOwner(fromUserId, toUserId) {
- if (!fromUserId || fromUserId === toUserId) return;
- const data=readCreations();
- if(data.latest?.[fromUserId]){data.latest[toUserId]={...(data.latest[toUserId]||{}),...data.latest[fromUserId]};delete data.latest[fromUserId];Object.values(data.latest[toUserId]).forEach(item=>item.userId=toUserId);}
- if(Array.isArray(data.favorites))data.favorites.forEach(item=>{if(item.userId===fromUserId)item.userId=toUserId;});
- writeCreations(data);
-}
 
 const verificationThrottle=new Map();
 function normalizeEmail(value){return String(value||'').trim().toLowerCase();}
@@ -174,27 +167,19 @@ app.post('/api/auth/register', express.json(), (req, res) => {
  const ipHash=registrationIpHash(req),ipStatus=billing.registrationIpStatus(ipHash);if(!ipStatus.allowed)return res.status(429).json({success:false,error:ipStatus.error});
  try{billing.consumeEmailVerification(email,securityHash(`${email}:${emailCode}`));}catch(error){return res.status(400).json({success:false,error:error.message});}
  const deviceHash=registrationDevice(req,res);
- const guestSession=sessions.get(cookies(req).pixel_mango_session); const guestUser=guestSession ? billing.getUser(guestSession.userId) : null;
  const p = passwordHash(password); const user={ id: crypto.randomUUID(), username, email, phone, registrationIpHash:ipHash,registrationDeviceHash:deviceHash,passwordSalt: p.salt, passwordHash: p.hash, encryptedConfig: encryptConfig({}), createdAt: new Date().toISOString() };
  db.users.push(user); writeUsers(db); const bonus=billing.claimRegistrationBonus(user.id,deviceHash);
- if(guestUser?.isGuest){billing.transferGuest(guestUser.id,user.id);migrateCreationOwner(guestUser.id,user.id);guestSession.userId=user.id;guestSession.expiresAt=Date.now()+SESSION_TTL;}
- else createSession(res,user.id);
+ createSession(res,user.id);
  res.locals.auditUserId=user.id;
  res.json({ success: true, user:{id:user.id,username:user.username}, autoLogin:true,registrationBonusGranted:bonus.granted,message:bonus.granted?'注册成功，已获得100积分（永久有效）':'注册成功；该设备已领取过注册奖励，本次不再赠送积分' });
 });
 app.post('/api/auth/login', express.json(), (req, res) => {
  const user = readUsers().users.find(u => u.username.toLowerCase() === String(req.body.username || '').trim().toLowerCase());
- if (!user || !verifyPassword(String(req.body.password || ''), user)) return res.status(401).json({ success: false, error: '用户名或密码错误' });
+ if (!user || user.isGuest || !verifyPassword(String(req.body.password || ''), user)) return res.status(401).json({ success: false, error: '用户名或密码错误' });
  createSession(res,user.id); res.json({ success: true, user: { id: user.id, username: user.username } });
 });
-app.post('/api/auth/guest', (req,res)=>{
- const existing=sessions.get(cookies(req).pixel_mango_session); const existingUser=existing?billing.getUser(existing.userId):null;
- if(existingUser?.isGuest)return res.json({success:true,user:{id:existingUser.id,username:existingUser.username,isGuest:true}});
- const fingerprint=crypto.createHash('sha256').update(`${req.ip}|${req.headers['user-agent']||''}`).digest('hex');
- const user=billing.createGuest(fingerprint); createSession(res,user.id); res.json({success:true,user:{id:user.id,username:user.username,isGuest:true}});
-});
 app.post('/api/auth/logout', (req, res) => { res.locals.auditUserId=sessions.get(cookies(req).pixel_mango_session)?.userId; sessions.delete(cookies(req).pixel_mango_session); res.setHeader('Set-Cookie', 'pixel_mango_session=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0'); res.json({ success: true }); });
-app.use('/api', (req, res, next) => { res.set('Cache-Control','private, no-store'); if (['/auth/register','/auth/login','/auth/logout','/auth/guest','/auth/email-code'].includes(req.path)||req.path.startsWith('/browser-agent/')) return next(); const s = sessions.get(cookies(req).pixel_mango_session); if (!s || s.expiresAt < Date.now()) return res.status(401).json({ success: false, error: '请先登录' }); const user = billing.getUser(s.userId); if (!user) return res.status(401).json({ success: false, error: '用户不存在' }); req.authUser = user; requestContext.run({ user }, next); });
+app.use('/api', (req, res, next) => { res.set('Cache-Control','private, no-store'); if (['/auth/register','/auth/login','/auth/logout','/auth/email-code'].includes(req.path)||req.path.startsWith('/browser-agent/')) return next(); const s = sessions.get(cookies(req).pixel_mango_session); if (!s || s.expiresAt < Date.now()) return res.status(401).json({ success: false, error: '请先登录' }); const user = billing.getUser(s.userId); if (!user || user.isGuest) { sessions.delete(cookies(req).pixel_mango_session); return res.status(401).json({ success: false, error: '请登录正式账户' }); } req.authUser = user; requestContext.run({ user }, next); });
 app.post('/api/auth/change-password',express.json(),(req,res)=>{
  try{
   const user=currentUser(),oldPassword=String(req.body?.oldPassword||''),newPassword=String(req.body?.newPassword||'');
@@ -207,8 +192,8 @@ app.post('/api/auth/change-password',express.json(),(req,res)=>{
   res.json({success:true});
  }catch(error){res.status(400).json({success:false,error:error.message||'修改密码失败'});}
 });
-app.get('/api/auth/me', (req, res) => {const user=currentUser(),w=billing.ensureWallet(user.id,user.isGuest?10:0);res.json({ success: true, user: { id:user.id,username:user.username,isGuest:Boolean(user.isGuest),credits:w.balance } });});
-app.get('/api/account', (req,res)=>{const user=currentUser(),w=billing.ensureWallet(user.id,user.isGuest?10:0);res.json({success:true,data:{user:{id:user.id,username:user.username,isGuest:Boolean(user.isGuest),isAdmin:isAdminUser(user)},wallet:w,transactions:billing.transactions(user.id,12),simulationEnabled:process.env.NODE_ENV!=='production'}});});
+app.get('/api/auth/me', (req, res) => {const user=currentUser(),w=billing.ensureWallet(user.id,0);res.json({ success: true, user: { id:user.id,username:user.username,credits:w.balance } });});
+app.get('/api/account', (req,res)=>{const user=currentUser(),w=billing.ensureWallet(user.id,0);res.json({success:true,data:{user:{id:user.id,username:user.username,isAdmin:isAdminUser(user)},wallet:w,transactions:billing.transactions(user.id,12),simulationEnabled:process.env.NODE_ENV!=='production'}});});
 app.get('/api/billing/products',(req,res)=>res.json({success:true,data:{products:billing.products(),paymentEnabled:alipayPayment.enabled,simulationEnabled:process.env.NODE_ENV!=='production'}}));
 app.get('/api/billing/orders',(req,res)=>res.json({success:true,data:{orders:billing.paymentOrders(currentUser().id)}}));
 app.post('/api/billing/orders/:id/alipay',express.json(),(req,res)=>{
@@ -232,10 +217,6 @@ app.get('/api/admin/stats',(req,res)=>{try{if(!isAdminUser())return res.status(4
 app.get('/api/admin/users',(req,res)=>{try{if(!isAdminUser())return res.status(403).json({success:false,error:'无管理员权限'});res.json({success:true,data:billing.adminUsers(req.query)});}catch(error){console.error('管理员用户明细加载失败:',error);res.status(500).json({success:false,error:'用户明细加载失败'});}});
 app.get('/api/settings', (req, res) => {
  const user=currentUser();
- if(user?.isGuest){
-  const text=getTextConfig(),image=getImageConfig();
-  return res.json({success:true,data:{platformManaged:true,platformProvider:{text:`${detectTextProvider(text)}_${detectTextBillingMode(text)}`,image:`${detectImageProvider(image)}_${detectImageBillingMode(image)}`},tavilyApiKeyConfigured:Boolean(getPlatformTavilyApiKey())}});
- }
  const c=currentConfig(),personalText=personalModelForm('text',c.text||{}),personalImage=personalModelForm('image',c.image||{});
  res.json({success:true,data:{
   platformManaged:false,
@@ -417,7 +398,7 @@ function readDefaultModelConfig(fileName, fallback) {
 function getTextConfig() {
  const userConfig = currentConfig().text;
  if (isCompleteModelConfig(userConfig)) return userConfig;
- const fileName = currentUser()?.isGuest ? 'guest-text.json' : 'member-text.json';
+ const fileName = 'member-text.json';
  return readDefaultModelConfig(fileName, defaultModelConfig('text'));
 }
 function saveTextConfig(config) {
@@ -539,7 +520,7 @@ function extractFirstJsonObject(value) {
 function getImageConfig() {
  const userConfig = currentConfig().image;
  if (isCompleteModelConfig(userConfig)) return userConfig;
- const fileName = currentUser()?.isGuest ? 'guest-image.json' : 'member-image.json';
+ const fileName = 'member-image.json';
  return readDefaultModelConfig(fileName, defaultModelConfig('image'));
 }
 function saveImageConfig(config) {

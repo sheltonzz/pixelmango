@@ -1,7 +1,0 @@
-{
-  "provider": "volcengine",
-  "billingMode": "token_plan",
-  "apiUrl": "https://ark.cn-beijing.volces.com/api/plan/v3/chat/completions",
-  "apiKey": "填写访客平台文本模型 API Key",
-  "model": "填写访客文本模型名称"
-}

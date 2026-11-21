@@ -10,7 +10,7 @@ const sleep = ms => new Promise(resolve=>setTimeout(resolve,ms));
 test('isolated HTTP flow: login, two teams, charged checkpoints, protected assets, publication and restart', {timeout:30000}, async () => {
   const dir=path.join(root,'test-results',`http-${Date.now()}`),config=path.join(dir,'config');
   fs.mkdirSync(config,{recursive:true});
-  for(const kind of ['member','guest'])for(const modality of ['text','image'])fs.writeFileSync(path.join(config,`${kind}-${modality}.json`),JSON.stringify({provider:'custom',apiUrl:`https://fixture.invalid/${modality}`,apiKey:'fixture',model:'fixture-model'}));
+  for(const kind of ['member'])for(const modality of ['text','image'])fs.writeFileSync(path.join(config,`${kind}-${modality}.json`),JSON.stringify({provider:'custom',apiUrl:`https://fixture.invalid/${modality}`,apiKey:'fixture',model:'fixture-model'}));
   const socket=net.createServer();socket.listen(0,'127.0.0.1');await once(socket,'listening');const port=socket.address().port;await new Promise(resolve=>socket.close(resolve));
   const base=`http://127.0.0.1:${port}`;
   let child, logs='';
@@ -30,6 +30,15 @@ test('isolated HTTP flow: login, two teams, charged checkpoints, protected asset
   try {
     await start();
     assert.equal((await request('/api/agents/tasks')).response.status,401);
+    assert.equal((await request('/api/auth/guest',{})).response.status,401);
+    const historicalDb=new (require('node:sqlite').DatabaseSync)(path.join(dir,'app.db'));
+    const oldCookie=await login('fixture1');
+    historicalDb.prepare('UPDATE users SET is_guest=1 WHERE username=?').run('fixture1');
+    assert.equal((await request('/api/auth/login',{username:'fixture1',password:'fixture-password'})).response.status,401);
+    assert.equal((await request('/api/auth/me',undefined,oldCookie)).response.status,401);
+    historicalDb.prepare('UPDATE users SET is_guest=0 WHERE username=?').run('fixture1');
+    assert.equal((await request('/api/auth/me',undefined,oldCookie)).response.status,401);
+    historicalDb.close();
     const cookie=await login('fixture1');assert.match(cookie,/^pixel_mango_session=/);
 
     const toolkit=(await request('/api/agents/toolkit',undefined,cookie)).payload.data;assert.equal(toolkit.experts.length,11);assert.ok(toolkit.experts.find(e=>e.id==='reviewer').tools.some(t=>t.id==='review_search'));

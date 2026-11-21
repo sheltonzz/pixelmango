@@ -95,7 +95,7 @@
   };
   $('creation-template-generate').onclick = async () => {
    if (busy || !selected) return;
-   if (!currentAccount?.user || currentAccount.user.isGuest) {
+   if (!currentAccount?.user) {
     const url = new URL(location.href);url.searchParams.set('creation', selected.id);
     history.replaceState(null, '', url.pathname + url.search + url.hash);
     $('auth-overlay').style.display = 'flex';
@@ -126,7 +126,7 @@
  window.importCreationCenterPrompt = async function () {
   const id = new URLSearchParams(location.search).get('creation');
   if (!id) return;
-  if (currentAccount?.user?.isGuest) {
+  if (!currentAccount?.user) {
    $('auth-overlay').style.display = 'flex';
    $('auth-subtitle').textContent = '登录正式账户后使用模板创作';
    return;

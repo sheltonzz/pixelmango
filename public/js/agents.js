@@ -58,7 +58,7 @@
     if(next==='about'){if(!location.hash.startsWith('#about'))history.replaceState(null,'','#about');window.agentDocs.open();renderAboutSkills();}
     if (next === 'history') {refreshList().catch(error => toast(error.message));if(user)xhsUI?.open('history',historyTrash);}
     if(next==='xhs'){xhsUI?.open(next);history.replaceState(null,'','#'+next);}
-    if(next==='knowledge'||next==='chat'){workspaceUI.open(next,Boolean(user&&!user.isGuest));history.replaceState(null,'','#'+next);}
+    if(next==='knowledge'||next==='chat'){workspaceUI.open(next,Boolean(user));history.replaceState(null,'','#'+next);}
   }
   async function renderAboutSkills(){
     const target=$('about-skill-list');
@@ -198,13 +198,13 @@
     $('wechat-status').textContent = config.services.wechat ? '已配置' : '待配置';
   }
   async function initialize() {
-    const previousIdentity=user?`${user.id}:${Boolean(user.isGuest)}`:null;
+    const previousIdentity=user?user.id:null;
     try {
       const auth = await api('/auth/me'); user = auth.user;
-      const identity=`${user.id}:${Boolean(user.isGuest)}`;
+      const identity=user.id;
       if(previousIdentity!==identity){settingsUI?.invalidate();toolkitUI?.invalidate();xhsUI?.invalidate();}
-      $('topbar-login').textContent=user.isGuest?'登录正式账户':user.username;$('topbar-login').dataset.action=user.isGuest?'login':'auth';
-      $('account-label').innerHTML = `${esc(user.isGuest?'访客账户':user.username)}<small>${user.isGuest?'体验工作空间':'我的创作空间'} · 账户中心</small>`;
+      $('topbar-login').textContent=user.username;$('topbar-login').dataset.action='auth';
+      $('account-label').innerHTML = `${esc(user.username)}<small>${'我的创作空间'} · 账户中心</small>`;
       const results = await Promise.allSettled([refreshConfig(), view==='history'?refreshHistory():refreshList()]);
       results.forEach(r=>{if(r.status==='rejected')toast(r.reason.message);});
       const saved = localStorage.getItem(`pm-task-${user.id}`);
@@ -297,17 +297,13 @@
           if (user) { await accountUI.open(); }
           else $('auth-dialog').showModal();
           break;
-        case 'guest':
-          button.disabled=true;
-          await api('/auth/guest',{}); $('auth-dialog').close(); await initialize();
-          toast('已进入访客工作空间，可以开始创作。'); break;
         case 'stop': await taskAction('stop'); toast('正在暂停：当前已发出的步骤完成后停止，成果将保留。'); break;
         case 'resume': {
           const value = prompt('本任务的总积分预算（10–100，包含已用积分）：', String(task.budget));
           if (value !== null) await taskAction('resume',{budget:Number(value)}); break;
         }
         case 'publish':
-          if (!config?.services.wechat || user?.isGuest) { toast('请先登录正式账户，并在服务设置中配置公众号。'); break; }
+          if (!config?.services.wechat || !user) { toast('请先登录正式账户，并在服务设置中配置公众号。'); break; }
           $('publish-summary').textContent = task.artifacts.article.title; $('publish-dialog').showModal(); break;
         case 'download-cover': {
           await window.agentImageDownload.downloadImage(button.dataset.imageUrl,'公众号封面');break;
@@ -375,10 +371,10 @@
   }
   $('preview-expand').addEventListener('click',()=>{renderExpandedPreview();$('preview-dialog').showModal();});
   document.addEventListener('click',event=>{const link=event.target.closest('a[href]');if(link&&!link.dataset.view&&!link.hasAttribute('data-xhs-download')&&!canLeaveView())event.preventDefault();});
-  toolkitUI=window.createAgentToolkit({api,esc,onSaved:refreshConfig,isAuthenticated:()=>Boolean(user&&!user.isGuest)});
+  toolkitUI=window.createAgentToolkit({api,esc,onSaved:refreshConfig,isAuthenticated:()=>Boolean(user)});
   window.createAgentSkills({api,esc,navigate:name=>{if(name==='new-xhs'){setView('xhs');document.querySelector('[data-xhs-new]').click();document.querySelector('#xhs-create textarea').focus();}else if(name==='new-wechat'){newTask();$('brief').focus();}else setView(name);}});
-  accountUI=window.createAgentAccount({api,esc,onBalance:balance=>{$('credits').textContent=balance;if(config)config.credits=balance;},onRegistered:initialize,canLogout:canLeaveView});
-  workspaceUI=window.createKnowledgeChat({api,esc,avatar,experts:[...experts,...window.xhsExperts],onTask:loadTask,onBalance:balance=>{$('credits').textContent=balance;if(config)config.credits=balance;},isAuthenticated:()=>Boolean(user&&!user.isGuest)});
+  accountUI=window.createAgentAccount({api,esc,onBalance:balance=>{$('credits').textContent=balance;if(config)config.credits=balance;},canLogout:canLeaveView});
+  workspaceUI=window.createKnowledgeChat({api,esc,avatar,experts:[...experts,...window.xhsExperts],onTask:loadTask,onBalance:balance=>{$('credits').textContent=balance;if(config)config.credits=balance;},isAuthenticated:()=>Boolean(user)});
   xhsUI=window.createXhsUI({isSignedIn:()=>Boolean(user),api,esc,avatar,setView,toast,onBalance:async()=>{if(user)await refreshConfig();}});
 
   function mountConversation(heading, examples, input, expert, questions) {

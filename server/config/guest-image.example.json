@@ -1,7 +1,0 @@
-{
-  "provider": "volcengine",
-  "billingMode": "token_plan",
-  "apiUrl": "https://ark.cn-beijing.volces.com/api/plan/v3/images/generations",
-  "apiKey": "填写访客平台生图模型 API Key",
-  "model": "填写访客生图模型名称"
-}

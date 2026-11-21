@@ -98,7 +98,7 @@ npm.cmd run test:agents
 ### 用户与设置
 
 - 用户注册、登录和退出
-- 访客模式提供 10 个体验积分，生成失败自动退回
+- 使用创作功能需注册并登录正式账户，生成失败自动退回
 - 左下角账户面板展示余额、积分流水和积分套餐
 - 正式用户可输入开发者发布的单次兑换码获得积分
 - 支持开发环境模拟支付，订单到账具备幂等保护
@@ -147,9 +147,7 @@ wechat-helper/
 │  ├─ js/poster-renderer.js        # Canvas 海报渲染器
 │  └─ index.html                   # 单页应用入口
 ├─ server/
-│  ├─ config/                      # 访客/正式用户平台模型配置
-│  │  ├─ guest-text.json           # 访客文本模型配置（不提交 Git）
-│  │  ├─ guest-image.json          # 访客生图模型配置（不提交 Git）
+│  ├─ config/                      # 正式用户平台模型配置
 │  │  ├─ member-text.json          # 正式用户默认文本配置（不提交 Git）
 │  │  └─ member-image.json         # 正式用户默认生图配置（不提交 Git）
 │  ├─ data/                        # 用户数据与主密钥（不提交 Git）
@@ -272,7 +270,7 @@ npm start
 
 这些配置按用户 ID 保存，不需要写入前端代码。
 
-访客无需填写 API 信息，文本和生图请求分别读取 `server/config/guest-text.json` 与 `server/config/guest-image.json`。正式用户未配置完整个人 API 时，分别读取 `server/config/member-text.json` 与 `server/config/member-image.json`；填写完整个人 API 后优先使用保存在 SQLite 中的加密个人配置。热点搜索继续读取个人 Tavily Key，未配置时回退 `server/tavilyConfig.json`。可复制对应的 `*.example.json` 后填写真实配置，真实配置文件不会提交到 Git。
+正式用户未配置完整个人 API 时，分别读取 `server/config/member-text.json` 与 `server/config/member-image.json`；填写完整个人 API 后优先使用保存在 SQLite 中的加密个人配置。热点搜索继续读取个人 Tavily Key，未配置时回退 `server/tavilyConfig.json`。可复制对应的 `*.example.json` 后填写真实配置，真实配置文件不会提交到 Git。
 
 ### 6. 生成积分兑换码
 

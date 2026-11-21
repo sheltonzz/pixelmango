@@ -1,7 +1,7 @@
 const {EXPERT_TOOLS,TOOL_CATALOG,safeModel}=require('./registry');
 function mountToolkit(app,{deps,engine,memory,tools,route}) {
   const check=user=>{if(user.isGuest)throw new Error('请登录正式账户后配置专家与长期记忆');};
-  app.get('/api/agents/toolkit',route(req=>({guest:Boolean(req.authUser.isGuest),toolReadiness:tools?.skillReadiness(req.authUser)||{},experts:[...engine.experts,...require('./xhs-prompts').experts].map(expert=>({...expert,model:safeModel(deps.currentConfig().expertModels?.[expert.id]),tools:EXPERT_TOOLS[expert.id].map(id=>({id,...TOOL_CATALOG[id]}))}))})));
+  app.get('/api/agents/toolkit',route(req=>({toolReadiness:tools?.skillReadiness(req.authUser)||{},experts:[...engine.experts,...require('./xhs-prompts').experts].map(expert=>({...expert,model:safeModel(deps.currentConfig().expertModels?.[expert.id]),tools:EXPERT_TOOLS[expert.id].map(id=>({id,...TOOL_CATALOG[id]}))}))})));
   app.post('/api/agents/experts/:expert/model',route(req=>{
     check(req.authUser);const id=req.params.expert;if(!Object.hasOwn(EXPERT_TOOLS,id))throw new Error('专家不存在');
     const body=req.body||{},config=deps.currentConfig(),old=config.expertModels?.[id]||{};

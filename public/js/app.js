@@ -31,7 +31,7 @@ async function authRequest(path, body) {
  if (!response.ok || !data.success) throw new Error(data.error || '请求失败');
  return data;
 }
-async function initializeAccountSession(){document.getElementById('auth-overlay').style.display='none';await loadAccountSummary(false);applyAccountMode();if(!currentAccount?.user?.isGuest)await loadSettings();await loadLatestCreations();if(!currentAccount?.user?.isGuest)await loadMaterials(true);await importExpertPoster();await window.importCreationCenterPrompt?.();}
+async function initializeAccountSession(){document.getElementById('auth-overlay').style.display='none';await loadAccountSummary(false);applyAccountMode();await loadSettings();await loadLatestCreations();await loadMaterials(true);await importExpertPoster();await window.importCreationCenterPrompt?.();}
 function showAuthError(message){const status=document.getElementById('auth-status');status.textContent=message;status.classList.remove('shake');void status.offsetWidth;status.classList.add('shake');}
 async function login() { try { await authRequest('/auth/login', { username:document.getElementById('auth-username').value.trim(), password:document.getElementById('auth-password').value }); await initializeAccountSession(); } catch(e) { showAuthError(e.message); } }
 function showForgotPasswordHelp(){showAuthError('请联系开发者重置密码，获得临时密码后登录并立即修改。');}
@@ -40,7 +40,6 @@ function showRegistrationForm(){registrationMode=true;document.getElementById('a
 function hideRegistrationForm(){registrationMode=false;document.getElementById('auth-card').classList.remove('registering');document.getElementById('auth-title').textContent='登录像素芒果';document.getElementById('auth-subtitle').textContent='配置将按用户独立加密保存';document.getElementById('auth-username-hint')?.classList.add('hidden');document.getElementById('auth-register-fields').classList.add('hidden');document.getElementById('auth-login-actions').classList.remove('hidden');document.getElementById('auth-register-actions').classList.add('hidden');document.getElementById('auth-register-actions').style.display='none';document.getElementById('auth-status').textContent='';}
 async function sendRegistrationEmailCode(){const email=document.getElementById('auth-email').value.trim(),button=document.getElementById('send-email-code-btn');if(!email){showAuthError('请先输入邮箱');return;}try{button.disabled=true;const data=await authRequest('/auth/email-code',{email});document.getElementById('auth-status').style.color='#65c18c';document.getElementById('auth-status').textContent=data.message||'验证码已发送';let seconds=60;clearInterval(emailCodeCountdown);button.textContent=`${seconds}秒后重发`;emailCodeCountdown=setInterval(()=>{seconds-=1;if(seconds<=0){clearInterval(emailCodeCountdown);button.disabled=false;button.textContent='发送验证码';}else button.textContent=`${seconds}秒后重发`;},1000);}catch(error){button.disabled=false;button.textContent='发送验证码';showAuthError(error.message);}}
 async function register() { try { const username=document.getElementById('auth-username').value.trim();if(!/^(?=.*[A-Za-z])(?=.*\d)[A-Za-z\d]{3,32}$/.test(username)){showAuthError('用户名需为 3-32 位英文字母与数字组合，且必须同时包含字母和数字');return;}const data=await authRequest('/auth/register', { username, password:document.getElementById('auth-password').value,email:document.getElementById('auth-email').value.trim(),emailCode:document.getElementById('auth-email-code').value.trim(),phone:document.getElementById('auth-phone').value.trim() }); if(data.autoLogin){if(!data.registrationBonusGranted)alert(data.message);await initializeAccountSession();return;} document.getElementById('auth-status').style.color='#65c18c';document.getElementById('auth-status').textContent=data.message||'注册成功，请登录'; } catch(e) { showAuthError(e.message); } }
-async function enterGuestMode(){try{await authRequest('/auth/guest');await initializeAccountSession();}catch(e){document.getElementById('auth-status').textContent=e.message;}}
 async function logout() { await authRequest('/auth/logout'); location.reload(); }
 async function checkAuth() { try { const r=await apiFetch(API_BASE+'/auth/me'); if (!r.ok) throw new Error(); await initializeAccountSession(); } catch { document.getElementById('auth-overlay').style.display='flex'; }
  const requestedAuth=new URLSearchParams(location.search).get('auth');
@@ -53,17 +52,15 @@ async function checkAuth() { try { const r=await apiFetch(API_BASE+'/auth/me'); 
 let currentAccount=null;
 async function loadAccountSummary(renderPanel=true){
  try{const response=await apiFetch(API_BASE+'/account',{cache:'no-store'});const data=await response.json();if(!response.ok||!data.success)throw new Error(data.error||'账户加载失败');currentAccount=data.data;
-  const user=data.data.user,wallet=data.data.wallet;document.getElementById('sidebar-account-name').textContent=user.isGuest?'访客':user.username;document.getElementById('sidebar-account-role').textContent=`${wallet.balance} 积分`;
+  const user=data.data.user,wallet=data.data.wallet;document.getElementById('sidebar-account-name').textContent=user.username;document.getElementById('sidebar-account-role').textContent=`${wallet.balance} 积分`;
   if(renderPanel)renderAccountPanel(data.data);
  }catch(error){if(renderPanel)alert(error.message);}
 }
 function applyAccountMode(){
- const isGuest=Boolean(currentAccount?.user?.isGuest);
  const settingsNav=document.querySelector('.nav-item[data-tab="settings"]');
  const adminNav=document.querySelector('.nav-item[data-tab="admin"]');
- if(settingsNav)settingsNav.style.display=isGuest?'none':'';
+ if(settingsNav)settingsNav.style.display='';
  if(adminNav)adminNav.style.display=currentAccount?.user?.isAdmin?'':'none';
- if(isGuest&&document.getElementById('settings-panel')?.classList.contains('active'))openPanel('write');
  if(!currentAccount?.user?.isAdmin&&document.getElementById('admin-panel')?.classList.contains('active'))openPanel('write');
 }
 
@@ -101,13 +98,12 @@ async function loadAdminDashboard(){
   const chart=days===90?Array.from({length:13},(_,index)=>{const slice=daily.slice(index*7,index*7+7);return {date:slice[0]?.date||'',calls:slice.reduce((sum,item)=>sum+item.calls,0)};}):daily;
   const max=Math.max(1,...chart.map(item=>item.calls));
   document.getElementById('admin-daily').innerHTML=chart.map((item,index)=>{const label=days===90?`周${index+1}`:(days===7||index%5===0||index===chart.length-1?escapeHtml(item.date.slice(5)):'');return `<div class="admin-bar-item"><div class="admin-bar" style="height:${item.calls?Math.max(5,Math.round(item.calls/max*100)):2}%" title="${item.calls} 次"></div><b>${item.calls}</b><span>${label||'·'}</span></div>`;}).join('');
-  const activeRegistered=Number(audience.activeRegistered)||0,activeGuests=Number(audience.activeGuests)||0,newRegistered=Number(audience.newRegistered)||0,newGuests=Number(audience.newGuests)||0,activeTotal=activeRegistered+activeGuests;
-  const registeredRate=activeTotal?Math.round(activeRegistered/activeTotal*100):0,guestRate=activeTotal?100-registeredRate:0;
-  document.getElementById('admin-audience').innerHTML=`<div class="admin-audience-total"><div><strong>${activeTotal}</strong><span> 周期内活跃账户</span></div><span>正式 ${registeredRate}% · 访客 ${guestRate}%</span></div><div class="admin-audience-track" aria-label="正式用户占${registeredRate}%，访客占${guestRate}%"><i class="admin-audience-segment registered" style="width:${registeredRate}%"></i><i class="admin-audience-segment guest" style="width:${guestRate}%"></i></div><div class="admin-audience-legend"><div class="admin-audience-stat">正式活跃<b>${activeRegistered}</b></div><div class="admin-audience-stat">访客活跃<b>${activeGuests}</b></div><div class="admin-audience-stat">新增正式<b>${newRegistered}</b></div><div class="admin-audience-stat">新增访客<b>${newGuests}</b></div></div>`;
+  const activeRegistered=Number(audience.activeRegistered)||0,newRegistered=Number(audience.newRegistered)||0;
+  document.getElementById('admin-audience').innerHTML=`<div class="admin-audience-legend"><div class="admin-audience-stat">活跃账户<b>${activeRegistered}</b></div><div class="admin-audience-stat">新增账户<b>${newRegistered}</b></div></div>`;
   const labels={ai_writing:'AI写作',format:'排版助手',revise:'风格改写',trending_report:'热点报告',trending_insight:'热点洞察',trending_search:'关键词搜索',image_generation:'AI生图',image_prompt:'生图提示词',poster_generation:'海报生成',poster_plan:'海报方案',khazix_writing:'观点评论'};
   const features=data.features||[],featureMax=Math.max(1,...features.map(item=>Number(item.calls)||0));
   document.getElementById('admin-feature-rows').innerHTML=features.map((item,index)=>{const calls=Number(item.calls)||0,rate=calls?Math.round((Number(item.successful)||0)/calls*100):0,name=escapeHtml(labels[item.feature]||item.feature||'其他');return `<tr><td class="admin-feature-name"><div class="admin-feature-title"><span class="admin-feature-rank ${index<3?'top':''}">${String(index+1).padStart(2,'0')}</span><span>${name}</span></div><span class="admin-feature-bar"><i style="width:${Math.round(calls/featureMax*100)}%"></i></span></td><td>${calls}</td><td>${Number(item.users)||0}</td><td><span class="admin-status ${rate>=90?'ok':'warn'}">${rate}%</span></td><td>${Number(item.credits)||0}</td></tr>`;}).join('')||'<tr><td colspan="5">暂无使用记录</td></tr>';
-  document.getElementById('admin-recent-rows').innerHTML=(data.recent||[]).map(item=>`<tr><td data-label="用户">${escapeHtml(item.username||'-')}</td><td data-label="类型">${item.isGuest?'访客':'正式'}</td><td data-label="调用">${Number(item.calls)||0}</td><td data-label="消耗">${Number(item.credits)||0}</td><td data-label="余额">${Number(item.balance)||0}</td><td data-label="最后使用">${item.lastActive?new Date(item.lastActive).toLocaleString('zh-CN'):'-'}</td></tr>`).join('')||'<tr><td colspan="6">暂无活跃用户</td></tr>';
+  document.getElementById('admin-recent-rows').innerHTML=(data.recent||[]).map(item=>`<tr><td data-label="用户">${escapeHtml(item.username||'-')}</td><td data-label="类型">正式</td><td data-label="调用">${Number(item.calls)||0}</td><td data-label="消耗">${Number(item.credits)||0}</td><td data-label="余额">${Number(item.balance)||0}</td><td data-label="最后使用">${item.lastActive?new Date(item.lastActive).toLocaleString('zh-CN'):'-'}</td></tr>`).join('')||'<tr><td colspan="6">暂无活跃用户</td></tr>';
   content.classList.remove('hidden');loading.style.display='none';await loadAdminUsers(adminUsersPage);
  }catch(error){loading.style.display='block';loading.textContent=error.message;}
 }
@@ -131,14 +127,13 @@ async function loadAdminUsers(page=1){
 }
 window.loadAdminUsers=loadAdminUsers;
 function renderAccountPanel(account){
- document.getElementById('account-name').textContent=account.user.isGuest?'访客账户':account.user.username;
- document.getElementById('account-type').textContent=account.user.isGuest?'免费试用账户 · 平台提供模型服务':'正式账户';
+ document.getElementById('account-name').textContent=account.user.username;
+ document.getElementById('account-type').textContent='正式账户';
  document.getElementById('account-credits').textContent=account.wallet.balance;
  document.getElementById('account-expiry').textContent=`永久积分 ${account.wallet.permanent_balance??account.wallet.balance}；`+(account.wallet.memberships||[]).map(lot=>`${lot.remaining} 积分于 ${new Date(lot.expires_at).toLocaleString('zh-CN')} 到期`).join('；');
- document.getElementById('account-register-btn').style.display=account.user.isGuest?'inline-flex':'none';
- document.getElementById('account-password-btn').style.display=account.user.isGuest?'none':'inline-flex';
- document.getElementById('account-redeem-wrap').style.display=account.user.isGuest?'none':'';
- const labels={guest_trial:'访客体验积分',registration_bonus:'注册赠送积分',consume:'功能消耗',refund:'失败退回',purchase:'月度会员',expire:'会员积分到期',membership_expiry:'会员积分到期',redeem:'兑换码赠送'};
+ document.getElementById('account-password-btn').style.display='inline-flex';
+ document.getElementById('account-redeem-wrap').style.display='';
+ const labels={registration_bonus:'注册赠送积分',consume:'功能消耗',refund:'失败退回',purchase:'月度会员',expire:'会员积分到期',membership_expiry:'会员积分到期',redeem:'兑换码赠送'};
  document.getElementById('credit-history').innerHTML=(account.transactions||[]).length?(account.transactions||[]).map(item=>`<div class="credit-row"><span>${escapeHtml(labels[item.feature]||labels[item.type]||'积分变动')}</span><span style="color:${item.amount>=0?'#65c18c':'#e0746a'}">${item.amount>0?'+':''}${item.amount}</span></div>`).join(''):'<p style="color:var(--text-muted);font-size:12px">暂无积分记录</p>';
 }
 async function openAccountPanel(){document.getElementById('account-overlay').classList.add('open');await loadAccountSummary(true);}
@@ -148,11 +143,10 @@ async function toggleCreditProducts(){
  try{const response=await apiFetch(API_BASE+'/billing/products');const data=await response.json();if(!response.ok||!data.success)throw new Error(data.error||'套餐加载失败');
   document.getElementById('credit-products').innerHTML=data.data.products.map(product=>`<button class="credit-product" onclick="purchaseCredits('${product.id}')"><strong>${escapeHtml(product.name)} · ${product.credits}积分</strong><span>¥${product.price_cents/100}</span></button>`).join('');
   document.getElementById('credit-products').insertAdjacentHTML('beforeend','<button type="button" onclick="PixelMangoPayments.orders()">查看购买订单</button>');
-  document.getElementById('payment-note').textContent=currentAccount?.user?.isGuest?'请先注册正式账户。':`每笔积分到账后独立有效30天，到期清零，不自动续费。${data.data.paymentEnabled?'使用支付宝付款。':'在线支付暂未开放。'}`;
+  document.getElementById('payment-note').textContent=`每笔积分到账后独立有效30天，到期清零，不自动续费。${data.data.paymentEnabled?'使用支付宝付款。':'在线支付暂未开放。'}`;
  }catch(error){document.getElementById('payment-note').textContent=error.message;}
 }
 async function purchaseCredits(productId){
- if(currentAccount?.user?.isGuest){showRegistrationFromGuest();return;}
  await window.PixelMangoPayments.start(productId);
 }
 window.addEventListener('pixelmango-payment-updated',()=>loadAccountSummary(true).catch(()=>{}));
@@ -177,7 +171,6 @@ async function redeemCredits(){
  }catch(error){status.className='redeem-status error';status.textContent=error.message;}
  finally{button.disabled=false;button.textContent=original;}
 }
-function showRegistrationFromGuest(){closeAccountPanel();document.getElementById('auth-overlay').style.display='flex';showRegistrationForm();document.getElementById('auth-status').style.color='#e0746a';document.getElementById('auth-status').textContent='注册后将保留当前剩余积分和创作记录';}
 
 let creationRecordsCache = [];
 let latestCreationsCache = {};

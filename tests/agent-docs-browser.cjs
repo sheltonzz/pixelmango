@@ -21,7 +21,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
  await page.locator('#docs-search').fill('配对码');assert.equal(await page.locator('[data-doc-link=about-publish]').isVisible(),true);assert.equal(await page.locator('[data-doc-link=about-ip]').isVisible(),false);
  await page.locator('#docs-search').fill('zzzz无匹配');assert.match(await page.locator('#docs-search-status').innerText(),/没有匹配/);
  await page.locator('#docs-search').fill('');await page.locator('[data-doc-link=about-publish]').click();await page.locator('#about-publish:visible').waitFor();
- const download=page.locator('.docs-download');assert.equal(await download.getAttribute('href'),'/downloads/pixel-mango-browser-extension.zip');assert.ok(fs.statSync(path.join(root,'downloads/pixel-mango-browser-extension.zip')).size>0);
+ assert.equal(await page.locator('.docs-download').count(),0);const download=page.locator('#about-publish a[download]');assert.equal(await download.getAttribute('href'),'/downloads/pixel-mango-browser-extension.zip');assert.ok(fs.statSync(path.join(root,'downloads/pixel-mango-browser-extension.zip')).size>0);
  await page.locator('[data-doc-link=about-start]').click();await page.locator('#about-start:visible').waitFor();
  fs.mkdirSync(path.resolve(__dirname,'../test-results'),{recursive:true});
  await page.screenshot({path:path.resolve(__dirname,'../test-results/docs-desktop.png'),fullPage:true});

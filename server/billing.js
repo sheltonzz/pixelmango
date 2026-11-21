@@ -12,11 +12,6 @@ db.exec(`
   is_guest INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT,
   email TEXT, phone TEXT, registration_ip_hash TEXT, registration_device_hash TEXT
  );
- CREATE TABLE IF NOT EXISTS guest_sessions (
-  id TEXT PRIMARY KEY, user_id TEXT NOT NULL, fingerprint_hash TEXT,
-  created_at TEXT NOT NULL, expires_at TEXT NOT NULL,
-  FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
- );
  CREATE TABLE IF NOT EXISTS wallets (
   user_id TEXT PRIMARY KEY, balance INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL,
   FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
@@ -127,26 +122,12 @@ function saveUsers(users) {
  try {
   for (const user of users) {
    upsert.run(user.id,user.username,user.passwordSalt||null,user.passwordHash||null,serializeConfig(user.encryptedConfig),user.isGuest?1:0,user.createdAt||now(),user.updatedAt||null,user.email||null,user.phone||null,user.registrationIpHash||null,user.registrationDeviceHash||null);
-   db.prepare('INSERT OR IGNORE INTO wallets(user_id,balance,updated_at) VALUES(?,?,?)').run(user.id,user.isGuest?10:0,now());
+   db.prepare('INSERT OR IGNORE INTO wallets(user_id,balance,updated_at) VALUES(?,?,?)').run(user.id,0,now());
   }
   db.exec('COMMIT');
  } catch (error) { db.exec('ROLLBACK'); throw error; }
 }
 function migrateUsers(users) { if (db.prepare('SELECT COUNT(*) count FROM users').get().count === 0 && users.length) saveUsers(users); }
-function createGuest(fingerprintHash) {
- if(fingerprintHash){const existing=db.prepare(`SELECT u.* FROM guest_sessions g JOIN users u ON u.id=g.user_id
-  WHERE g.fingerprint_hash=? AND g.expires_at>? ORDER BY g.created_at DESC LIMIT 1`).get(fingerprintHash,now());if(existing)return rowToUser(existing);}
- const userId=crypto.randomUUID(), guestId=crypto.randomUUID(), created=now(), expires=new Date(Date.now()+30*86400000).toISOString();
- db.exec('BEGIN IMMEDIATE');
- try {
-  db.prepare('INSERT INTO users(id,username,is_guest,created_at) VALUES(?,?,1,?)').run(userId,`访客-${userId.slice(0,8)}`,created);
-  db.prepare('INSERT INTO guest_sessions(id,user_id,fingerprint_hash,created_at,expires_at) VALUES(?,?,?,?,?)').run(guestId,userId,fingerprintHash||null,created,expires);
-  db.prepare('INSERT INTO wallets(user_id,balance,updated_at) VALUES(?,?,?)').run(userId,10,created);
-  db.prepare('INSERT INTO credit_transactions(id,user_id,amount,type,status,feature,balance_after,created_at) VALUES(?,?,?,?,?,?,?,?)')
-   .run(crypto.randomUUID(),userId,10,'grant','settled','guest_trial',10,created);
-  db.exec('COMMIT'); return getUser(userId);
- } catch(error) { db.exec('ROLLBACK'); throw error; }
-}
 // Savepoints allow expiry to run within purchase, consumption and refund transactions.
 function expireCredits(userId) {
  db.exec('SAVEPOINT credit_expiry');
@@ -329,18 +310,6 @@ function simulatePay(userId, orderId) {
   db.exec('COMMIT'); return db.prepare('SELECT * FROM orders WHERE id=?').get(orderId);
  } catch(error){db.exec('ROLLBACK');throw error;}
 }
-function transferGuest(guestId, userId) {
- if(!guestId||guestId===userId)return;
- db.exec('BEGIN IMMEDIATE');
- try {
-  ensureWallet(userId,0); const remaining=wallet(guestId).balance;
-  if(remaining>0){db.prepare('UPDATE wallets SET balance=balance+?,updated_at=? WHERE user_id=?').run(remaining,now(),userId);db.prepare('UPDATE wallets SET balance=0,updated_at=? WHERE user_id=?').run(now(),guestId);}
-  db.prepare('UPDATE credit_transactions SET user_id=? WHERE user_id=?').run(userId,guestId);
-  db.prepare('UPDATE usage_records SET user_id=? WHERE user_id=?').run(userId,guestId);
-  db.prepare('UPDATE membership_lots SET user_id=? WHERE user_id=?').run(userId,guestId);
-  db.exec('COMMIT');
- }catch(error){db.exec('ROLLBACK');throw error;}
-}
 
 function normalizeRedemptionCode(code) { return String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
 function redemptionCodeHash(code) { return crypto.createHash('sha256').update(normalizeRedemptionCode(code)).digest('hex'); }
@@ -395,8 +364,7 @@ function adminStats(days=7) {
  const nowMs=Date.now(),since=new Date(nowMs-range*86400000).toISOString(),previousSince=new Date(nowMs-range*2*86400000).toISOString();
  const users=db.prepare(`SELECT COUNT(*) totalUsers,
   SUM(CASE WHEN is_guest=0 THEN 1 ELSE 0 END) registeredUsers,
-  SUM(CASE WHEN is_guest=1 THEN 1 ELSE 0 END) guestUsers,
-  SUM(CASE WHEN is_guest=0 AND created_at>=? THEN 1 ELSE 0 END) newUsers FROM users`).get(since);
+  SUM(CASE WHEN is_guest=0 AND created_at>=? THEN 1 ELSE 0 END) newUsers FROM users WHERE is_guest=0`).get(since);
  const usage=db.prepare(`SELECT COUNT(*) totalCalls,
   COUNT(DISTINCT user_id) activeUsers,
   SUM(CASE WHEN status='settled' THEN 1 ELSE 0 END) successfulCalls,
@@ -410,14 +378,11 @@ function adminStats(days=7) {
   FROM usage_records WHERE created_at>=? AND created_at<?`).get(previousSince,since);
  const audience=db.prepare(`SELECT
   COUNT(DISTINCT CASE WHEN u.is_guest=0 THEN r.user_id END) activeRegistered,
-  COUNT(DISTINCT CASE WHEN u.is_guest=1 THEN r.user_id END) activeGuests,
-  SUM(CASE WHEN u.is_guest=0 THEN 1 ELSE 0 END) registeredCalls,
-  SUM(CASE WHEN u.is_guest=1 THEN 1 ELSE 0 END) guestCalls
+  SUM(CASE WHEN u.is_guest=0 THEN 1 ELSE 0 END) registeredCalls
   FROM usage_records r JOIN users u ON u.id=r.user_id WHERE r.created_at>=?`).get(since);
  const newAudience=db.prepare(`SELECT
-  SUM(CASE WHEN is_guest=0 AND created_at>=? THEN 1 ELSE 0 END) newRegistered,
-  SUM(CASE WHEN is_guest=1 AND created_at>=? THEN 1 ELSE 0 END) newGuests
-  FROM users`).get(since,since);
+  SUM(CASE WHEN is_guest=0 AND created_at>=? THEN 1 ELSE 0 END) newRegistered
+  FROM users WHERE is_guest=0`).get(since);
  const redemption=db.prepare(`SELECT COUNT(*) redeemedCodes,COALESCE(SUM(credits),0) redeemedCredits
   FROM redemption_codes WHERE status='redeemed' AND redeemed_at>=?`).get(since);
  const features=db.prepare(`SELECT feature,COUNT(*) calls,COUNT(DISTINCT user_id) users,
@@ -428,10 +393,10 @@ function adminStats(days=7) {
  const daily=db.prepare(`SELECT substr(created_at,1,10) date,COUNT(*) calls,COUNT(DISTINCT user_id) activeUsers,
   COALESCE(SUM(CASE WHEN status='settled' THEN cost ELSE 0 END),0) credits
   FROM usage_records WHERE created_at>=? GROUP BY substr(created_at,1,10) ORDER BY date`).all(since);
- const recent=db.prepare(`SELECT u.username,u.is_guest isGuest,w.balance,MAX(r.created_at) lastActive,
+ const recent=db.prepare(`SELECT u.username,w.balance,MAX(r.created_at) lastActive,
   COUNT(r.id) calls,SUM(CASE WHEN r.status='settled' THEN r.cost ELSE 0 END) credits
   FROM usage_records r JOIN users u ON u.id=r.user_id LEFT JOIN wallets w ON w.user_id=u.id
-  WHERE r.created_at>=? GROUP BY r.user_id ORDER BY lastActive DESC LIMIT 15`).all(since);
+  WHERE u.is_guest=0 AND r.created_at>=? GROUP BY r.user_id ORDER BY lastActive DESC LIMIT 15`).all(since);
  return {range,since,generatedAt:new Date(nowMs).toISOString(),summary:{...users,...usage,...redemption},previous:previousUsage,audience:{...audience,...newAudience},features,daily,recent};
 }
 
@@ -453,4 +418,4 @@ function adminUsers({page=1,limit=20,query=''}={}) {
  return {page:safePage,limit:safeLimit,total,pages:Math.max(1,Math.ceil(total/safeLimit)),users:rows.map(row=>({...row,features:featureQuery.all(row.id)}))};
 }
 
-module.exports={db,listUsers,getUser,getUserByUsername,saveUsers,migrateUsers,createGuest,wallet,ensureWallet,grantRegistrationCredits,claimRegistrationBonus,registrationIpStatus,createEmailVerification,consumeEmailVerification,reserveCredits,settleCredits,transactions,products,createOrder,simulatePay,paymentOrders,paymentOrder,bindAlipayOrder,settleAlipayPayment,transferGuest,createRedemptionCodes,redeemCode,adminStats,adminUsers};
+module.exports={db,listUsers,getUser,getUserByUsername,saveUsers,migrateUsers,wallet,ensureWallet,grantRegistrationCredits,claimRegistrationBonus,registrationIpStatus,createEmailVerification,consumeEmailVerification,reserveCredits,settleCredits,transactions,products,createOrder,simulatePay,paymentOrders,paymentOrder,bindAlipayOrder,settleAlipayPayment,createRedemptionCodes,redeemCode,adminStats,adminUsers};

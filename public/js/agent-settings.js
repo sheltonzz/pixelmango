@@ -12,12 +12,6 @@ window.createServiceSettings = ({api,esc,onSaved}) => {
     const [,title,description]=services.find(s=>s[0]===type), model=(type==='xiaohongshu'?data.xiaohongshuPublisher:data[type])||{};
     let form=root.querySelector(`[data-service="${type}"]`);
     if(!form){form=document.createElement('form');form.dataset.service=type;form.className='service-card';form.autocomplete='off';form.setAttribute('data-lpignore','true');form.setAttribute('data-1p-ignore','');root.append(form);}
-    if(data.platformManaged){
-      form.classList.add('guest-service-card');
-      form.innerHTML=`<div class="service-card-heading"><span class="service-symbol">${{text:'Aa',image:'◈',wechat:'◉',xiaohongshu:'小',tikhub:'T',search:'⌕'}[type]}</span><div><h2>${title}</h2><p>${description}</p></div></div><span class="service-state">访客预览</span>`;
-      snapshots.delete(type);edited.delete(type);return;
-    }
-    form.classList.remove('guest-service-card');
     if(type==='xiaohongshu'&&model.managed){
      form.innerHTML='<div class="service-card-heading"><span class="service-symbol" aria-hidden="true">小</span><div><h2>小红书数据分析</h2><p>独立账号 · MCP 数据服务</p></div></div><span class="service-state">由网站管理</span><fieldset><p class="service-help">无需填写地址和令牌。在此连接供数据分析师使用的小红书账号。发布任务在工作台通过浏览器助手完成。</p><div class="service-actions"><button class="secondary" type="button" data-test-service="xiaohongshu">检查状态</button><button class="primary" type="button" data-analysis-login>扫码连接</button><button class="secondary" type="button" data-analysis-account="replace" hidden>更换账号</button><button class="secondary" type="button" data-analysis-account="logout" hidden>退出账号</button></div></fieldset><p class="service-result" role="status"></p><div class="service-test-image"></div>';
      form.dataset.savedState=form.querySelector('.service-state').textContent;snapshots.set(type,snapshot(form));edited.delete(type);return;
@@ -44,13 +38,13 @@ window.createServiceSettings = ({api,esc,onSaved}) => {
     form.dataset.savedState=form.querySelector('.service-state').textContent;snapshots.set(type,snapshot(form));edited.delete(type);
   }
   function showAuthGate(){
-    root.classList.remove('guest-settings');snapshots.clear();edited.clear();
+    snapshots.clear();edited.clear();
     root.innerHTML='<div class="auth-gate"><span class="auth-gate-mark">✦</span><h2>登录后配置服务</h2><p>连接模型、公众号与数据服务，为专家团队配置创作能力。</p><button type="button" class="primary" data-action="auth">登录工作台 ↗</button><a href="/studio">注册账户</a></div>';
   }
   async function open() {
     if(loaded||loading)return;
     loading=true;root.textContent='正在读取已保存的配置…';
-    try {const data=await api('/settings');if(data.platformManaged){showAuthGate();return;}root.replaceChildren();root.classList.remove('guest-settings');services.forEach(([type])=>paint(type,data));loaded=true;}
+    try {const data=await api('/settings');root.replaceChildren();services.forEach(([type])=>paint(type,data));loaded=true;}
     catch(error){if(error.status===401){showAuthGate();return;}root.textContent=error.message;const retry=document.createElement('button');retry.className='secondary';retry.textContent='重新加载';retry.onclick=open;root.append(retry);}
     finally{loading=false;}
   }
