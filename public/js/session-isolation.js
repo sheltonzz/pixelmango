@@ -14,7 +14,10 @@
    const result=await response.clone().json().catch(()=>null);
    if(result?.success&&(url.pathname!=='/api/auth/register'||result.autoLogin)){
     try{localStorage.setItem(key,Date.now()+'-'+Math.random());}catch{}
-    reset();
+    if(url.pathname==='/api/auth/register'){
+     leaving=true;
+     location.replace('/');
+    }else reset();
     // Do not let old page callbacks render after an account transition.
     return new Promise(()=>{});
    }
